@@ -1,3 +1,5 @@
+"""پنل ادمین قوانین و رویدادهای دایرکت هوشمند."""
+
 from django.contrib import admin
 from django_jalali.admin.filters import JDateFieldListFilter
 from .models import DirectRule, DirectMessageEvent
@@ -9,6 +11,7 @@ class DirectRuleAdmin(ToolAdmin):
     """مدیریت اولویت و مقصد پاسخ قوانین دایرکت."""
 
     list_display = (
+        "id",
         "name",
         "connection",
         "keyword",
@@ -36,9 +39,10 @@ class DirectRuleAdmin(ToolAdmin):
 
 @admin.register(DirectMessageEvent)
 class DirectMessageEventAdmin(ImmutableRecordAdmin):
-    """مرور پیام‌های نمونه و خروجی ثبت‌شدهٔ آن‌ها."""
+    """مدیریت پیام‌های دایرکت و خروجی ثبت‌شدهٔ آن‌ها."""
 
     list_display = (
+        "id",
         "external_message_id",
         "connection",
         "sender_id",
@@ -47,13 +51,6 @@ class DirectMessageEventAdmin(ImmutableRecordAdmin):
     )
     list_filter = (("created_at", JDateFieldListFilter),)
     search_fields = ("external_message_id", "sender_id", "connection__username", "text")
+    autocomplete_fields = ("connection", "rule")
     list_select_related = ("rule", "connection")
-    readonly_fields = (
-        "external_message_id",
-        "connection",
-        "sender_id",
-        "text",
-        "rule",
-        "response",
-        "created_display",
-    )
+    readonly_fields = ("created_display",)

@@ -1,3 +1,5 @@
+"""اینلاین‌های پنل ادمین اپ کامنت هوشمند وین دایرکت."""
+
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from core.utils.admin_utils import format_datetime
@@ -44,20 +46,16 @@ class CommentReplyInline(admin.TabularInline):
 
 
 class ExecutionInline(admin.TabularInline):
-    """آخرین اجراهای یک قانون را بدون امکان دست‌کاری نمایش می‌دهد."""
+    """آخرین اجراهای یک قانون را با امکان مدیریت نمایش می‌دهد."""
 
     model = AutomationExecution
     extra = 0
     show_change_link = True
-    can_delete = False
+    can_delete = True
     classes = ["collapse"]
     fields = ("event", "status", "formatted_created_at")
-    readonly_fields = fields
+    readonly_fields = ("formatted_created_at",)
     ordering = ("-created_at",)
-
-    def has_add_permission(self, request, obj=None):
-        """اجرای قانون فقط باید توسط سرویس ثبت شود."""
-        return False
 
     @admin.display(description=_("تاریخ اجرا"))
     def formatted_created_at(self, obj):
@@ -66,16 +64,11 @@ class ExecutionInline(admin.TabularInline):
 
 
 class EventExecutionInline(admin.TabularInline):
-    """قوانین اجراشده برای یک کامنت را نشان می‌دهد."""
+    """قوانین اجراشده برای یک کامنت را با امکان مدیریت نشان می‌دهد."""
 
     model = AutomationExecution
     extra = 0
     show_change_link = True
-    can_delete = False
+    can_delete = True
     classes = ["collapse"]
     fields = ("automation", "status")
-    readonly_fields = fields
-
-    def has_add_permission(self, request, obj=None):
-        """از ثبت دستی اجرای قانون جلوگیری می‌کند."""
-        return False

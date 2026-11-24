@@ -1,3 +1,5 @@
+"""پنل ادمین کامنت هوشمند، رویدادها، اجراها و فایل‌های مدیا در وین دایرکت."""
+
 from django.contrib import admin
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
@@ -9,35 +11,15 @@ from .models import (
     AutomationKeyword,
     CommentEvent,
     CommentReplyTemplate,
+    MediaUpload,
 )
 from .inline_admin import (
-    ExecutionInline,
-    EventExecutionInline,
-    KeywordInline,
     CommentReplyInline,
+    EventExecutionInline,
+    ExecutionInline,
+    KeywordInline,
 )
 from windirect.common.admin import ReadOnlyLogAdmin
-
-
-# ==================== Inlines برای Automation ====================
-class KeywordInline(admin.TabularInline):
-    """فعال‌سازهای یک کامنت هوشمند را در صفحهٔ همان قانون نمایش می‌دهد."""
-    model = AutomationKeyword
-    extra = 1
-    max_num = 3
-    fields = ("value",)
-    verbose_name = _("فعال‌ساز")
-    verbose_name_plural = _("فعال‌سازها (حداکثر ۳ تا)")
-
-
-class CommentReplyInline(admin.TabularInline):
-    """متن‌های پاسخ کامنت (ضد اسپم) را در صفحهٔ قانون نمایش می‌دهد."""
-    model = CommentReplyTemplate
-    extra = 1
-    max_num = 3
-    fields = ("text",)
-    verbose_name = _("متن پاسخ")
-    verbose_name_plural = _("متن‌های پاسخ کامنت (حداکثر ۳ تا)")
 
 
 @admin.register(Automation)
@@ -45,6 +27,7 @@ class AutomationAdmin(admin.ModelAdmin):
     """کامنت‌های هوشمند را همراه با سابقهٔ اجرا مدیریت می‌کند."""
 
     list_display = (
+        "id",
         "name",
         "connection",
         "target_badge",
@@ -181,7 +164,7 @@ class AutomationAdmin(admin.ModelAdmin):
 class AutomationKeywordAdmin(admin.ModelAdmin):
     """فعال‌سازها را برای جست‌وجو و بررسی نمایش می‌دهد."""
 
-    list_display = ("value", "automation", "formatted_created_at")
+    list_display = ("id", "value", "automation", "formatted_created_at")
     list_filter = (("created_at", JDateFieldListFilter),)
     search_fields = ("value", "automation__name", "automation__connection__username")
     autocomplete_fields = ("automation",)
@@ -193,14 +176,14 @@ class AutomationKeywordAdmin(admin.ModelAdmin):
     @admin.display(description=_("تاریخ ایجاد"), ordering="created_at")
     def formatted_created_at(self, obj):
         """تاریخ ایجاد را نمایش می‌دهد."""
-        return format_datetime(obj.created_at)
+        return format_datetime(obj.created_at) if obj.pk else "-"
 
 
 @admin.register(CommentReplyTemplate)
 class CommentReplyTemplateAdmin(admin.ModelAdmin):
     """متن‌های پاسخ کامنت را نمایش می‌دهد."""
 
-    list_display = ("preview", "automation", "formatted_created_at")
+    list_display = ("id", "preview", "automation", "formatted_created_at")
     list_filter = (("created_at", JDateFieldListFilter),)
     search_fields = ("text", "automation__name", "automation__connection__username")
     autocomplete_fields = ("automation",)
@@ -217,14 +200,15 @@ class CommentReplyTemplateAdmin(admin.ModelAdmin):
     @admin.display(description=_("تاریخ ایجاد"), ordering="created_at")
     def formatted_created_at(self, obj):
         """تاریخ ایجاد را نمایش می‌دهد."""
-        return format_datetime(obj.created_at)
+        return format_datetime(obj.created_at) if obj.pk else "-"
 
 
 @admin.register(CommentEvent)
 class CommentEventAdmin(ReadOnlyLogAdmin):
-    """کامنت‌های دریافت‌شده و نتیجهٔ قوانین آن‌ها را نمایش می‌دهد."""
+    """کامنت‌های دریافت‌شده و نتیجهٔ قوانین آن‌ها را مدیریت می‌کند."""
 
     list_display = (
+        "id",
         "external_comment_id",
         "connection",
         "media_id",
@@ -233,22 +217,23 @@ class CommentEventAdmin(ReadOnlyLogAdmin):
     )
     list_filter = (("created_at", JDateFieldListFilter),)
     search_fields = ("external_comment_id", "media_id", "text", "connection__username")
+    autocomplete_fields = ("connection",)
     list_select_related = ("connection",)
     ordering = ("-created_at",)
-    list_per_page = 25
-    readonly_fields = (
-        "connection",
-        "external_comment_id",
-        "media_id",
-        "text",
-        "formatted_created_at",
-    )
+    readonly_fields = ("formatted_created_at",)
     inlines = [EventExecutionInline]
     fieldsets = (
         (
             _("اطلاعات کامنت"),
             {
-                "fields": ("connection", "external_comment_id", "media_id", "text"),
+                "fields": (
+                    "connection",
+                    "external_comment_id",
+                    "media_id",
+                    "text",
+                    "customer_id",
+                    "customer_username",
+                ),
             },
         ),
         (
@@ -263,31 +248,32 @@ class CommentEventAdmin(ReadOnlyLogAdmin):
     @admin.display(description=_("تعداد اجرا"))
     def executions_count(self, obj):
         """تعداد قوانین اجراشده روی کامنت را نمایش می‌دهد."""
-        return obj.executions.count()
+        return obj.executions.count() if obj.pk else 0
 
     @admin.display(description=_("تاریخ دریافت"), ordering="created_at")
     def formatted_created_at(self, obj):
         """زمان دریافت کامنت را با قالب پنل نمایش می‌دهد."""
-        return format_datetime(obj.created_at)
+        return format_datetime(obj.created_at) if obj.pk else "-"
 
 
 @admin.register(AutomationExecution)
 class AutomationExecutionAdmin(ReadOnlyLogAdmin):
-    """جزئیات خروجی هر کامنت هوشمند را برای پیگیری نمایش می‌دهد."""
+    """جزئیات خروجی هر کامنت هوشمند را برای پیگیری و مدیریت نمایش می‌دهد."""
 
-    list_display = ("automation", "event", "status_badge", "payload_preview", "formatted_created_at")
-    list_filter = ("status", ("created_at", JDateFieldListFilter))
-    search_fields = ("automation__name", "event__external_comment_id")
-    list_select_related = ("automation", "event")
-    ordering = ("-created_at",)
-    list_per_page = 25
-    readonly_fields = (
+    list_display = (
+        "id",
         "automation",
         "event",
-        "status",
-        "response_payload",
+        "status_badge",
+        "payload_preview",
         "formatted_created_at",
     )
+    list_filter = ("status", ("created_at", JDateFieldListFilter))
+    search_fields = ("automation__name", "event__external_comment_id")
+    autocomplete_fields = ("automation", "event")
+    list_select_related = ("automation", "event")
+    ordering = ("-created_at",)
+    readonly_fields = ("formatted_created_at",)
     fieldsets = (
         (
             _("نتیجهٔ اجرا"),
@@ -327,13 +313,42 @@ class AutomationExecutionAdmin(ReadOnlyLogAdmin):
         if kind == "text":
             text = payload.get("text", "")
             return text[:60] + ("…" if len(text) > 60 else "")
-        elif kind in ("image", "video", "audio"):
+        if kind in ("image", "video", "audio"):
             return f"[{kind}] {payload.get('url', '')[:50]}"
-        elif kind == "follow_prompt":
+        if kind == "follow_prompt":
             return f"[فالو اجباری] {payload.get('prompt_text', '')[:40]}"
         return "—"
 
     @admin.display(description=_("تاریخ اجرا"), ordering="created_at")
     def formatted_created_at(self, obj):
         """زمان اجرای قانون را با قالب پنل نمایش می‌دهد."""
-        return format_datetime(obj.created_at)
+        return format_datetime(obj.created_at) if obj.pk else "-"
+
+
+@admin.register(MediaUpload)
+class MediaUploadAdmin(admin.ModelAdmin):
+    """مدیریت فایل‌های مدیای آپلودشده در BoxAPI."""
+
+    list_display = (
+        "id",
+        "file_name",
+        "file_kind",
+        "size_display",
+        "status",
+        "formatted_created_at",
+    )
+    list_filter = ("status", "file_kind", ("created_at", JDateFieldListFilter))
+    search_fields = ("file_name", "boxapi_file_id", "boxapi_url")
+    ordering = ("-created_at",)
+    list_per_page = 25
+    readonly_fields = ("formatted_created_at", "attached_at")
+
+    @admin.display(description=_("حجم"))
+    def size_display(self, obj):
+        """حجم خوانای فایل را نمایش می‌دهد."""
+        return obj.get_size_display()
+
+    @admin.display(description=_("تاریخ آپلود"), ordering="created_at")
+    def formatted_created_at(self, obj):
+        """تاریخ آپلود را نمایش می‌دهد."""
+        return format_datetime(obj.created_at) if obj.pk else "-"

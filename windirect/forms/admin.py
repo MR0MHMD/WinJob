@@ -1,3 +1,5 @@
+"""پنل ادمین فرم‌های مکالمه‌ای و پاسخ‌نامه‌ها."""
+
 from django.contrib import admin
 from django_jalali.admin.filters import JDateFieldListFilter
 from .models import ConversationForm, FormSubmission
@@ -25,20 +27,18 @@ class ConversationFormAdmin(ToolAdmin):
 
 @admin.register(FormSubmission)
 class FormSubmissionAdmin(ImmutableRecordAdmin):
-    """مرور پاسخ‌نامه‌ها با تفکیک وضعیت و تاریخ."""
+    """مدیریت پاسخ‌نامه‌ها با تفکیک وضعیت و تاریخ."""
 
-    list_display = ("form", "connection", "sender_id", "status", "created_display")
-    list_filter = ("status", ("created_at", JDateFieldListFilter))
-    search_fields = ("form__name", "connection__username", "sender_id")
-    list_select_related = ("form", "connection")
-    readonly_fields = (
+    list_display = (
+        "id",
         "form",
         "connection",
         "sender_id",
         "status",
-        "schema",
-        "answers",
         "created_display",
-        "updated_at",
-        "completed_at",
     )
+    list_filter = ("status", ("created_at", JDateFieldListFilter))
+    search_fields = ("form__name", "connection__username", "sender_id")
+    autocomplete_fields = ("form", "connection")
+    list_select_related = ("form", "connection")
+    readonly_fields = ("created_display", "updated_at")
