@@ -1,160 +1,92 @@
-{% extends 'parent/support_base.html' %}
-{% load static humanize %}
+{% extends 'support/base.html' %}
+{% load static humanize jformat %}
 
-{% block title %}مدیریت مالی وین‌فوروارد{% endblock %}
-
-{% block extra_head %}
-    <link rel="stylesheet" href="{% static 'support/finance/finance.css' %}">
-{% endblock %}
+{% block title %}مدیریت مالی وین فوروارد{% endblock %}
 
 {% block content %}
-    <div class="support-page-header">
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-cash-stack"></i> داشبورد جامع مالی وین فوروارد</h1>
+        <p class="text-white-50 small mb-0 mt-1">گزارش فروش بسته‌های توکن، نمودار ۵ بازه‌ای زنده و تسهیم درآمد (محرمانه: مدیرعامل و توسعه‌دهنده)</p>
+    </div>
+    <a href="{% url 'support:forward_dashboard' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به مانیتورینگ</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-emerald"><i class="bi bi-cash-coin"></i></span><div><div class="sp-kpi-lbl">فروش کل وین فوروارد</div><div class="sp-kpi-val">{{ total_gross_all|intcomma }} تومان</div><div class="sp-kpi-sub">{{ orders_count|intcomma }} سفارش موفق</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-sky"><i class="bi bi-calendar-event"></i></span><div><div class="sp-kpi-lbl">فروش ماه جاری ({{ current_month_label }})</div><div class="sp-kpi-val">{{ total_gross_month|intcomma }} تومان</div><div class="sp-kpi-sub">میانگین سفارش (AOV): {{ aov|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-gold"><i class="bi bi-coin"></i></span><div><div class="sp-kpi-lbl">کل توکن فروخته‌شده</div><div class="sp-kpi-val">{{ total_tokens_sold|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-orange"><i class="bi bi-pie-chart-fill"></i></span><div><div class="sp-kpi-lbl">سهم مدیرعامل / توسعه‌دهنده</div><div class="sp-kpi-val">{{ split_totals.ceo|intcomma }} / {{ split_totals.dev|intcomma }}</div><div class="sp-kpi-sub">نگهداری سیستم: {{ split_totals.maint|intcomma }}</div></div></div></div></div>
+</div>
+
+{# نمودار خطی فروش ۵ بازه‌ای زنده (فقط بازه‌های دارای فروش) #}
+<div class="sp-card mb-4">
+    <div class="sp-sec-head">
         <div>
-            <span class="page-subtitle">
-                <i class="bi bi-coin text-warning"></i>
-                مدیریت مالی اختصاصی وین‌فوروارد
-                <span class="text-warning">• {{ jalali_weekday }} {{ jalali_date }}</span>
-            </span>
+            <h2 class="sp-sec-title"><i class="bi bi-graph-up-arrow"></i> نمودار زنده روند فروش وین فوروارد</h2>
+            <div class="small text-white-50 mt-1">مجموع فروش بازه انتخابی: <strong id="wdRangeTotalVal" class="text-warning">—</strong> (فقط بازه‌های دارای فروش نمایش داده می‌شوند)</div>
         </div>
-        <div class="page-actions">
-            <a href="{% url 'support:forward_dashboard' %}" class="btn btn-outline-light btn-sm rounded-pill px-3">
-                <i class="bi bi-rocket-takeoff me-1"></i> داشبورد وین‌فوروارد
-            </a>
-            <a href="{% url 'support:finance_dashboard' %}" class="btn btn-outline-info btn-sm rounded-pill px-3">
-                <i class="bi bi-wallet2 me-1"></i> مالی کل سامانه
-            </a>
+        <div class="d-flex flex-wrap gap-1">
+            <button type="button" class="sp-btn js-wd-range-btn" data-range="24h">۲۴ ساعت</button>
+            <button type="button" class="sp-btn js-wd-range-btn" data-range="7d">۷ روز</button>
+            <button type="button" class="sp-btn js-wd-range-btn" data-range="30d">۳۰ روز</button>
+            <button type="button" class="sp-btn js-wd-range-btn" data-range="6m">۶ ماه</button>
+            <button type="button" class="sp-btn js-wd-range-btn" data-range="all">از ابتدا</button>
         </div>
     </div>
+    <div id="wdRangeEmpty" class="text-center text-white-50 py-5 d-none">در این بازه زمانی هنوز فروشی ثبت نشده است.</div>
+    <div class="sp-chart-box">
+        <canvas id="wdSalesRangeChart" data-ranges='{{ sales_ranges_json|safe }}'></canvas>
+    </div>
+</div>
 
-    <!-- KPIs -->
-    <div class="row g-3 g-md-4 mb-4">
-        <div class="col-6 col-lg-3">
-            <div class="stats-card border-teal h-100">
-                <div class="stat-label mb-2">کل درآمد فروش توکن</div>
-                <div class="stat-value" style="color:#14b8a6;">{{ total_revenue|intcomma }} <small class="fs-xs text-muted">تومان</small></div>
-                <div class="text-muted fs-xs mt-1">{{ paid_orders_count|intcomma }} سفارش موفق · {{ pending_orders_count }} در انتظار</div>
-            </div>
-        </div>
-        <div class="col-6 col-lg-3">
-            <div class="stats-card border-primary h-100">
-                <div class="stat-label mb-2">فروش ۳۰ روز اخیر</div>
-                <div class="stat-value text-info">{{ month_revenue|intcomma }} <small class="fs-xs text-muted">تومان</small></div>
-                <div class="text-muted fs-xs mt-1">امروز: {{ today_revenue|intcomma }} تومان ({{ today_orders_count }} سفارش)</div>
-            </div>
-        </div>
-        <div class="col-6 col-lg-3">
-            <div class="stats-card border-warning h-100">
-                <div class="stat-label mb-2">توکن فروخته‌شده / هدیه</div>
-                <div class="stat-value text-warning">{{ total_tokens_sold|intcomma }}</div>
-                <div class="text-muted fs-xs mt-1">هدیه اولیه داده‌شده: {{ total_gift_tokens|intcomma }} توکن</div>
-            </div>
-        </div>
-        <div class="col-6 col-lg-3">
-            <div class="stats-card border-success h-100">
-                <div class="stat-label mb-2">مصرف کل / در گردش</div>
-                <div class="stat-value text-success">{{ total_tokens_spent|intcomma }}</div>
-                <div class="text-muted fs-xs mt-1">باقی‌مانده در کیف کاربران: {{ circulating_tokens|intcomma }} توکن</div>
+{# تفکیک پلن‌ها + سفارش‌های پرداخت‌شده #}
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-layers-fill"></i> فروش به تفکیک پلن</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>پلن</th><th>تعداد</th><th>جمع (تومان)</th></tr></thead>
+                    <tbody>
+                        {% for pl in plan_breakdown %}
+                            <tr><td class="fw-bold text-white">{{ pl.name }}</td><td>{{ pl.count|intcomma }}</td><td class="fw-bold text-success">{{ pl.total|intcomma }}</td></tr>
+                        {% empty %}
+                            <tr><td colspan="3" class="text-center text-white-50 py-4">فروشی ثبت نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
-
-    <!-- نمودار درآمد ۱۴ روز + فروش به تفکیک بسته -->
-    <div class="row g-4 mb-4">
-        <div class="col-lg-8">
-            <div class="stats-card h-100">
-                <h6 class="text-white fw-bold mb-3"><i class="bi bi-bar-chart-line text-warning me-1"></i> روند فروش ۱۴ روز اخیر (تومان)</h6>
-                <div style="height:250px;position:relative;">
-                    <canvas id="wfFinanceChart" data-chart='{{ revenue_chart_json|safe }}'></canvas>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-4">
-            <div class="stats-card h-100">
-                <h6 class="text-white fw-bold mb-3"><i class="bi bi-gem text-info me-1"></i> فروش به تفکیک بسته توکن</h6>
-                <div class="d-flex flex-column gap-2">
-                    {% for row in plan_breakdown %}
-                    <div class="p-2 px-3 rounded-3 d-flex justify-content-between align-items-center" style="background:rgba(255,255,255,0.04);">
-                        <div>
-                            <div class="text-white fw-bold fs-xs">{{ row.plan__name }}</div>
-                            <div class="text-muted" style="font-size:0.7rem;">{{ row.orders }} سفارش</div>
-                        </div>
-                        <span class="text-warning fw-bold fs-xs">{{ row.rev|intcomma }} ت</span>
-                    </div>
-                    {% empty %}
-                    <p class="text-muted fs-xs">هنوز سفارشی پرداخت نشده است.</p>
-                    {% endfor %}
-                </div>
+    <div class="col-lg-8">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-receipt"></i> ۶۰ سفارش پرداخت‌شده اخیر</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>#</th><th>کاربر</th><th>پلن</th><th>توکن</th><th>مبلغ (تومان)</th><th>تاریخ</th><th>جزئیات</th></tr></thead>
+                    <tbody>
+                        {% for o in paid_orders %}
+                            <tr>
+                                <td class="font-monospace">#{{ o.pk }}</td>
+                                <td class="fw-bold text-white">{{ o.user.nickname|default:o.user.phone_number }}</td>
+                                <td><span class="sp-badge is-info">{{ o.plan.name|default:"—" }}</span></td>
+                                <td class="text-warning fw-bold">{{ o.tokens_amount|intcomma }}</td>
+                                <td class="fw-bold text-success">{{ o.total_amount|intcomma }}</td>
+                                <td class="small text-white-50">{{ o.created_at|jformat:"%Y/%m/%d" }}</td>
+                                <td><a href="{% url 'support:forward_order_detail' o.pk %}" class="sp-btn"><i class="bi bi-eye"></i></a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="7" class="text-center text-white-50 py-4">سفارش پرداخت‌شده‌ای ثبت نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
-
-    <!-- آخرین سفارش‌های خرید بسته توکن -->
-    <div class="stats-card">
-        <h6 class="text-white fw-bold mb-3"><i class="bi bi-receipt-cutoff text-success me-1"></i> آخرین سفارش‌های بسته توکن</h6>
-        <div class="table-responsive">
-            <table class="table table-dark table-hover align-middle mb-0 fs-xs">
-                <thead>
-                    <tr class="text-muted">
-                        <th>#</th>
-                        <th>کاربر</th>
-                        <th>بسته</th>
-                        <th>توکن</th>
-                        <th>مبلغ کل (تومان)</th>
-                        <th>وضعیت</th>
-                        <th>تاریخ</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for o in recent_orders %}
-                    <tr>
-                        <td>#{{ o.pk }}</td>
-                        <td>{{ o.user.nickname|default:o.user.phone_number }}</td>
-                        <td>{{ o.plan.name }}</td>
-                        <td class="text-warning fw-bold">{{ o.tokens_amount|intcomma }}</td>
-                        <td>{{ o.total_amount|intcomma }}</td>
-                        <td>
-                            {% if o.status == 'paid' %}
-                                <span class="badge bg-success">پرداخت‌شده</span>
-                            {% elif o.status == 'pending' %}
-                                <span class="badge bg-warning text-dark">در انتظار</span>
-                            {% else %}
-                                <span class="badge bg-secondary">{{ o.get_status_display }}</span>
-                            {% endif %}
-                        </td>
-                        <td class="text-muted">{{ o.created_at|date:"Y/m/d H:i" }}</td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="7" class="text-center text-muted py-3">سفارشی ثبت نشده است.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+</div>
 {% endblock %}
 
-{% block script %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    const cv = document.getElementById("wfFinanceChart");
-    if (!cv || !window.Chart) return;
-    const d = JSON.parse(cv.dataset.chart || "{}");
-    new Chart(cv.getContext("2d"), {
-        type: "bar",
-        data: {
-            labels: d.labels || [],
-            datasets: [{ label: "فروش (تومان)", data: d.revenue || [], backgroundColor: "rgba(253,188,49,0.75)", borderRadius: 6 }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { labels: { color: "#d5d2e0" } } },
-            scales: {
-                x: { ticks: { color: "#9691a4" }, grid: { color: "rgba(255,255,255,0.05)" } },
-                y: { beginAtZero: true, ticks: { color: "#9691a4" }, grid: { color: "rgba(255,255,255,0.06)" } }
-            }
-        }
-    });
-});
-</script>
+{% block extra_js %}
+<script src="{% static 'support/js/windirect_finance.js' %}?v=20261206"></script>
 {% endblock %}

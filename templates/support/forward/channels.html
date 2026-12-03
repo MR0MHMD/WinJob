@@ -1,85 +1,64 @@
-{% extends 'parent/support_base.html' %}
-{% load static %}
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
 
-{% block title %}کانال‌های وین‌فوروارد{% endblock %}
-
-{% block extra_head %}
-    <link rel="stylesheet" href="{% static 'support/dashboard/dashboard.css' %}">
-{% endblock %}
+{% block title %}کانال‌های متصل وین فوروارد{% endblock %}
 
 {% block content %}
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-        <h4 class="text-white fw-bold mb-0"><i class="bi bi-megaphone-fill text-warning me-1"></i> مانیتورینگ کانال‌های وین‌فوروارد</h4>
-        <a href="{% url 'support:forward_dashboard' %}" class="btn btn-outline-light btn-sm rounded-pill px-3">بازگشت به داشبورد</a>
-    </div>
+<div class="sp-sec-head"><h1 class="sp-sec-title fs-4"><i class="bi bi-broadcast-pin"></i> کانال‌های متصل وین فوروارد ({{ total_count|intcomma }})</h1></div>
 
-    <div class="stat-card mb-4">
-        <form method="get" class="row g-2 align-items-center">
-            <div class="col-md-4"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="نام کانال، یوزرنیم یا موبایل کاربر..."></div>
-            <div class="col-md-3">
-                <select name="platform" class="form-select form-select-sm bg-dark text-white border-secondary">
-                    <option value="">همه پلتفرم‌ها</option>
-                    <option value="bale" {% if plat_filter == 'bale' %}selected{% endif %}>بله</option>
-                    <option value="telegram" {% if plat_filter == 'telegram' %}selected{% endif %}>تلگرام</option>
-                    <option value="eitaa" {% if plat_filter == 'eitaa' %}selected{% endif %}>ایتا</option>
-                    <option value="rubika" {% if plat_filter == 'rubika' %}selected{% endif %}>روبیکا</option>
-                    <option value="soroush" {% if plat_filter == 'soroush' %}selected{% endif %}>سروش‌پلاس</option>
-                </select>
-            </div>
-            <div class="col-md-3">
-                <select name="watermark_mode" class="form-select form-select-sm bg-dark text-white border-secondary">
-                    <option value="">همه حالت‌های امضای AI</option>
-                    {% for val, lbl in wm_choices %}<option value="{{ val }}" {% if wm_filter == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
-                </select>
-            </div>
-            <div class="col-md-2 d-flex gap-1">
-                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">فیلتر</button>
-                <a href="{% url 'support:forward_channels' %}" class="btn btn-outline-secondary btn-sm">پاک</a>
-            </div>
-        </form>
-    </div>
-
-    <div class="stat-card">
-        <div class="table-responsive">
-            <table class="table table-dark table-hover align-middle mb-0 fs-xs">
-                <thead>
-                    <tr class="text-muted">
-                        <th>#</th>
-                        <th>کانال</th>
-                        <th>پلتفرم</th>
-                        <th>کاربر</th>
-                        <th>امضای AI</th>
-                        <th>وضعیت</th>
-                        <th>تاریخ ثبت</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for ch in channels %}
-                    <tr>
-                        <td>#{{ ch.pk }}</td>
-                        <td class="fw-bold text-white">{{ ch.title }} <small class="text-muted d-block" dir="ltr">{% if ch.username %}@{{ ch.username }}{% else %}{{ ch.chat_id }}{% endif %}</small></td>
-                        <td><span class="badge bg-primary bg-opacity-25 text-info">{{ ch.platform.name }}</span></td>
-                        <td>{{ ch.user.nickname|default:ch.user.phone_number }}</td>
-                        <td>
-                            {% if ch.watermark_mode != 'off' %}
-                                <span class="badge bg-warning text-dark">✨ {{ ch.get_watermark_mode_display }}</span>
-                            {% else %}
-                                <span class="text-muted">غیرفعال</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% if ch.is_active and ch.bot_is_admin %}<span class="badge bg-success">آماده</span>
-                            {% elif ch.is_active %}<span class="badge bg-warning text-dark">بدون ادمین</span>
-                            {% else %}<span class="badge bg-secondary">غیرفعال</span>{% endif %}
-                        </td>
-                        <td class="text-muted">{{ ch.created_at|date:"Y/m/d" }}</td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="7" class="text-center text-muted py-4">کانالی یافت نشد.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+<div class="sp-card mb-3">
+    <form method="get" class="row g-2">
+        <div class="col-md-5"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="جست‌وجوی نام کانال، @یوزرنیم، Chat ID یا شماره..."></div>
+        <div class="col-md-3">
+            <select name="platform" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">همه پیام‌رسان‌ها</option>
+                {% for pl in platforms %}<option value="{{ pl.slug }}" {% if plat_f == pl.slug %}selected{% endif %}>{{ pl.name }}</option>{% endfor %}
+            </select>
         </div>
-        {% if is_paginated %}<div class="mt-3">{% include "partials/pagination.html" %}</div>{% endif %}
+        <div class="col-md-2">
+            <select name="admin" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">وضعیت ادمین</option>
+                <option value="yes" {% if admin_f == 'yes' %}selected{% endif %}>ربات ادمین است</option>
+                <option value="no" {% if admin_f == 'no' %}selected{% endif %}>بی‌ادمین (خطا)</option>
+            </select>
+        </div>
+        <div class="col-md-2"><button type="submit" class="sp-btn is-primary w-100">فیلتر</button></div>
+    </form>
+</div>
+
+<div class="sp-card">
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>کانال</th><th>پیام‌رسان</th><th>مالک</th><th>ادمین ربات</th><th>ارسال‌ها</th><th>وضعیت</th><th>جزئیات</th></tr></thead>
+            <tbody>
+                {% for ch in channels %}
+                    <tr>
+                        <td>
+                            <div class="sp-entity">
+                                {% if ch.avatar %}<img src="{{ ch.avatar.url }}" alt="{{ ch.title }}" class="sp-avatar">{% else %}<span class="sp-avatar-fallback"><i class="bi bi-broadcast"></i></span>{% endif %}
+                                <div>
+                                    <a href="{% url 'support:forward_channel_detail' ch.pk %}" class="fw-bold text-white text-decoration-none">{{ ch.title|truncatechars:28 }}</a>
+                                    <div class="small text-white-50 font-monospace">{{ ch.username|default:ch.chat_id|truncatechars:20 }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="sp-entity">
+                                {% if ch.platform.logo %}<img src="{{ ch.platform.logo.url }}" alt="{{ ch.platform.name }}" class="sp-avatar">{% endif %}
+                                <span class="sp-badge is-info">{{ ch.platform.name }}</span>
+                            </div>
+                        </td>
+                        <td><div class="small fw-bold text-white">{{ ch.user.nickname|default:"—" }}</div><div class="small text-white-50 font-monospace">{{ ch.user.phone_number }}</div></td>
+                        <td><span class="sp-badge {% if ch.bot_is_admin %}is-success{% else %}is-danger{% endif %}"><span class="sp-badge-dot"></span>{% if ch.bot_is_admin %}ادمین است{% else %}بی‌ادمین{% endif %}</span></td>
+                        <td class="fw-bold">{{ ch.deliveries_count|intcomma }}</td>
+                        <td><span class="sp-badge {% if ch.is_active %}is-success{% else %}is-muted{% endif %}">{% if ch.is_active %}فعال{% else %}غیرفعال{% endif %}</span></td>
+                        <td><a href="{% url 'support:forward_channel_detail' ch.pk %}" class="sp-btn"><i class="bi bi-eye"></i> جزئیات</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="text-center text-white-50 py-4">کانالی یافت نشد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
+</div>
 {% endblock %}

@@ -15,11 +15,8 @@ from django.db import transaction
 def bank_account_list(request):
     """لیست حساب‌های بانکی کاربر"""
 
-    is_influencer = hasattr(request.user, 'influencer_profile') and request.user.influencer_profile.is_active
-    is_team_member = hasattr(request.user, 'team_member') and request.user.team_member.is_active
-
-    if not is_influencer and not is_team_member:
-        raise PermissionDenied("شما اجازه دسترسی به این بخش را ندارید.")
+    if not getattr(request.user, 'can_withdraw_wallet', False):
+        raise PermissionDenied("ثبت حساب بانکی و تسویه فقط برای ناشران، تیم‌های محتوا، بازاریابان، فروشندگان و مدیران فعال است.")
 
     bank_accounts = BankAccount.objects.filter(
         user=request.user

@@ -1,0 +1,65 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}اتوماسیون‌ها و ابزارهای وین دایرکت{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <h1 class="sp-sec-title fs-4"><i class="bi bi-lightning-charge"></i> مانیتورینگ اتوماسیون‌ها، ویترین‌ها و فرم‌ها</h1>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-orange"><i class="bi bi-lightning-charge-fill"></i></span><div><div class="sp-kpi-lbl">قوانین فعال / کل</div><div class="sp-kpi-val">{{ active_automations|intcomma }} / {{ total_automations|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-sky"><i class="bi bi-collection-play-fill"></i></span><div><div class="sp-kpi-lbl">ویترین‌های ساخته‌شده</div><div class="sp-kpi-val">{{ showcases_count|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-purple"><i class="bi bi-ui-checks-grid"></i></span><div><div class="sp-kpi-lbl">فرم‌های مکالمه‌ای</div><div class="sp-kpi-val">{{ forms_count|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-emerald"><i class="bi bi-check2-all"></i></span><div><div class="sp-kpi-lbl">فرم‌های پرشده</div><div class="sp-kpi-val">{{ submissions_count|intcomma }}</div></div></div></div></div>
+</div>
+
+<div class="sp-card mb-3">
+    <form method="get" class="row g-2">
+        <div class="col-md-6"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="جست‌وجوی نام قانون، @پیج یا شماره موبایل..."></div>
+        <div class="col-md-4">
+            <select name="state" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">همه وضعیت‌ها</option>
+                <option value="active" {% if state_f == 'active' %}selected{% endif %}>فعال</option>
+                <option value="inactive" {% if state_f == 'inactive' %}selected{% endif %}>غیرفعال</option>
+            </select>
+        </div>
+        <div class="col-md-2"><button type="submit" class="sp-btn is-primary w-100">فیلتر</button></div>
+    </form>
+</div>
+
+<div class="sp-card">
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead>
+                <tr><th>نام قانون</th><th>پیج</th><th>نوع هدف</th><th>کانال پاسخ</th><th>تعداد اجرا</th><th>وضعیت</th><th>جزئیات</th></tr>
+            </thead>
+            <tbody>
+                {% for a in automations %}
+                    <tr>
+                        <td class="fw-bold text-white">{{ a.name|truncatechars:36 }}</td>
+                        <td>
+                            <div class="sp-entity">
+                                {% if a.connection.profile_picture %}
+                                    <img src="{{ a.connection.profile_picture }}" alt="@{{ a.connection.username }}" class="sp-avatar" onerror="this.style.display='none'">
+                                {% else %}
+                                    <span class="sp-avatar-fallback"><i class="bi bi-instagram"></i></span>
+                                {% endif %}
+                                <a href="{% url 'support:windirect_page_detail' a.connection.pk %}" class="text-white text-decoration-none">@{{ a.connection.username }}</a>
+                            </div>
+                        </td>
+                        <td><span class="sp-badge is-info">{{ a.get_target_type_display }}</span></td>
+                        <td><span class="sp-badge is-purple">{{ a.get_reply_channel_display }}</span></td>
+                        <td class="fw-bold">{{ a.exec_count|intcomma }}</td>
+                        <td><span class="sp-badge {% if a.is_active %}is-success{% else %}is-muted{% endif %}"><span class="sp-badge-dot"></span>{% if a.is_active %}فعال{% else %}غیرفعال{% endif %}</span></td>
+                        <td><a href="{% url 'support:windirect_automation_detail' a.pk %}" class="sp-btn"><i class="bi bi-eye"></i> جزئیات</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="text-center text-white-50 py-4">اتوماسیونی یافت نشد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends 'support/base.html' %}
+{% load static humanize jformat %}
+
+{% block title %}پیج‌های متصل وین دایرکت{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <h1 class="sp-sec-title fs-4"><i class="bi bi-instagram"></i> پیج‌های متصل وین دایرکت ({{ total_count|intcomma }})</h1>
+</div>
+
+<div class="sp-card mb-3">
+    <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-5"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="جست‌وجوی یوزرنیم پیج یا شماره موبایل..."></div>
+        <div class="col-md-3">
+            <select name="status" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">همه وضعیت‌ها</option>
+                {% for val, lbl in status_choices %}<option value="{{ val }}" {% if status_f == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="tier" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">همه سطوح</option>
+                {% for val, lbl in tier_choices %}<option value="{{ val }}" {% if tier_f == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2"><button type="submit" class="sp-btn is-primary w-100">فیلتر</button></div>
+    </form>
+</div>
+
+<div class="sp-card">
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead>
+                <tr><th>پیج</th><th>مالک</th><th>فالوور</th><th>سطح</th><th>قوانین</th><th>وضعیت</th><th>انقضای توکن</th><th>جزئیات</th></tr>
+            </thead>
+            <tbody>
+                {% for p in pages %}
+                    <tr>
+                        <td>
+                            <div class="sp-entity">
+                                {% if p.profile_picture %}
+                                    <img src="{{ p.profile_picture }}" alt="@{{ p.username }}" class="sp-avatar" onerror="this.style.display='none'">
+                                {% else %}
+                                    <span class="sp-avatar-fallback"><i class="bi bi-instagram"></i></span>
+                                {% endif %}
+                                <div>
+                                    <a href="{% url 'support:windirect_page_detail' p.pk %}" class="fw-bold text-white text-decoration-none">@{{ p.username }}</a>
+                                    <div class="small text-white-50 font-monospace">{{ p.instagram_user_id|default:"—"|truncatechars:14 }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="text-white small fw-bold">{{ p.owner.nickname|default:"—" }}</div>
+                            <div class="small text-white-50 font-monospace">{{ p.owner.phone_number }}</div>
+                        </td>
+                        <td class="fw-bold">{{ p.followers_count|default:0|intcomma }}</td>
+                        <td><span class="sp-badge {% if p.follower_tier == 'pro' %}is-purple{% else %}is-info{% endif %}">{{ p.get_follower_tier_display }}</span></td>
+                        <td><span class="sp-badge is-muted">{{ p.rules_count }} قانون</span></td>
+                        <td><span class="sp-badge {% if p.status == 'connected' %}is-success{% else %}is-danger{% endif %}"><span class="sp-badge-dot"></span>{{ p.get_status_display }}</span></td>
+                        <td class="text-white-50 small">{% if p.token_expires_at %}{{ p.token_expires_at|jformat:"%Y/%m/%d" }}{% else %}—{% endif %}</td>
+                        <td><a href="{% url 'support:windirect_page_detail' p.pk %}" class="sp-btn"><i class="bi bi-eye"></i> جزئیات</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="8" class="text-center text-white-50 py-4">پیجی با این فیلتر یافت نشد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

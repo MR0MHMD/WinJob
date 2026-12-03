@@ -1,11 +1,5 @@
 """
-سرویس واریز سهم کمیسیون به کیف پول کاربران
-
-طراحی:
-- ورودی اصلی: Invoice (چون هم کمپین و هم سفارش محتوا به Invoice وصلن)
-- جلوگیری از دوبار واریز با commission_paid_at
-- خطا در نبود کاربران اصلی (CEO, Dev, Managers)
-- skip در نبود مدیر استانی (سهم به هزینه سایت اضافه می‌شه)
+سرویس واریز سهم کمیسیون به کیف پول کاربران (شامل مدیرعامل، توسعه‌دهنده، مدیران، شریک تجاری و بازاریاب وین دایرکت)
 """
 
 from dataclasses import dataclass, field
@@ -25,14 +19,10 @@ from payment.services.commission import (
 )
 
 
-# ==================== Exceptions ====================
-
 class PayoutError(Exception):
     """خطا در واریز کمیسیون"""
     pass
 
-
-# ==================== Data Classes ====================
 
 @dataclass
 class PayoutResult:
@@ -67,34 +57,23 @@ class PayoutResult:
         )
 
 
-# ==================== Helper Functions ====================
-
 def _find_user_by_role(role: str, province_id: Optional[int] = None) -> Optional[CustomUser]:
-    """پیدا کردن کاربر بر اساس نقش"""
     queryset = CustomUser.objects.filter(role=role, is_active=True)
-
     if role == CustomUser.Role.REGIONAL_MANAGER:
         if not province_id:
             return None
         queryset = queryset.filter(province_id=province_id)
-
     users = list(queryset[:2])
-
     if len(users) > 1:
-        raise PayoutError(
-            f"بیش از یک کاربر با نقش {role} پیدا شد. لطفاً بررسی کنید."
-        )
-
+        raise PayoutError(f"بیش از یک کاربر با نقش {role} پیدا شد. لطفاً بررسی کنید.")
     return users[0] if users else None
 
 
 def _require_user_by_role(role: str, role_label: str) -> CustomUser:
-    """پیدا کردن کاربر با خطا در صورت نبود"""
     user = _find_user_by_role(role)
     if not user:
         raise PayoutError(
-            f"کاربری با نقش «{role_label}» پیدا نشد. "
-            f"لطفاً ابتدا این نقش را به یک کاربر اختصاص دهید."
+            f"کاربری با نقش «{role_label}» پیدا نشد. لطفاً ابتدا این نقش را به یک کاربر اختصاص دهید."
         )
     return user
 
@@ -108,7 +87,6 @@ def _create_commission_transaction(
     campaign=None,
     invoice=None,
 ) -> Transaction:
-    """ساخت Transaction و واریز به کیف پول"""
     if amount <= 0:
         raise PayoutError(f"مبلغ واریز باید مثبت باشد (دریافت‌شده: {amount})")
 
@@ -122,14 +100,10 @@ def _create_commission_transaction(
         reference_id=reference_id,
         description=description,
     )
-
     wallet, _ = Wallet.objects.get_or_create(user=user)
     Wallet.objects.filter(pk=wallet.pk).update(balance=F('balance') + amount, updated_at=timezone.now())
-
     return tx
 
-
-# ==================== Main Service ====================
 
 # noinspection PyTypeChecker
 @transaction.atomic
@@ -137,58 +111,34 @@ def payout_commission(
     invoice: Invoice,
     campaign=None,
 ) -> PayoutResult:
-    """
-    واریز سهم کمیسیون به کیف پول کاربران
-
-    Args:
-        invoice: فاکتور مربوطه (کمپین یا سفارش محتوا)
-        campaign: کمپین (اختیاری، برای لینک به Transaction)
-
-    Returns:
-        PayoutResult
-
-    Raises:
-        PayoutError: در صورت مشکل
-    """
     result = PayoutResult()
 
-    # قفل فاکتور ذخیره‌شده برای جلوگیری از تسویه تکراری، حتی با نمونه قدیمی فاکتور.
     invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
     if campaign is not None and campaign.pk != invoice.campaign_id:
         raise PayoutError('کمپین ورودی با کمپین فاکتور مطابقت ندارد.')
     campaign = invoice.campaign if invoice.campaign_id else None
 
-    # ===== ۱. چک دوبار واریز =====
     if invoice.is_commission_paid:
         result.success = False
         result.message = f'کمیسیون فاکتور {invoice.invoice_number} قبلاً واریز شده است.'
         return result
 
-    # ===== ۲. محاسبه breakdown =====
     try:
-        # تشخیص نوع منبع
         if invoice.type == Invoice.Type.WINDIRECT:
             breakdown = calculate_subscription_breakdown(invoice)
         elif invoice.campaign_id:
-            breakdown = calculate_commission_breakdown(
-                source_id=invoice.campaign_id,
-                source_type='campaign',
-            )
+            breakdown = calculate_commission_breakdown(source_id=invoice.campaign_id, source_type='campaign')
         elif invoice.content_order_id:
-            breakdown = calculate_commission_breakdown(
-                source_id=invoice.content_order_id,
-                source_type='content_order',
-            )
+            breakdown = calculate_commission_breakdown(source_id=invoice.content_order_id, source_type='content_order')
         else:
-            raise PayoutError(
-                f'فاکتور {invoice.invoice_number} به هیچ کمپین یا سفارشی وصل نیست.'
-            )
+            raise PayoutError(f'فاکتور {invoice.invoice_number} به هیچ کمپین یا سفارشی وصل نیست.')
     except CommissionCalculationError as e:
         raise PayoutError(f'خطا در محاسبه کمیسیون: {e}')
 
     reference_base = f"COMMISSION-{invoice.invoice_number}"
+    site_maintenance_final = breakdown.site_maintenance_amount
 
-    # ===== ۳. مدیرعامل (اجباری) =====
+    # مدیرعامل
     if breakdown.ceo_amount > 0:
         ceo_user = _require_user_by_role(CustomUser.Role.CEO, 'مدیرعامل')
         tx = _create_commission_transaction(
@@ -196,15 +146,13 @@ def payout_commission(
             amount=breakdown.ceo_amount,
             transaction_type=Transaction.Type.COMMISSION_CEO,
             reference_id=f"{reference_base}-ceo",
-            description=_(
-                f"سهم مدیرعامل از کمیسیون فاکتور {invoice.invoice_number}"
-            ),
+            description=_(f"سهم مدیرعامل از کمیسیون فاکتور {invoice.invoice_number}"),
             campaign=campaign,
             invoice=invoice,
         )
         result.add_transaction(tx, 'ceo')
 
-    # ===== ۴. توسعه‌دهنده (اجباری) =====
+    # توسعه‌دهنده
     if breakdown.developer_amount > 0:
         dev_user = _require_user_by_role(CustomUser.Role.DEVELOPER, 'توسعه‌دهنده')
         tx = _create_commission_transaction(
@@ -212,19 +160,54 @@ def payout_commission(
             amount=breakdown.developer_amount,
             transaction_type=Transaction.Type.COMMISSION_DEVELOPER,
             reference_id=f"{reference_base}-developer",
-            description=_(
-                f"سهم توسعه‌دهنده از کمیسیون فاکتور {invoice.invoice_number}"
-            ),
+            description=_(f"سهم توسعه‌دهنده از کمیسیون فاکتور {invoice.invoice_number}"),
             campaign=campaign,
             invoice=invoice,
         )
         result.add_transaction(tx, 'developer')
 
-    # ===== ۵. مدیر نشر (اجباری - اگه سهم داشته باشه) =====
+    # شریک تجاری وین دایرکت
+    if breakdown.partner_amount > 0 and breakdown.partner_user_id:
+        partner_user = CustomUser.objects.filter(pk=breakdown.partner_user_id, is_active=True).first()
+        if partner_user:
+            tx = _create_commission_transaction(
+                user=partner_user,
+                amount=breakdown.partner_amount,
+                transaction_type=Transaction.Type.DEPOSIT,
+                reference_id=f"{reference_base}-wd-partner",
+                description=_(f"پورسانت شریک تجاری وین دایرکت — فاکتور {invoice.invoice_number}"),
+                campaign=campaign,
+                invoice=invoice,
+            )
+            result.add_transaction(tx, 'windirect_partner')
+        else:
+            site_maintenance_final += breakdown.partner_amount
+            result.add_skipped('windirect_partner', 'کاربر شریک تجاری یافت نشد یا غیرفعال است')
+
+    # بازاریاب زیرمجموعه وین دایرکت
+    if breakdown.marketer_amount > 0 and breakdown.marketer_user_id:
+        marketer_user = CustomUser.objects.filter(pk=breakdown.marketer_user_id, is_active=True).first()
+        if marketer_user:
+            tx = _create_commission_transaction(
+                user=marketer_user,
+                amount=breakdown.marketer_amount,
+                transaction_type=Transaction.Type.DEPOSIT,
+                reference_id=f"{reference_base}-wd-marketer",
+                description=_(f"پورسانت بازاریابی وین دایرکت — فاکتور {invoice.invoice_number}"),
+                campaign=campaign,
+                invoice=invoice,
+            )
+            result.add_transaction(tx, 'windirect_marketer')
+        else:
+            site_maintenance_final += breakdown.marketer_amount
+            result.add_skipped('windirect_marketer', 'کاربر بازاریاب یافت نشد یا غیرفعال است')
+
+    # مدیر نشر
     if breakdown.publish_manager_amount > 0:
         is_instagram = campaign is not None and campaign.platform.slug.lower() == 'instagram'
-        publish_role = (CustomUser.Role.HUMAN_MEDIA_MANAGER if is_instagram
-                        else CustomUser.Role.PUBLISH_MANAGER)
+        publish_role = (
+            CustomUser.Role.HUMAN_MEDIA_MANAGER if is_instagram else CustomUser.Role.PUBLISH_MANAGER
+        )
         publish_label = str(CustomUser.Role(publish_role).label)
         publish_user = _require_user_by_role(publish_role, publish_label)
         breakdown.setting_snapshot.update({
@@ -235,18 +218,19 @@ def payout_commission(
         tx = _create_commission_transaction(
             user=publish_user,
             amount=breakdown.publish_manager_amount,
-            transaction_type=(Transaction.Type.COMMISSION_HUMAN_MEDIA_MANAGER if is_instagram
-                              else Transaction.Type.COMMISSION_PUBLISH_MANAGER),
-            reference_id=f"{reference_base}-{publish_role}",
-            description=_(
-                f"سهم {publish_label} از کمیسیون فاکتور {invoice.invoice_number}"
+            transaction_type=(
+                Transaction.Type.COMMISSION_HUMAN_MEDIA_MANAGER
+                if is_instagram
+                else Transaction.Type.COMMISSION_PUBLISH_MANAGER
             ),
+            reference_id=f"{reference_base}-{publish_role}",
+            description=_(f"سهم {publish_label} از کمیسیون فاکتور {invoice.invoice_number}"),
             campaign=campaign,
             invoice=invoice,
         )
         result.add_transaction(tx, publish_role)
 
-    # ===== ۶. مدیر محتوا (اجباری - اگه سهم داشته باشه) =====
+    # مدیر محتوا
     if breakdown.content_manager_amount > 0:
         content_user = _require_user_by_role(CustomUser.Role.CONTENT_MANAGER, 'مدیر تولید محتوا')
         tx = _create_commission_transaction(
@@ -254,32 +238,25 @@ def payout_commission(
             amount=breakdown.content_manager_amount,
             transaction_type=Transaction.Type.COMMISSION_CONTENT_MANAGER,
             reference_id=f"{reference_base}-content",
-            description=_(
-                f"سهم مدیر محتوا از کمیسیون فاکتور {invoice.invoice_number}"
-            ),
+            description=_(f"سهم مدیر محتوا از کمیسیون فاکتور {invoice.invoice_number}"),
             campaign=campaign,
             invoice=invoice,
         )
         result.add_transaction(tx, 'content_manager')
 
-    # ===== ۷. مدیر استانی (اختیاری) =====
-    site_maintenance_final = breakdown.site_maintenance_amount
-
+    # مدیر استانی
     if breakdown.regional_manager_amount > 0:
         regional_user = _find_user_by_role(
             CustomUser.Role.REGIONAL_MANAGER,
             province_id=breakdown.advertiser_province_id,
         )
-
         if regional_user:
             tx = _create_commission_transaction(
                 user=regional_user,
                 amount=breakdown.regional_manager_amount,
                 transaction_type=Transaction.Type.COMMISSION_REGIONAL_MANAGER,
                 reference_id=f"{reference_base}-regional",
-                description=_(
-                    f"سهم مدیر استانی از کمیسیون فاکتور {invoice.invoice_number}"
-                ),
+                description=_(f"سهم مدیر استانی از کمیسیون فاکتور {invoice.invoice_number}"),
                 campaign=campaign,
                 invoice=invoice,
             )
@@ -288,23 +265,18 @@ def payout_commission(
             site_maintenance_final += breakdown.regional_manager_amount
             result.add_skipped(
                 'regional_manager',
-                f'مدیر استانی برای استان {breakdown.advertiser_province_id} پیدا نشد — '
-                f'سهم به هزینه سایت اضافه شد'
+                f'مدیر استانی برای استان {breakdown.advertiser_province_id} پیدا نشد — سهم به هزینه سایت اضافه شد',
             )
 
-    # ===== ۸. ذخیره هزینه سایت نهایی =====
     result.site_maintenance_final = site_maintenance_final
 
-    # ===== ۹. چک نهایی =====
     total_accounted = result.total_paid + site_maintenance_final
     if total_accounted != breakdown.total_commission:
         raise PayoutError(
-            f"خطا در واریز: جمع واریز شده ({result.total_paid}) + "
-            f"هزینه سایت ({site_maintenance_final}) = {total_accounted}، "
-            f"ولی کل کمیسیون {breakdown.total_commission} است."
+            f"خطا در واریز: جمع واریز شده ({result.total_paid}) + هزینه سایت ({site_maintenance_final}) = "
+            f"{total_accounted}، ولی کل کمیسیون {breakdown.total_commission} است."
         )
 
-    # ===== ۱۰. ذخیره تسهیم کمیسیون =====
     CommissionSplit.objects.update_or_create(
         invoice=invoice,
         defaults={
@@ -321,15 +293,17 @@ def payout_commission(
         },
     )
 
-    # ===== ۱۱. علامت‌گذاری فاکتور =====
+    if invoice.type == Invoice.Type.WINDIRECT and invoice.subscription_order_id:
+        from product.direct.subscriptions.models import AffiliateCommission
+
+        AffiliateCommission.objects.filter(order_id=invoice.subscription_order_id).update(paid_out=True)
+
     invoice.commission_paid_at = timezone.now()
     invoice.save(update_fields=['commission_paid_at'])
 
-    # ===== ۱۱. نتیجه =====
     result.success = True
     result.message = (
         f'کمیسیون فاکتور {invoice.invoice_number} با موفقیت واریز شد. '
         f'(مجموع: {result.total_paid:,} تومان، هزینه سایت: {site_maintenance_final:,} تومان)'
     )
-
     return result

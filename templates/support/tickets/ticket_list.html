@@ -1,107 +1,35 @@
-{% extends 'parent/support_base.html' %}
-{% load static %}
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
 
 {% block title %}تیکت‌های پشتیبانی{% endblock %}
 
-{% block extra_head %}
-    <link rel="stylesheet" href="{% static 'support/tickets/ticket_list.css' %}">
-{% endblock %}
-
 {% block content %}
+<div class="sp-sec-head">
+    <h1 class="sp-sec-title fs-4"><i class="bi bi-headset"></i> تیکت‌های پشتیبانی</h1>
+    <a href="{% url 'support:dashboard' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> دفتر مرکزی</a>
+</div>
 
-    <!-- ============================================================ -->
-    <!-- هدر صفحه -->
-    <!-- ============================================================ -->
-    <div class="support-page-header">
-        <div>
-            <span class="page-subtitle">
-                <i class="bi bi-headset text-primary"></i>
-                مدیریت تیکت‌های پشتیبانی کاربران
-                {% if dash_perms.is_regional_scope %}
-                    <span class="text-warning">• {{ dash_perms.scope_label }}</span>
-                {% endif %}
-            </span>
-        </div>
-        <div class="page-actions">
-            <span class="page-count-badge">
-                <i class="bi bi-chat-dots me-1"></i>
-                {{ page_obj.paginator.count }} تیکت
-            </span>
-        </div>
+<div class="sp-card">
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>#</th><th>کاربر</th><th>موضوع</th><th>اولویت</th><th>وضعیت</th><th>تاریخ</th><th>پاسخ</th></tr></thead>
+            <tbody>
+                {% for t in tickets %}
+                    <tr>
+                        <td class="font-monospace">#{{ t.pk }}</td>
+                        <td><div class="fw-bold text-white">{{ t.user.nickname|default:"—" }}</div><div class="small text-white-50 font-monospace">{{ t.user.phone_number }}</div></td>
+                        <td class="text-white">{{ t.title.name|default:t.custom_title|default:"تیکت"|truncatechars:36 }}</td>
+                        <td><span class="sp-badge is-info">{{ t.get_priority_display }}</span></td>
+                        <td><span class="sp-badge {% if t.status == 'closed' %}is-muted{% elif t.status == 'answered' %}is-success{% else %}is-warning{% endif %}">{{ t.get_status_display }}</span></td>
+                        <td class="small text-white-50">{{ t.created_at|jformat:"%Y/%m/%d %H:%M" }}</td>
+                        <td><a href="{% url 'support:ticket_detail' t.pk %}" class="sp-btn is-primary"><i class="bi bi-reply-fill"></i> مشاهده</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="text-center text-white-50 py-4">تیکتی ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-
-    <!-- ============================================================ -->
-    <!-- لیست تیکت‌ها -->
-    <!-- ============================================================ -->
-    <div class="support-card">
-        <div class="support-card-body flush">
-            <div class="support-table-wrap">
-                <table class="table table-dark support-table table-tickets table-fixed-scroll">
-                    <thead>
-                        <tr>
-                            <th class="col-id">ID</th>
-                            <th class="col-title">عنوان</th>
-                            <th class="col-user">کاربر</th>
-                            <th class="col-status">وضعیت</th>
-                            <th class="col-updated">آخرین بروزرسانی</th>
-                            <th class="col-actions">عملیات</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for ticket in tickets %}
-                            <tr>
-                                <td class="col-id">
-                                    <strong>#{{ ticket.id }}</strong>
-                                </td>
-                                <td class="col-title">
-                                    <span class="text-light">
-                                        {{ ticket.get_display_title|truncatechars:50 }}
-                                    </span>
-                                </td>
-                                <td class="col-user">
-                                    <span class="text-light">{{ ticket.user.phone_number }}</span>
-                                </td>
-                                <td class="col-status">
-                                    <span class="support-status-badge
-                                        {% if ticket.status == 'open' %}bg-info
-                                        {% elif ticket.status == 'waiting_user' %}bg-warning
-                                        {% elif ticket.status == 'waiting_admin' %}bg-primary
-                                        {% elif ticket.status == 'closed' %}bg-accent
-                                        {% else %}bg-info{% endif %}">
-                                        {{ ticket.get_status_display }}
-                                    </span>
-                                </td>
-                                <td class="col-updated">
-                                    <span class="text-light">
-                                        {{ ticket.updated_at|date:"Y/m/d H:i" }}
-                                    </span>
-                                </td>
-                                <td class="col-actions">
-                                    <a href="{% url 'support:ticket_detail' ticket.pk %}"
-                                       class="btn btn-sm btn-primary rounded-pill btn-sm-action">
-                                        <i class="bi bi-eye me-1"></i> مشاهده
-                                    </a>
-                                </td>
-                            </tr>
-                        {% empty %}
-                            <tr>
-                                <td colspan="6">
-                                    <div class="support-empty">
-                                        <i class="bi bi-info-circle"></i>
-                                        <p>هیچ تیکتی یافت نشد.</p>
-                                    </div>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- Pagination -->
-    <!-- ============================================================ -->
-    {% include 'partials/pagination.html' with page_obj=page_obj %}
-
+    {% include 'support/partials/pagination.html' %}
+</div>
 {% endblock %}

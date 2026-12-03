@@ -1,0 +1,70 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}داشبورد مدیریت وین مدیا{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-camera-reels-fill"></i> مرکز فرماندهی لاین وین مدیا</h1>
+        <p class="text-white-50 small mb-0 mt-1">مدیریت تیم‌های تولید محتوا، سفارش‌های محتوا و نظارت بر تحویل</p>
+    </div>
+    {% if is_top_manager %}
+        <a href="{% url 'support:media_finance' %}" class="sp-btn is-primary"><i class="bi bi-cash-stack"></i> داشبورد مالی وین مدیا</a>
+    {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-purple"><i class="bi bi-people-fill"></i></span><div><div class="sp-kpi-lbl">تیم‌های فعال / کل</div><div class="sp-kpi-val">{{ active_teams }} / {{ total_teams }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-sky"><i class="bi bi-list-check"></i></span><div><div class="sp-kpi-lbl">کل سفارش‌های محتوا</div><div class="sp-kpi-val">{{ total_orders|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-emerald"><i class="bi bi-check2-circle"></i></span><div><div class="sp-kpi-lbl">سفارش‌های تکمیل‌شده</div><div class="sp-kpi-val">{{ completed_orders|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-orange"><i class="bi bi-arrow-left-circle"></i></span><div><div class="sp-kpi-lbl">دسترسی سریع</div><div class="mt-1"><a href="{% url 'support:content_order_list' %}" class="sp-btn">همه سفارش‌ها</a></div></div></div></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-camera-reels"></i> آخرین سفارش‌های تولید محتوا</h2><a href="{% url 'support:content_order_list' %}" class="text-warning small text-decoration-none">مشاهده همه</a></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>عنوان</th><th>تیم</th><th>وضعیت</th><th>تاریخ</th><th>جزئیات</th></tr></thead>
+                    <tbody>
+                        {% for o in recent_orders %}
+                            <tr>
+                                <td class="fw-bold text-white">{{ o.name|default:o.pk|truncatechars:28 }}</td>
+                                <td>{{ o.team.name|default:"—" }}</td>
+                                <td><span class="sp-badge is-purple">{{ o.get_status_display }}</span></td>
+                                <td class="small text-white-50">{{ o.created_at|jformat:"%Y/%m/%d" }}</td>
+                                <td><a href="{% url 'support:content_order_detail' o.pk %}" class="sp-btn"><i class="bi bi-eye"></i></a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5" class="text-center text-white-50 py-4">سفارش محتوایی ثبت نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-people"></i> برترین تیم‌های تولید محتوا</h2><a href="{% url 'support:team_list' %}" class="text-warning small text-decoration-none">همه تیم‌ها</a></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>نام تیم</th><th>سفارش‌ها</th><th>جزئیات</th></tr></thead>
+                    <tbody>
+                        {% for tm in top_teams %}
+                            <tr>
+                                <td class="fw-bold text-white">{{ tm.name }}</td>
+                                <td><span class="sp-badge is-info">{{ tm.orders_cnt }}</span></td>
+                                <td><a href="{% url 'support:team_detail' tm.pk %}" class="sp-btn"><i class="bi bi-eye"></i></a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="3" class="text-center text-white-50 py-4">تیمی ثبت نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

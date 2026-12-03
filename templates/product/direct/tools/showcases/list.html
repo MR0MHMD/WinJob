@@ -1,0 +1,285 @@
+{% extends "product/direct/base.html" %}
+{% load static %}
+
+{% block title %}ویترین‌ساز | وین دایرکت{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/showcases.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb breadcrumb-light mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+            <li class="breadcrumb-item active" aria-current="page">ویترین‌ساز</li>
+        </ol>
+    </nav>
+
+    <header class="wd-page-header wd-reveal">
+        <div class="wd-page-header-main">
+            <span class="wd-header-icon"><i class="bi bi-images"></i></span>
+            <div>
+                <h1 class="wd-page-title">ویترین‌ساز دایرکت</h1>
+                <p class="wd-page-subtitle">کارت‌های اسلایدی حرفه‌ای (تا ۱۰ کارت در هر ویترین) بسازید و در پاسخ هوشمند برای مخاطبان ارسال کنید.</p>
+            </div>
+        </div>
+        <div class="wd-header-actions">
+            <a href="{% url 'direct:rules' %}" class="btn btn-wd-ghost">
+                <i class="bi bi-lightning-charge me-1"></i> پاسخ‌های هوشمند
+            </a>
+            <a href="{% url 'direct:asset_create' 'showcases' %}" class="btn btn-wd-primary">
+                <i class="bi bi-plus-lg me-1"></i> ساخت ویترین جدید
+            </a>
+        </div>
+    </header>
+    {% include "product/direct/partials/guide_box.html" with guide_key="showcases_list" guide_title="راهنمای ویترین‌ساز اسلایدی" guide_summary="نمایش حرفه‌ای محصولات و خدمات در دایرکت" step1_title="کاروسل تعاملی اینستاگرام" step1_text="ویترین مجموعه‌ای از کارت‌های اسلایدی است که کاربر در دایرکت به چپ و راست ورق می‌زند." step2_title="اتصال به پاسخ هوشمند" step2_text="پس از ساخت ویترین، می‌توانید آن را به‌عنوان یکی از پیام‌های هر پاسخ هوشمند انتخاب کنید." %}
+
+
+
+    <!-- KPI Strip (aligned with connections) -->
+    <section class="row g-3 mb-4 wd-reveal wd-delay-1">
+        <div class="col-md-4">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">کل ویترین‌ها</div>
+                    <div class="wd-kpi-value">{{ total_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-violet"><i class="bi bi-collection-fill"></i></div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">ویترین‌های فعال</div>
+                    <div class="wd-kpi-value text-success">{{ active_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-emerald"><i class="bi bi-check-circle-fill"></i></div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">مجموع کارت‌ها</div>
+                    <div class="wd-kpi-value">{{ total_cards_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-rose"><i class="bi bi-layers-fill"></i></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Two-row Toolbar matching Connected Pages -->
+    <div class="wd-toolbar wd-reveal wd-delay-1">
+        <div class="wd-toolbar-top">
+            <div class="wd-filter-pills">
+                <a href="{% url 'direct:asset_list' 'showcases' %}?view={{ view_mode }}" class="wd-filter-pill {% if not selected_status %}is-active{% endif %}">
+                    همه ({{ total_count }})
+                </a>
+                <a href="{% url 'direct:asset_list' 'showcases' %}?status=active&view={{ view_mode }}" class="wd-filter-pill {% if selected_status == 'active' %}is-active{% endif %}">
+                    فعال ({{ active_count }})
+                </a>
+                <a href="{% url 'direct:asset_list' 'showcases' %}?status=inactive&view={{ view_mode }}" class="wd-filter-pill {% if selected_status == 'inactive' %}is-active{% endif %}">
+                    غیرفعال
+                </a>
+            </div>
+            <div class="wd-view-toggle" role="group" aria-label="تغییر نمای نمایش">
+                <button type="button" class="wd-view-toggle-btn {% if view_mode == 'grid' %}is-active{% endif %}" data-wd-view="grid">
+                    <i class="bi bi-grid-fill"></i> کارتی
+                </button>
+                <button type="button" class="wd-view-toggle-btn {% if view_mode == 'table' %}is-active{% endif %}" data-wd-view="table">
+                    <i class="bi bi-table"></i> جدولی
+                </button>
+            </div>
+        </div>
+
+        <form method="get" class="wd-toolbar-bottom" id="wdScFilterForm">
+            <div class="wd-toolbar-search">
+                <i class="bi bi-search"></i>
+                <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="جستجو بر اساس نام ویترین، کارت یا پیج...">
+            </div>
+            {% if connections|length > 1 %}
+            <select name="connection" class="form-select wd-filter-select" aria-label="فیلتر پیج">
+                <option value="">همه پیج‌ها</option>
+                {% for conn in connections %}
+                <option value="{{ conn.pk }}" {% if selected_connection == conn.pk|stringformat:"s" %}selected{% endif %}>@{{ conn.username }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+            <input type="hidden" name="status" value="{{ selected_status }}">
+            <input type="hidden" name="view" id="wdScViewInput" value="{{ view_mode }}">
+            <button type="submit" class="btn btn-wd-primary btn-sm">
+                <i class="bi bi-search me-1"></i> جستجو
+            </button>
+            {% if has_filters %}
+            <a href="{% url 'direct:asset_list' 'showcases' %}?view={{ view_mode }}" class="btn btn-wd-danger-ghost btn-sm" title="پاک‌کردن فیلترها">
+                <i class="bi bi-x-lg"></i>
+            </a>
+            {% endif %}
+        </form>
+    </div>
+
+    {% if showcases.object_list %}
+    <!-- Grid View (Dynamic Tone Cards matching Connected Pages) -->
+    <div class="wd-sc-grid wd-reveal {% if view_mode != 'grid' %}d-none{% endif %}" data-wd-view-pane="grid">
+        {% for sc in showcases %}
+        <article class="wd-entity-card p-0 {% if sc.is_active %}is-active-tone{% else %}is-muted-tone{% endif %}">
+            <div class="wd-sc-card-cover">
+                {% with first_card=sc.cards.all|first %}
+                    {% if first_card and first_card.get_image_url %}
+                    <img src="{{ first_card.get_image_url }}" alt="{{ sc.name }}" class="wd-sc-cover-img" loading="lazy">
+                    {% else %}
+                    <div class="wd-sc-cover-placeholder">
+                        <i class="bi bi-images"></i>
+                        <span>ویترین اسلایدی</span>
+                    </div>
+                    {% endif %}
+                {% endwith %}
+                <span class="wd-sc-cards-pill">
+                    <i class="bi bi-layers me-1"></i>{{ sc.cards_count }} کارت
+                </span>
+                <span class="wd-badge wd-sc-status-pill {% if sc.is_active %}is-connected{% else %}is-muted{% endif %}">
+                    {% if sc.is_active %}<span class="wd-pulse-dot"></span> فعال{% else %}غیرفعال{% endif %}
+                </span>
+            </div>
+
+            <div class="wd-sc-card-body">
+                <div class="wd-sc-card-meta">
+                    <span class="wd-sc-page-tag"><i class="bi bi-instagram me-1"></i>@{{ sc.connection.username }}</span>
+                </div>
+                <h2 class="wd-sc-card-title">{{ sc.name }}</h2>
+                <div class="wd-sc-mini-thumbs">
+                    {% for card in sc.cards.all|slice:":4" %}
+                    <span class="wd-sc-mini-chip" title="{{ card.title }}">{{ card.title|truncatechars:22 }}</span>
+                    {% endfor %}
+                    {% if sc.cards_count > 4 %}
+                    <span class="wd-sc-mini-chip is-more">+{{ sc.cards_count|add:"-4" }} کارت دیگر</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="wd-sc-card-footer">
+                <a href="{% url 'direct:asset_edit' 'showcases' sc.pk %}" class="btn btn-wd-ghost btn-sm flex-grow-1">
+                    <i class="bi bi-pencil-square me-1"></i> ویرایش
+                </a>
+                <form method="post" action="{% url 'direct:asset_toggle' 'showcases' sc.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-wd-ghost btn-sm" title="{% if sc.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %}">
+                        <i class="bi {% if sc.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
+                    </button>
+                </form>
+                <form method="post" action="{% url 'direct:asset_delete' 'showcases' sc.pk %}" data-wd-confirm="آیا از حذف ویترین «{{ sc.name }}» مطمئن هستید؟">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-wd-danger-ghost btn-sm" title="حذف ویترین">
+                        <i class="bi bi-trash3"></i>
+                    </button>
+                </form>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    <!-- Table View -->
+    <div class="wd-table-wrap wd-reveal {% if view_mode != 'table' %}d-none{% endif %}" data-wd-view-pane="table">
+        <table class="wd-table">
+            <thead>
+                <tr>
+                    <th>نام ویترین</th>
+                    <th>پیج متصل</th>
+                    <th>تعداد کارت</th>
+                    <th>وضعیت</th>
+                    <th class="text-end">عملیات</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sc in showcases %}
+                <tr class="{% if sc.is_active %}wd-row-active{% else %}wd-row-muted{% endif %}">
+                    <td>
+                        <div class="wd-table-title-cell">
+                            <span class="wd-table-thumb">
+                                {% with first_card=sc.cards.all|first %}
+                                    {% if first_card and first_card.get_image_url %}
+                                    <img src="{{ first_card.get_image_url }}" alt="{{ sc.name }}">
+                                    {% else %}
+                                    <i class="bi bi-images"></i>
+                                    {% endif %}
+                                {% endwith %}
+                            </span>
+                            <div>
+                                <div class="fw-semibold text-white">{{ sc.name }}</div>
+                                <div class="wd-table-sub">کد #{{ sc.pk }}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td><span class="wd-sc-page-tag"><i class="bi bi-instagram me-1"></i>@{{ sc.connection.username }}</span></td>
+                    <td><span class="wd-badge is-violet">{{ sc.cards_count }} کارت</span></td>
+                    <td>
+                        <span class="wd-badge {% if sc.is_active %}is-connected{% else %}is-muted{% endif %}">
+                            {% if sc.is_active %}<span class="wd-pulse-dot"></span> فعال{% else %}غیرفعال{% endif %}
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        <div class="wd-table-actions">
+                            <a href="{% url 'direct:asset_edit' 'showcases' sc.pk %}" class="btn btn-wd-ghost btn-sm">
+                                <i class="bi bi-pencil-square me-1"></i> ویرایش
+                            </a>
+                            <form method="post" action="{% url 'direct:asset_toggle' 'showcases' sc.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-wd-ghost btn-sm" title="تغییر وضعیت">
+                                    <i class="bi {% if sc.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'direct:asset_delete' 'showcases' sc.pk %}" data-wd-confirm="آیا از حذف ویترین «{{ sc.name }}» مطمئن هستید؟">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-wd-danger-ghost btn-sm" title="حذف">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if showcases.has_other_pages %}
+    <nav class="mt-4 d-flex justify-content-center" aria-label="صفحه‌بندی">
+        <ul class="pagination pagination-dark mb-0">
+            {% if showcases.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ showcases.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">قبلی</a>
+            </li>
+            {% endif %}
+            <li class="page-item disabled"><span class="page-link">صفحه {{ showcases.number }} از {{ showcases.paginator.num_pages }}</span></li>
+            {% if showcases.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ showcases.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">بعدی</a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <div class="wd-empty-state wd-reveal">
+        <div class="wd-empty-icon"><i class="bi bi-images"></i></div>
+        <h3>{% if has_filters %}ویترینی با این فیلتر پیدا نشد{% else %}هنوز ویترینی نساخته‌اید{% endif %}</h3>
+        <p>{% if has_filters %}فیلترها را تغییر دهید یا پاک کنید تا همه ویترین‌ها نمایش داده شوند.{% else %}اولین ویترین اسلایدی محصولات یا خدمات خود را بسازید تا در پاسخ هوشمند به شکل حرفه‌ای برای مخاطبان ارسال شود.{% endif %}</p>
+        {% if has_filters %}
+        <a href="{% url 'direct:asset_list' 'showcases' %}" class="btn btn-wd-ghost">
+            <i class="bi bi-arrow-counterclockwise me-1"></i> نمایش همه ویترین‌ها
+        </a>
+        {% else %}
+        <a href="{% url 'direct:asset_create' 'showcases' %}" class="btn btn-wd-primary">
+            <i class="bi bi-plus-lg me-1"></i> ساخت اولین ویترین
+        </a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'direct/js/showcases.js' %}"></script>
+{% endblock %}

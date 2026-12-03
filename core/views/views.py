@@ -48,18 +48,36 @@ def home(request):
     blog_posts = Post.published.order_by('-created_at')[:4]
 
     brand_testimonials = [
-        {'name': 'دیجیکالا', 'logo': 'digikala.webp',
-         'text': 'همکاری با وینجاب نرخ تبدیل کمپین‌های ما رو ۳ برابر کرد. آنالیز دقیق و ناشران حرفه‌ای، برگ برنده ما بود.',
-         'rating': 5},
-        {'name': 'اسنپ', 'logo': 'snap.webp',
-         'text': 'سرعت اجرا و شفافیت گزارش‌ها بی‌نظیره. تیم وینجاب واقعاً مفهوم مارکتینگ مدرن رو پیاده کردن.',
-         'rating': 5},
-        {'name': 'تپسی', 'logo': 'tapsi.webp',
-         'text': 'قیمت‌گذاری منصفانه و دسترسی به کانال‌های هدف، هزینه‌های تبلیغاتی مون رو نصف کرد.', 'rating': 4},
-        {'name': 'همراه اول', 'logo': 'hamrah-aval.webp',
-         'text': 'بزرگترین چالش ما پیدا کردن اینفلوئنسر واقعی بود که وینجاب به بهترین شکل حلش کرد.', 'rating': 5},
-        {'name': 'فیلیمو', 'logo': 'filimo.webp',
-         'text': 'کمپین معرفی سریال جدیدمون با وینجاب ۲.۵ میلیون بازدید ارگانیک گرفت.', 'rating': 4},
+        {
+            'name': 'دیجیکالا', 'logo': 'digikala.webp', 'role': 'تیم بازاریابی دیجیتال',
+            'metric': '۳× افزایش نرخ تبدیل',
+            'text': 'همکاری با وینجاب نرخ تبدیل کمپین‌های ما رو ۳ برابر کرد. آنالیز دقیق و ناشران حرفه‌ای، برگ برنده ما بود.',
+            'rating': 5,
+        },
+        {
+            'name': 'اسنپ', 'logo': 'snap.webp', 'role': 'مدیریت رشد و کمپین‌ها',
+            'metric': '۱۰۰٪ شفافیت گزارش‌ها',
+            'text': 'سرعت اجرا و شفافیت گزارش‌ها بی‌نظیره. تیم وینجاب واقعاً مفهوم مارکتینگ مدرن و هوشمند رو پیاده کردن.',
+            'rating': 5,
+        },
+        {
+            'name': 'تپسی', 'logo': 'tapsi.webp', 'role': 'تیم جذب و برندینگ',
+            'metric': '۵۰٪ کاهش هزینه جذب',
+            'text': 'قیمت‌گذاری منصفانه و دسترسی به کانال‌های هدف، هزینه‌های تبلیغاتی ما رو نصف کرد و بازدهی رو بالا برد.',
+            'rating': 5,
+        },
+        {
+            'name': 'همراه اول', 'logo': 'hamrah-aval.webp', 'role': 'واحد رسانه‌های دیجیتال',
+            'metric': 'انتشار هدفمند و یکپارچه',
+            'text': 'بزرگترین چالش ما پیدا کردن رسانه‌های واقعی و مدیریت یکپارچه بود که وینجاب به بهترین شکل حلش کرد.',
+            'rating': 5,
+        },
+        {
+            'name': 'فیلیمو', 'logo': 'filimo.webp', 'role': 'مارکتینگ محتوایی',
+            'metric': '۲.۵ میلیون بازدید ارگانیک',
+            'text': 'کمپین معرفی سریال جدیدمون با وینجاب ۲.۵ میلیون بازدید ارگانیک گرفت و رکورد تعامل ما رو شکست.',
+            'rating': 5,
+        },
     ]
 
     # ═══════════════════════════════════════════
@@ -139,7 +157,68 @@ def home(request):
         .order_by("-created_at")[:4]
     )
 
+    # آمار کل اکوسیستم ۳۶۰ درجه وینجاب (برای کارت‌های آماری جامع هوم پیج)
+    from django.contrib.auth import get_user_model
+    total_users = get_user_model().objects.filter(is_active=True).count()
+    total_market_products = Product.objects.filter(status=Product.Status.ACTIVE).count()
+    total_direct_pages = 0
+    total_forward_channels = 0
+    try:
+        from product.direct.connections.models import InstagramConnection
+        total_direct_pages = InstagramConnection.objects.filter(status=InstagramConnection.Status.CONNECTED).count()
+    except Exception:
+        pass
+    try:
+        from product.forward.broadcast.models import BroadcastChannel
+        total_forward_channels = BroadcastChannel.objects.filter(is_active=True).count()
+    except Exception:
+        pass
+    total_direct_runs = 0
+    total_forward_jobs = 0
+    try:
+        from product.direct.automations.models import AutomationExecution
+        total_direct_runs = AutomationExecution.objects.count()
+    except Exception:
+        pass
+    try:
+        from product.forward.broadcast.models import BroadcastJob
+        total_forward_jobs = BroadcastJob.objects.count()
+    except Exception:
+        pass
+    total_connected_assets = total_channels + total_direct_pages + total_forward_channels
+    total_smart_executions = total_direct_runs + total_forward_jobs + total_campaigns
+
+    # لوگوی واقعی ۵ پیام‌رسان تحت پوشش وین فوروارد
+    plat_by_slug = {
+        p.slug: p
+        for p in Platform.objects.filter(slug__in=["telegram", "bale", "eitaa", "rubika", "soroush", "sorush"])
+    }
+    forward_specs = [
+        ("telegram", "تلگرام", "bi-telegram"),
+        ("bale", "بله", "bi-send-check-fill"),
+        ("eitaa", "ایتا", "bi-broadcast-pin"),
+        ("rubika", "روبیکا", "bi-phone-vibrate-fill"),
+        ("soroush", "سروش‌پلاس", "bi-chat-dots-fill"),
+    ]
+    forward_platforms = []
+    for slug, label, icon in forward_specs:
+        p_obj = plat_by_slug.get(slug) or (plat_by_slug.get("sorush") if slug == "soroush" else None)
+        logo_url = ""
+        if p_obj and getattr(p_obj, "logo", None):
+            try:
+                logo_url = p_obj.logo.url
+            except Exception:
+                logo_url = ""
+        forward_platforms.append({"slug": slug, "name": label, "icon": icon, "logo_url": logo_url})
+
     context = {
+        'total_users': total_users,
+        'total_market_products': total_market_products,
+        'total_direct_pages': total_direct_pages,
+        'total_forward_channels': total_forward_channels,
+        'total_connected_assets': total_connected_assets,
+        'total_smart_executions': total_smart_executions,
+        'forward_platforms': forward_platforms,
         'total_campaigns': total_campaigns,
         'total_channels': total_channels,
         'total_influencers': total_influencers,
@@ -208,33 +287,32 @@ class AboutView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        from accounts.models import CustomUser
+        from product.direct.connections.models import InstagramConnection
+        from product.forward.broadcast.models import BroadcastChannel, BroadcastJob
 
-        # ========== آمارهای واقعی ==========
+        context['total_users'] = CustomUser.objects.filter(is_active=True).count()
+        context['windirect_pages'] = InstagramConnection.objects.filter(status=InstagramConnection.Status.CONNECTED).count()
+        context['winforward_channels'] = BroadcastChannel.objects.filter(is_active=True).count()
+        context['winforward_jobs'] = BroadcastJob.objects.count()
         context['successful_campaigns'] = Campaign.objects.filter(
             status=Campaign.Status.COMPLETED
         ).count()
-
         context['active_approved_channels'] = Channel.objects.filter(
             status='approved',
             is_active=True
         ).count()
-
         context['active_content_teams'] = ContentTeam.objects.filter(
             is_active=True
         ).count()
-
         context['total_clicks'] = CampaignClick.objects.count()
-
         context["completed_bookings"] = ChannelBooking.objects.filter(
             status=ChannelBooking.Status.COMPLETED
         ).count()
-
         context["portfolio_count"] = ContentPortfolio.objects.all().count()
-
         context["completed_content_orders"] = ContentOrder.objects.filter(
             status=ContentOrder.Status.COMPLETED
         ).count()
-
         return context
 
 
@@ -449,45 +527,36 @@ class ContactView(TemplateView):
         return redirect('core:contact')
 
 class HelpGuideView(TemplateView):
-    """صفحه راهنمای پویا بر اساس نقش کاربر"""
+    """صفحه راهنمای جامع ۵ محصول سوپرپلتفرم وینجاب"""
     template_name = "core/pages/help.html"
+
+    PRODUCT_LABELS = {
+        'winforward': 'وین فوروارد (انتشار در ۵ پیام‌رسان)',
+        'windirect': 'وین دایرکت (اتوماسیون اینستاگرام)',
+        'winads': 'وین ادز (تبلیغات و ناشران)',
+        'winmedia': 'وین مدیا (تولید محتوا)',
+        'winmarket': 'وین مارکت (فروشگاه و فروشندگان)',
+        'account': 'حساب کاربری، کیف پول و بازاریابی',
+    }
+
+    LEGACY_ROLE_MAP = {
+        'advertiser': 'winads',
+        'influencer': 'winads',
+        'team_member': 'winmedia',
+        'guest': 'winforward',
+        'user': 'winforward',
+    }
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        user = self.request.user
+        product = self.request.GET.get('product', '').strip().lower()
+        if product not in self.PRODUCT_LABELS:
+            legacy_role = self.request.GET.get('role', '').strip().lower()
+            product = self.LEGACY_ROLE_MAP.get(legacy_role, 'winforward')
 
-        if not user.is_authenticated:
-            role = 'guest'
-            role_label = 'مهمان'
-        elif getattr(user, 'is_advertiser', None):
-            role = 'advertiser'
-            role_label = 'تبلیغ‌دهنده'
-        elif getattr(user, 'is_influencer', None):
-            role = 'influencer'
-            role_label = 'اینفلوئنسر'
-        elif getattr(user, 'is_team_member', None):
-            role = 'team_member'
-            role_label = 'عضو تیم محتوا'
-        else:
-            role = 'user'
-            role_label = 'کاربر'
-
-        # پیش‌نمایش نقش با ?role=advertiser و ...
-        preview = self.request.GET.get('role')
-        if preview in ('guest', 'advertiser', 'influencer', 'team_member', 'user'):
-            role = preview
-            labels = {
-                'guest': 'مهمان',
-                'advertiser': 'تبلیغ‌دهنده',
-                'influencer': 'اینفلوئنسر',
-                'team_member': 'عضو تیم محتوا',
-                'user': 'کاربر',
-            }
-            role_label = labels[role]
-
-        context['current_role'] = role
-        context['role_label'] = role_label
-        context['is_authenticated'] = user.is_authenticated
+        context['active_product'] = product
+        context['active_product_label'] = self.PRODUCT_LABELS[product]
+        context['is_authenticated'] = self.request.user.is_authenticated
         return context
 
 

@@ -1,0 +1,581 @@
+{% extends "product/direct/base.html" %}
+{% load static %}
+
+{% block title %}{% if editing %}ویرایش پاسخ هوشمند{% else %}ساخت پاسخ هوشمند{% endif %} | وین دایرکت{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/automation_editor.css' %}?v=20261210">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell"
+     id="wdRuleStudioRoot"
+     data-upload-url="{% url 'direct:upload_media' %}"
+     data-delete-media-url-tpl="{% url 'direct:delete_media' 0 %}"
+     data-posts-load-url="{% url 'direct:instagram_posts_load' %}"
+     data-posts-status-url="{% url 'direct:instagram_posts_status' %}"
+     data-stories-load-url="{% url 'direct:instagram_stories_load' %}"
+     data-stories-status-url="{% url 'direct:instagram_stories_status' %}"
+     data-max-keywords="{{ max_keywords }}"
+     data-min-replies="{{ min_replies|default:3 }}"
+     data-max-replies="{{ max_replies|default:5 }}"
+     data-max-items="{{ max_response_items }}"
+     data-max-buttons="{{ max_buttons }}">
+
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb breadcrumb-light mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'direct:rules' %}">پاسخ‌های هوشمند</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{% if editing %}ویرایش پاسخ هوشمند{% else %}ساخت پاسخ هوشمند{% endif %}</li>
+        </ol>
+    </nav>
+
+    <header class="wd-page-header wd-reveal">
+        <div class="wd-page-header-main">
+            <span class="wd-header-icon"><i class="bi bi-stars"></i></span>
+            <div>
+                <h1 class="wd-page-title">{% if editing %}ویرایش پاسخ هوشمند{% else %}استودیوی پاسخ هوشمند{% endif %}</h1>
+                <p class="wd-page-subtitle">محرک، کلیدواژه‌ها و توالی پاسخ (متن، تصویر، ویدیو، ویس، PDF، ویترین یا فرم هوشمند) را با پیش‌نمایش زنده بسازید.</p>
+            </div>
+        </div>
+        <div class="wd-header-actions">
+            <a href="{% url 'direct:rules' %}" class="btn btn-wd-ghost">
+                <i class="bi bi-arrow-right me-1"></i> بازگشت به لیست
+            </a>
+        </div>
+    </header>
+    {% include "product/direct/partials/guide_box.html" with guide_key="automation_editor" guide_title="راهنمای ساخت پاسخ هوشمند حرفه‌ای" guide_summary="نکات کلیدی ضداسپم، فالو اجباری و چیدمان پیام‌ها" step1_title="کلیدواژه یا هر متنی" step1_text="در پست و استوری می‌توانید حالت «هر متنی» را بزنید تا به همه کامنت‌ها یا ریپلای‌ها پاسخ داده شود." step2_title="پاسخ کامنت ضداسپم (۳ تا ۵ پیام)" step2_text="در صورت انتخاب پاسخ زیر کامنت، ۳ تا ۵ متن متفاوت وارد کنید تا هر بار یکی به‌صورت تصادفی ارسال شود." step3_title="تا ۵ پیام مرتب با جابه‌جایی لمسی" step3_text="متن، عکس، ویدیو، ویس، PDF، ویترین یا فرم اضافه کنید و ترتیب آن‌ها را با کشیدن (Drag) بچینید." step4_title="پیش‌نمایش زنده دایرکت" step4_text="پیش از ذخیره، دقیقاً ظاهر پیام‌ها و پلیر صوت/ویدیو را در شبیه‌ساز اینستاگرام بررسی کنید." %}
+
+
+    {% if form.errors %}
+    <div class="alert alert-danger mb-3" role="alert">
+        <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>لطفاً موارد زیر را بررسی کنید:</div>
+        <ul class="mb-0 ps-3">
+            {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
+            {% for field in form %}
+                {% for err in field.errors %}<li><strong>{{ field.label }}:</strong> {{ err }}</li>{% endfor %}
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <form method="post" id="wdRuleForm" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="connection" id="id_connection" value="{% if single_connection %}{{ single_connection.pk }}{% else %}{{ selected_connection_id }}{% endif %}">
+        <input type="hidden" name="target_type" id="id_target_type" value="{{ form.target_type.value|default:'post' }}">
+        <input type="hidden" name="post_media_id" id="id_post_media_id" value="{{ form.post_media_id.value|default:'' }}">
+        <input type="hidden" name="post_is_simulated" id="id_post_is_simulated" value="False">
+        <input type="hidden" name="reply_channel" id="id_reply_channel" value="{{ form.reply_channel.value|default:'direct' }}">
+        <input type="hidden" name="direct_message_kind" id="id_direct_message_kind" value="{{ form.direct_message_kind.value|default:'text' }}">
+        <input type="hidden" name="direct_message_text" id="id_direct_message_text" value="{{ form.direct_message_text.value|default:'' }}">
+        <input type="hidden" name="response_items_json" id="wdResponseItemsJson">
+        <div id="wdHiddenKeywordsWrap"></div>
+
+        <div class="wd-studio-grid">
+            <!-- Left / Main Builder -->
+            <div class="wd-studio-main">
+                <!-- Step 1: Name & Smart Page Picker -->
+                <section class="wd-panel wd-reveal">
+                    <div class="wd-panel-head">
+                        <div class="wd-panel-title">
+                            <span class="wd-step-num">۱</span>
+                            <span>مشخصات و پیج اینستاگرام</span>
+                        </div>
+                        {% if single_connection %}
+                        <span class="wd-selected-page-pill">
+                            <i class="bi bi-instagram"></i>
+                            <span>@{{ single_connection.username }}</span>
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-12 {% if not single_connection %}col-md-7{% endif %}">
+                            <label for="id_name" class="form-label">نام پاسخ هوشمند <span class="text-danger">*</span></label>
+                            <input type="text" name="name" id="id_name" value="{{ form.name.value|default:'' }}" class="form-control" maxlength="150" placeholder="مثلاً: ارسال کاتالوگ و قیمت پاییزه" required>
+                        </div>
+
+                        {% if not single_connection %}
+                        <div class="col-12 col-md-5">
+                            <label class="form-label">پیج اینستاگرام <span class="text-danger">*</span></label>
+                            <div class="wd-page-picked-box d-none" id="wdRulePickedBox">
+                                <div class="wd-page-picked-info">
+                                    <span class="wd-page-avatar" id="wdRulePickedAvatar"><i class="bi bi-instagram"></i></span>
+                                    <div>
+                                        <div class="wd-page-picked-name" id="wdRulePickedName">—</div>
+                                        <div class="wd-page-picked-sub">پیج متصل انتخاب‌شده</div>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-wd-ghost btn-sm" data-bs-toggle="modal" data-bs-target="#wdPagePickerModal">تغییر</button>
+                            </div>
+                            <button type="button" class="btn btn-wd-outline-picker w-100" id="wdRulePickPageBtn" data-bs-toggle="modal" data-bs-target="#wdPagePickerModal">
+                                <i class="bi bi-instagram me-2"></i> انتخاب پیج اینستاگرام
+                            </button>
+                        </div>
+                        {% endif %}
+                    </div>
+                </section>
+
+                <!-- Step 2: Trigger & Target Picker -->
+                <section class="wd-panel wd-reveal">
+                    <div class="wd-panel-head">
+                        <div class="wd-panel-title">
+                            <span class="wd-step-num">۲</span>
+                            <span>این پاسخ هوشمند چه زمانی اجرا شود؟</span>
+                        </div>
+                    </div>
+
+                    <div class="wd-choice-grid-3 mb-3">
+                        <button type="button" class="wd-choice-tile" data-target-choice="post" data-value="post">
+                            <span class="wd-choice-ico is-rose"><i class="bi bi-grid-1x2"></i></span>
+                            <strong>کامنت پست و ریلز</strong>
+                            <small>پاسخ به کامنت روی یک یا همه پست‌ها</small>
+                        </button>
+                        <button type="button" class="wd-choice-tile" data-target-choice="story" data-value="story">
+                            <span class="wd-choice-ico is-amber"><i class="bi bi-play-circle"></i></span>
+                            <strong>ریپلای استوری</strong>
+                            <small>پاسخ آنی به ریپلای روی استوری</small>
+                        </button>
+                        <button type="button" class="wd-choice-tile" data-target-choice="direct" data-value="direct">
+                            <span class="wd-choice-ico is-violet"><i class="bi bi-chat-dots"></i></span>
+                            <strong>پیام دایرکت</strong>
+                            <small>پاسخ خودکار به پیام‌های مستقیم</small>
+                        </button>
+                    </div>
+
+                    <!-- Post / Story Scope Picker -->
+                    <div class="wd-media-scope-box" id="wdMediaScopeBox">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div>
+                                <div class="fw-semibold text-white small" id="wdMediaScopeTitle">محدوده اعمال روی پست‌ها</div>
+                                <div class="text-muted small" id="wdMediaScopeLabel">همه پست‌ها و ریلزهای پیج</div>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-wd-ghost btn-sm d-none" id="wdClearMediaScopeBtn">
+                                    <i class="bi bi-x-lg me-1"></i> همه موارد
+                                </button>
+                                <button type="button" class="btn btn-wd-primary btn-sm" id="wdOpenMediaPickerBtn">
+                                    <i class="bi bi-collection me-1"></i> <span id="wdOpenMediaPickerLbl">انتخاب پست مشخص</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Step 3: Keywords -->
+                <section class="wd-panel wd-reveal">
+                    <div class="wd-panel-head">
+                        <div class="wd-panel-title">
+                            <span class="wd-step-num">۳</span>
+                            <span>کلیدواژه‌های فعال‌ساز</span>
+                            <span class="wd-count-chip" id="wdKwCountBadge">0 / {{ max_keywords }}</span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 align-items-end mb-3">
+                        <div class="col-12 col-md-4">
+                            <label for="id_match_type" class="form-label">نحوه تطبیق</label>
+                            <select name="match_type" id="id_match_type" class="form-select">
+                                <option value="contains" {% if form.match_type.value == 'contains' or not form.match_type.value %}selected{% endif %}>شامل کلمه باشد</option>
+                                <option value="exact" {% if form.match_type.value == 'exact' %}selected{% endif %}>دقیقاً برابر باشد</option>
+                                <option value="any" id="wdMatchAnyOpt" {% if form.match_type.value == 'any' %}selected{% endif %}>هر متنی (بدون نیاز به کلیدواژه)</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-8" id="wdKwInputCol">
+                            <label for="wdKwInput" class="form-label">افزودن کلمه یا عبارت کلیدی <span class="text-danger">*</span></label>
+                            <div class="d-flex gap-2">
+                                <input type="text" id="wdKwInput" class="form-control" maxlength="80" placeholder="مثلاً: قیمت، لینک، خرید (Enter بزنید)">
+                                <button type="button" class="btn btn-wd-primary flex-shrink-0 px-3" id="wdKwAddBtn">
+                                    <i class="bi bi-plus-lg"></i> افزودن
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="wd-any-match-banner d-none" id="wdAnyMatchBanner">
+                        <i class="bi bi-stars text-warning"></i>
+                        <span>در حالت <strong>«هر متنی»</strong> نیازی به تعریف کلیدواژه نیست؛ مخاطب هر کامنت یا ریپلای استوری ارسال کند، پاسخ هوشمند اجرا می‌شود.</span>
+                    </div>
+
+                    <div id="wdKeywordsChips" class="wd-kw-editor-chips"></div>
+                </section>
+
+                <!-- Step 4: Reply Channel (Post Only) -->
+                <section class="wd-panel wd-reveal" id="wdChannelSection">
+                    <div class="wd-panel-head">
+                        <div class="wd-panel-title">
+                            <span class="wd-step-num">۴</span>
+                            <span>کانال پاسخ‌دهی به کامنت</span>
+                        </div>
+                    </div>
+
+                    <div class="wd-choice-grid-3">
+                        <button type="button" class="wd-choice-tile" data-channel-choice="direct">
+                            <span class="wd-choice-ico is-violet"><i class="bi bi-send"></i></span>
+                            <strong>پاسخ در دایرکت</strong>
+                            <small>ارسال پیام، فایل، ویترین یا فرم در دایرکت</small>
+                        </button>
+                        <button type="button" class="wd-choice-tile" data-channel-choice="comment">
+                            <span class="wd-choice-ico is-amber"><i class="bi bi-chat-left-text"></i></span>
+                            <strong>پاسخ در کامنت</strong>
+                            <small>پاسخ عمومی تصادفی زیر خود کامنت</small>
+                        </button>
+                        <button type="button" class="wd-choice-tile" data-channel-choice="both">
+                            <span class="wd-choice-ico is-rose"><i class="bi bi-layers"></i></span>
+                            <strong>کامنت و دایرکت هم‌زمان</strong>
+                            <small>هم زیر کامنت پاسخ بده و هم دایرکت بفرست</small>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Step 5A: Comment Replies Builder (comment or both) -->
+                <section class="wd-panel wd-reveal d-none" id="wdCommentRepliesSection">
+                    <div class="wd-panel-head">
+                        <div class="wd-panel-title">
+                            <i class="bi bi-shield-check"></i>
+                            <span>متن‌های پاسخ عمومی زیر کامنت (ضد اسپم)</span>
+                            <span class="wd-count-chip" id="wdReplyCountBadge">3 / {{ max_replies|default:5 }}</span>
+                        </div>
+                        <button type="button" class="btn btn-wd-ghost btn-sm" id="wdAddCommentReplyBtn">
+                            <i class="bi bi-plus-lg me-1"></i> افزودن پاسخ جایگزین
+                        </button>
+                    </div>
+                    <div class="wd-any-match-banner mb-3">
+                        <i class="bi bi-shield-fill-check text-warning"></i>
+                        <span>این بخش <strong>ضد اسپم</strong> است؛ برای جلوگیری از محدودیت و تشخیص اسپم توسط اینستاگرام، باید <strong>حداقل {{ min_replies|default:3 }} و حداکثر {{ max_replies|default:5 }} پاسخ متفاوت</strong> بنویسید تا در هر اجرا یکی از آن‌ها به‌صورت تصادفی (رندوم) زیر کامنت ارسال شود.</span>
+                    </div>
+                    <div id="wdCommentRepliesList" class="wd-comment-replies-list"></div>
+                </section>
+
+                <!-- Step 5B: Direct Messages Sequence Builder (direct or both) -->
+                <section class="wd-panel wd-reveal" id="wdDirectSequenceSection">
+                    <div class="wd-panel-head">
+                        <div class="wd-panel-title">
+                            <i class="bi bi-send-check"></i>
+                            <span>پیام‌های ارسالی در دایرکت</span>
+                            <span class="wd-count-chip" id="wdItemsCountBadge">0 / {{ max_response_items }}</span>
+                        </div>
+                        <button type="button" class="btn btn-wd-primary btn-sm" id="wdAddMsgBtn">
+                            <i class="bi bi-plus-lg me-1"></i> افزودن پیام جدید
+                        </button>
+                    </div>
+
+                    <div class="alert alert-info d-none mb-3 py-2 small" id="wdFormExclusiveNotice">
+                        <i class="bi bi-info-circle me-1"></i>
+                        چون در این پاسخ هوشمند یک <strong>فرم هوشمند</strong> انتخاب شده است، به دلیل مکالمه‌ای بودن فرم امکان افزودن پیام دیگری وجود ندارد.
+                    </div>
+
+                    <div id="wdResponseItemsList" class="wd-items-list"></div>
+
+                    <div id="wdEmptyItemsBox" class="wd-empty-items-box">
+                        <i class="bi bi-chat-square-dots"></i>
+                        <h4>هنوز پیامی برای دایرکت اضافه نشده است</h4>
+                        <p>می‌توانید تا {{ max_response_items }} پیام (متن، تصویر، ویدیو، ویس، PDF، ویترین یا فرم هوشمند) به ترتیب اضافه کنید.</p>
+                        <button type="button" class="btn btn-wd-primary btn-sm" id="wdAddFirstMsgBtn">
+                            <i class="bi bi-plus-lg me-1"></i> افزودن اولین پیام
+                        </button>
+                    </div>
+
+                    <!-- Content Gate (Post + Direct/Both + 2..5 messages) -->
+                    <div class="wd-sub-panel d-none mt-4" id="wdOpeningGateBox">
+                        <div class="wd-sub-panel-title">
+                            <i class="bi bi-door-open text-warning me-1"></i>
+                            <span>پیام آغازگر دریافت محتوا (مخصوص ارسال چندپیامه از کامنت)</span>
+                        </div>
+                        <p class="small text-muted mb-3">
+                            به دلیل قوانین رسمی اینستاگرام، برای ارسال بیش از یک پیام از روی کامنت، ابتدا یک پیام کوتاه با دکمه ارسال می‌شود و با کلیک کاربر، همه پیام‌های شما بلافاصله ارسال می‌گردند.
+                        </p>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-8">
+                                <label for="id_opening_prompt_text" class="form-label">متن پیام آغازگر</label>
+                                <textarea name="opening_prompt_text" id="id_opening_prompt_text" rows="2" class="form-control" maxlength="500">{{ form.opening_prompt_text.value|default:'برای دریافت محتوا روی دکمه زیر بزنید 👇' }}</textarea>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label for="id_opening_prompt_button" class="form-label">متن دکمه</label>
+                                <input type="text" name="opening_prompt_button" id="id_opening_prompt_button" value="{{ form.opening_prompt_button.value|default:'دریافت محتوا' }}" class="form-control" maxlength="50">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Follow Gate (Post + Direct/Both) -->
+                    <div class="wd-sub-panel mt-4" id="wdFollowGateBox">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" role="switch" name="require_follow" id="id_require_follow" {% if form.require_follow.value %}checked{% endif %}>
+                            <label class="form-check-label fw-semibold text-white" for="id_require_follow">
+                                فعال‌سازی فالو اجباری پیش از ارسال محتوا
+                            </label>
+                        </div>
+                        <p class="small text-muted mb-0">اگر کاربر پیج شما را فالو نکرده باشد، ابتدا پیام دعوت به فالو با دکمه بررسی مجدد ارسال می‌شود.</p>
+
+                        <div class="row g-3 mt-2 d-none" id="wdFollowFieldsWrap">
+                            <div class="col-12 col-md-8">
+                                <label for="id_follow_prompt_text" class="form-label">متن پیام دعوت به فالو <span class="text-danger">*</span></label>
+                                <textarea name="follow_prompt_text" id="id_follow_prompt_text" rows="2" class="form-control" maxlength="500" placeholder="مثلاً: باید اول پیجم رو فالو کنی رفیق 🙃">{{ form.follow_prompt_text.value|default:'' }}</textarea>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label for="id_follow_prompt_button" class="form-label">متن دکمه بررسی فالو <span class="text-danger">*</span></label>
+                                <input type="text" name="follow_prompt_button" id="id_follow_prompt_button" value="{{ form.follow_prompt_button.value|default:'فالو کردم' }}" class="form-control" maxlength="50">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="wd-studio-submit-bar wd-reveal">
+                    <a href="{% url 'direct:rules' %}" class="btn btn-wd-ghost">انصراف</a>
+                    <button type="submit" class="btn btn-wd-primary btn-lg">
+                        <i class="bi bi-check2-circle me-1"></i>
+                        {% if editing %}ذخیره تغییرات پاسخ هوشمند{% else %}ساخت و فعال‌سازی پاسخ هوشمند{% endif %}
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sticky Live Phone Preview -->
+            <aside class="wd-studio-preview wd-reveal">
+                <div class="wd-phone-frame">
+                    <div class="wd-phone-notch"></div>
+                    <div class="wd-phone-header">
+                        <span class="wd-phone-avatar" id="wdPreviewAvatar"><i class="bi bi-instagram"></i></span>
+                        <div class="wd-phone-peer">
+                            <strong id="wdPreviewUsername">{% if single_connection %}{{ single_connection.username }}{% else %}instagram_page{% endif %}</strong>
+                            <span id="wdPreviewSubtitle">پیش‌نمایش زنده پاسخ هوشمند</span>
+                        </div>
+                        <i class="bi bi-camera-video wd-phone-hdr-ico"></i>
+                    </div>
+                    <div class="wd-phone-body" id="wdPhonePreviewBody"></div>
+                    <div class="wd-phone-footer">
+                        <span class="wd-phone-input-fake">پیام بنویسید...</span>
+                        <i class="bi bi-mic"></i>
+                        <i class="bi bi-image"></i>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </form>
+</div>
+
+<!-- JSON Data Payloads -->
+<script id="wdExistingKeywords" type="application/json">{{ existing_keywords|safe }}</script>
+<script id="wdExistingReplies" type="application/json">{{ existing_replies|safe }}</script>
+<script id="wdExistingItems" type="application/json">{{ existing_response_items|safe }}</script>
+<script id="wdShowcasesData" type="application/json">{{ showcases_json|safe }}</script>
+<script id="wdFormsData" type="application/json">{{ forms_json|safe }}</script>
+<script id="wdConnectionsMeta" type="application/json">{{ connections_meta_json|safe }}</script>
+{% endblock %}
+
+{% block modals %}
+{% if not single_connection %}
+<!-- Smart Page Picker Modal -->
+<div class="modal fade wd-modal" id="wdPagePickerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-instagram me-2"></i>انتخاب پیج اینستاگرام</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+                <p class="wd-modal-lead">پاسخ هوشمند برای کدام پیج اینستاگرام تنظیم شود؟</p>
+                <div class="wd-page-cards-grid">
+                    {% for conn in connected_pages %}
+                    <button type="button" class="wd-page-choice-card" data-pick-conn="{{ conn.pk }}">
+                        <span class="wd-page-choice-avatar">
+                            {% if conn.profile_picture %}
+                            <img src="{{ conn.profile_picture.url }}" alt="{{ conn.username }}">
+                            {% else %}
+                            <i class="bi bi-instagram"></i>
+                            {% endif %}
+                        </span>
+                        <span class="wd-page-choice-meta">
+                            <strong>@{{ conn.username }}</strong>
+                            <small>{{ conn.rule_count }} پاسخ هوشمند فعال</small>
+                        </span>
+                        <i class="bi bi-check-circle-fill wd-page-choice-check"></i>
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Async Post / Story Picker Modal -->
+<div class="modal fade wd-modal" id="wdMediaPickerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="wdMediaPickerTitle"><i class="bi bi-collection me-2"></i>انتخاب پست یا استوری</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="small text-muted" id="wdMediaPickerHint">روی پست یا استوری مورد نظر کلیک کنید.</span>
+                    <button type="button" class="btn btn-wd-ghost btn-sm" id="wdMediaPickerReloadBtn">
+                        <i class="bi bi-arrow-clockwise me-1"></i> بروزرسانی لیست
+                    </button>
+                </div>
+                <div id="wdMediaPickerBody" class="wd-media-picker-grid"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Redesigned 7-Type Message Editor Modal -->
+<div class="modal fade wd-modal" id="wdMsgModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="wdMsgModalTitle"><i class="bi bi-chat-square-text me-2"></i>افزودن پیام جدید</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger d-none mb-3" id="wdMsgModalError"></div>
+
+                <!-- 7-Type Visual Selector -->
+                <div class="mb-4">
+                    <label class="form-label mb-2">نوع پیام را انتخاب کنید</label>
+                    <div class="wd-type-grid" id="wdMsgTypeGrid">
+                        <button type="button" class="wd-type-tile" data-kind="text">
+                            <i class="bi bi-chat-text"></i><span>متن</span>
+                        </button>
+                        <button type="button" class="wd-type-tile" data-kind="image">
+                            <i class="bi bi-image"></i><span>تصویر</span>
+                        </button>
+                        <button type="button" class="wd-type-tile" data-kind="video">
+                            <i class="bi bi-camera-video"></i><span>ویدیو</span>
+                        </button>
+                        <button type="button" class="wd-type-tile" data-kind="audio">
+                            <i class="bi bi-mic"></i><span>صوت / ویس</span>
+                        </button>
+                        <button type="button" class="wd-type-tile" data-kind="file">
+                            <i class="bi bi-file-earmark-pdf"></i><span>فایل PDF</span>
+                        </button>
+                        <button type="button" class="wd-type-tile" data-kind="showcase">
+                            <i class="bi bi-images"></i><span>ویترین</span>
+                        </button>
+                        <button type="button" class="wd-type-tile" data-kind="form" id="wdKindFormBtn">
+                            <i class="bi bi-ui-checks-grid"></i><span>فرم هوشمند</span>
+                        </button>
+                    </div>
+                    <div class="wd-form-disabled-hint d-none mt-2" id="wdKindFormDisabledHint">
+                        <i class="bi bi-lock-fill me-1"></i>
+                        فرم هوشمند فقط می‌تواند به‌تنهایی ارسال شود؛ برای انتخاب آن ابتدا سایر پیام‌ها را حذف کنید.
+                    </div>
+                </div>
+
+                <!-- Pane 1: Text + Buttons -->
+                <div id="wdPaneText" class="wd-msg-pane">
+                    <div class="mb-3">
+                        <label for="wdMsgText" class="form-label d-flex justify-content-between">
+                            <span>متن پیام <span class="text-danger">*</span></span>
+                            <span class="wd-char-counter" id="wdMsgTextCount">0 / 2000</span>
+                        </label>
+                        <textarea id="wdMsgText" rows="4" class="form-control" maxlength="2000" placeholder="متن پیام دایرکت خود را اینجا بنویسید..."></textarea>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="form-label mb-0">دکمه‌های زیر پیام <small class="text-muted">(تا {{ max_buttons }} دکمه)</small></span>
+                        <button type="button" class="btn btn-wd-ghost btn-sm" id="wdMsgAddBtnRow">
+                            <i class="bi bi-plus-lg me-1"></i> افزودن دکمه
+                        </button>
+                    </div>
+                    <div id="wdMsgButtonsWrap" class="wd-btn-rows"></div>
+                </div>
+
+                <!-- Pane 2: Media Uploader (Image / Video / Audio / PDF) + Voice Recorder -->
+                <div id="wdPaneMedia" class="wd-msg-pane d-none">
+                    <!-- Voice Recorder Widget (Audio Only) -->
+                    <div class="wd-voice-box d-none mb-3" id="wdVoiceRecorderBox">
+                        <div class="wd-voice-head">
+                            <div>
+                                <div class="fw-bold text-white small"><i class="bi bi-mic-fill text-danger me-1"></i>ضبط مستقیم ویس با میکروفون</div>
+                                <div class="text-muted small">صدای خود را همین‌جا ضبط کنید و مستقیم به عنوان پیام صوتی بفرستید (فرمت استاندارد WAV).</div>
+                            </div>
+                            <span class="wd-voice-timer" id="wdVoiceTimer">00:00</span>
+                        </div>
+                        <div class="wd-voice-controls">
+                            <button type="button" class="btn btn-wd-primary btn-sm" id="wdVoiceStartBtn">
+                                <i class="bi bi-record-circle me-1"></i> شروع ضبط
+                            </button>
+                            <button type="button" class="btn btn-danger btn-sm d-none" id="wdVoiceStopBtn">
+                                <i class="bi bi-stop-circle me-1"></i> پایان ضبط
+                            </button>
+                            <button type="button" class="btn btn-wd-ghost btn-sm d-none" id="wdVoiceCancelBtn">
+                                <i class="bi bi-x-lg me-1"></i> لغو
+                            </button>
+                        </div>
+                        <div class="wd-voice-review d-none mt-3" id="wdVoiceReviewBox">
+                            <div id="wdVoiceAudioPreview" class="mb-2"></div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-wd-primary btn-sm" id="wdVoiceUploadBtn">
+                                    <i class="bi bi-cloud-arrow-up me-1"></i> تأیید و آپلود این ویس
+                                </button>
+                                <button type="button" class="btn btn-wd-ghost btn-sm" id="wdVoiceRetryBtn">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i> ضبط مجدد
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="wd-dropzone" id="wdMsgDropzone">
+                        <input type="file" id="wdMsgFileInput" class="d-none">
+                        <div class="wd-dropzone-idle" id="wdMsgDropIdle">
+                            <span class="wd-dropzone-icon"><i class="bi bi-cloud-arrow-up"></i></span>
+                            <div class="wd-dropzone-title" id="wdMsgDropTitle">فایل را اینجا بکشید و رها کنید یا کلیک کنید</div>
+                            <div class="wd-dropzone-sub" id="wdMsgDropSub">ذخیره امن در فضای ابری وین دایرکت</div>
+                        </div>
+                        <div class="wd-dropzone-progress d-none" id="wdMsgDropProgress">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="small"><i class="bi bi-cloud-upload me-1"></i>در حال آپلود امن به فضای ابری وین دایرکت...</span>
+                                <span class="small fw-semibold" id="wdMsgProgressPct">۰٪</span>
+                            </div>
+                            <div class="progress wd-upload-bar">
+                                <div class="progress-bar" id="wdMsgProgressBar" role="progressbar"></div>
+                            </div>
+                        </div>
+                        <div class="wd-dropzone-preview d-none" id="wdMsgDropPreview">
+                            <div id="wdMsgMediaVisual"></div>
+                            <div class="wd-dropzone-preview-bar mt-2">
+                                <span class="wd-dropzone-filename" id="wdMsgFileName">—</span>
+                                <button type="button" class="btn btn-wd-danger-ghost btn-sm" id="wdMsgRemoveMediaBtn">
+                                    <i class="bi bi-trash3 me-1"></i> حذف فایل
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pane 3: Visual Showcase Card Picker -->
+                <div id="wdPaneShowcase" class="wd-msg-pane d-none">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label mb-0">یک ویترین از این پیج انتخاب کنید</label>
+                        <a href="{% url 'direct:asset_create' 'showcases' %}" target="_blank" class="btn btn-wd-ghost btn-sm">
+                            <i class="bi bi-plus-lg me-1"></i> ساخت ویترین جدید
+                        </a>
+                    </div>
+                    <div id="wdShowcasePickerGrid" class="wd-asset-picker-grid"></div>
+                </div>
+
+                <!-- Pane 4: Visual Form Card Picker -->
+                <div id="wdPaneForm" class="wd-msg-pane d-none">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label mb-0">یک فرم هوشمند از این پیج انتخاب کنید</label>
+                        <a href="{% url 'direct:asset_create' 'forms' %}" target="_blank" class="btn btn-wd-ghost btn-sm">
+                            <i class="bi bi-plus-lg me-1"></i> ساخت فرم جدید
+                        </a>
+                    </div>
+                    <div id="wdFormPickerGrid" class="wd-asset-picker-grid"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-wd-ghost" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" class="btn btn-wd-primary" id="wdMsgModalSaveBtn">
+                    <i class="bi bi-check2 me-1"></i> ثبت پیام در توالی
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'direct/js/automation_editor.js' %}"></script>
+{% endblock %}

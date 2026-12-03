@@ -425,6 +425,37 @@ class UserDetailView(BaseSupportMixin, RegionalFilterMixin, DetailView):
         context = super().get_context_data(**kwargs)
         user_obj = self.object
 
+        # پرونده ۳۶۰ درجه در وین دایرکت، وین فوروارد و وین مارکت
+        try:
+            from product.direct.connections.models import InstagramConnection
+            from product.direct.subscriptions.models import UserSubscription
+            from product.forward.broadcast.models import BroadcastChannel
+            from product.forward.subscriptions.models import ForwardSubscriptionAccount
+            from market.models import Order as MarketOrder
+            from django.utils import timezone as _tz
+
+            context["user_360_direct_pages"] = list(
+                InstagramConnection.objects.filter(owner=user_obj).order_by("-updated_at")[:10]
+            )
+            context["user_360_direct_sub"] = (
+                UserSubscription.objects.filter(account__user=user_obj, ends_at__gte=_tz.now())
+                .order_by("-ends_at").first()
+            )
+            context["user_360_forward_channels"] = list(
+                BroadcastChannel.objects.select_related("platform").filter(user=user_obj, is_active=True)[:10]
+            )
+            fwd_acc = ForwardSubscriptionAccount.objects.filter(user=user_obj).first()
+            context["user_360_forward_tokens"] = int(fwd_acc.token_balance or 0) if fwd_acc else 0
+            context["user_360_market_orders"] = list(
+                MarketOrder.objects.filter(user=user_obj).order_by("-created_at")[:8]
+            )
+        except Exception:
+            context["user_360_direct_pages"] = []
+            context["user_360_direct_sub"] = None
+            context["user_360_forward_channels"] = []
+            context["user_360_forward_tokens"] = 0
+            context["user_360_market_orders"] = []
+
         # کیف پول
         context['wallet'] = None if self.request.user.has_platform_scope else getattr(user_obj, 'wallet', None)
 

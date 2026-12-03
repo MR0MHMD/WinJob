@@ -166,6 +166,12 @@
             border: 1px solid rgba(251, 146, 60, 0.32);
         }
 
+        .type-badge.windirect {
+            background: linear-gradient(135deg, rgba(232, 93, 140, 0.18), rgba(124, 92, 255, 0.2));
+            color: #f9a8d4;
+            border: 1px solid rgba(232, 93, 140, 0.36);
+        }
+
         .invoice-table .campaign-name {
             color: #fff;
             font-weight: 500;
@@ -517,7 +523,9 @@
                                             <i class="fi-wallet me-1"></i> کیف پول
                                         </span>
                                     {% elif invoice.type == 'windirect' %}
-                                        <span class="text-primary">اشتراک وین دایرکت</span>
+                                        <span class="type-badge windirect">
+                                            <i class="bi bi-chat-dots-fill me-1"></i> اشتراک وین دایرکت
+                                        </span>
                                     {% elif invoice.type == 'content_order' %}
                                         <span class="type-badge content-order">
                                             <i class="fi-video me-1"></i> سفارش محتوا
@@ -545,8 +553,13 @@
                                                 سفارش #{{ invoice.content_order.id }} - {{ invoice.content_order.team.name }}
                                             </a>
                                         </span>
-                                    {% elif invoice.type == 'windirect' %}
-                                        <a href="{% url 'windirect:subscription_order' invoice.subscription_order_id %}">{{ invoice.subscription_order.quote.plan_name }}</a>
+                                    {% elif invoice.type == 'windirect' and invoice.subscription_order %}
+                                        <span class="campaign-name">
+                                            <a href="{% url 'payment:invoice_detail' invoice.pk %}">
+                                                {{ invoice.subscription_order.quote.plan_name }}
+                                                ({{ invoice.subscription_order.offer.duration_days }} روزه)
+                                            </a>
+                                        </span>
                                     {% elif invoice.type == 'market_order' and invoice.market_order %}
                                         <span class="campaign-name">
                                             <a href="{% url 'market:order_detail' invoice.market_order.id %}">

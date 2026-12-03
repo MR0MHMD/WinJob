@@ -3,8 +3,9 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.sitemaps.views import sitemap
-from django.views.generic import TemplateView
 from core import pwa
+from core.seo import robots_txt
+from core.sitemaps import SITEMAPS
 
 handler404 = 'core.views.errors.custom_404'
 handler502 = 'core.views.errors.custom_502'
@@ -15,11 +16,14 @@ handler429 = 'core.views.errors.custom_429'
 handler503 = 'core.views.errors.custom_503'
 
 urlpatterns = [
+    path('robots.txt', robots_txt, name='robots_txt'),
+    path('sitemap.xml', sitemap, {'sitemaps': SITEMAPS}, name='django.contrib.sitemaps.views.sitemap'),
+    path('sitemap-<section>.xml', sitemap, {'sitemaps': SITEMAPS}, name='django.contrib.sitemaps.views.sitemap_section'),
     path('manifest.webmanifest', pwa.manifest, name='pwa_manifest'),
     path('service-worker.js', pwa.service_worker, name='pwa_service_worker'),
     path('offline/', pwa.offline, name='pwa_offline'),
     path('admin/', admin.site.urls),
-    path('windirect/', include("windirect.urls", namespace="windirect")),
+    path('direct/', include("product.direct.urls", namespace="direct")),
     path('accounts/', include("accounts.urls", namespace="accounts")),
     path('notifications/', include("notifications.urls", namespace="notifications")),
     path('advertisers/', include("advertisers.urls", namespace="advertisers")),
@@ -38,6 +42,5 @@ urlpatterns = [
     path('forward/', include("product.forward.broadcast.urls", namespace='broadcast')),
     path('', include("core.urls", namespace="core")),
 ]
-
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

@@ -1,235 +1,70 @@
-{% extends 'parent/support_base.html' %}
-{% load static %}
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
 
-{% block title %}مدیریت کمپین‌ها{% endblock %}
-
-{% block extra_head %}
-    <link rel="stylesheet" href="{% static 'support/campaigns/campaign_list.css' %}">
-{% endblock %}
+{% block title %}کمپین‌های تبلیغاتی وین ادز{% endblock %}
 
 {% block content %}
-
-    <!-- ============================================================ -->
-    <!-- هدر صفحه -->
-    <!-- ============================================================ -->
-    <div class="support-page-header">
-        <div>
-            <span class="page-subtitle">
-                <i class="bi bi-flag-fill text-primary"></i>
-                مدیریت و بررسی تمام کمپین‌های سیستم
-                {% if dash_perms.is_regional_scope %}
-                    <span class="text-warning">• {{ dash_perms.scope_label }}</span>
-                {% endif %}
-            </span>
-        </div>
-        <div class="page-actions">
-            <span class="page-count-badge">
-                <i class="bi bi-flag me-1"></i>
-                {{ total_count }} کمپین
-            </span>
-        </div>
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-megaphone-fill"></i> مدیریت کمپین‌های تبلیغاتی ({{ total_count|intcomma }})</h1>
+        {% if filtered_advertiser_name %}<div class="small text-warning mt-1">فیلتر تبلیغ‌دهنده: {{ filtered_advertiser_name }}</div>{% endif %}
     </div>
+    <a href="{% url 'support:ads_dashboard' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> داشبورد وین ادز</a>
+</div>
 
-    <!-- ============================================================ -->
-    <!-- آمار کلی -->
-    <!-- ============================================================ -->
-    <div class="row g-2 mb-4">
-        <div class="col-md-2 col-6">
-            <div class="support-stat-card">
-                <div class="number">{{ total_count }}</div>
-                <div class="label">کل کمپین‌ها</div>
-            </div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">کل کمپین‌ها</div><div class="sp-kpi-val mt-1">{{ total_count|intcomma }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">در انتظار</div><div class="sp-kpi-val text-warning mt-1">{{ pending_count|intcomma }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">در حال اجرا</div><div class="sp-kpi-val text-success mt-1">{{ running_count|intcomma }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">تکمیل‌شده</div><div class="sp-kpi-val text-info mt-1">{{ completed_count|intcomma }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">پیش‌نویس</div><div class="sp-kpi-val mt-1">{{ draft_count|intcomma }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">لغوشده</div><div class="sp-kpi-val text-danger mt-1">{{ cancelled_count|intcomma }}</div></div></div>
+</div>
+
+<div class="sp-card mb-3">
+    <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-5"><input type="text" name="q" value="{{ current_search }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="جست‌وجوی نام کمپین، کسب‌وکار یا شماره موبایل..."></div>
+        <div class="col-md-3">
+            <select name="status" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">همه وضعیت‌ها</option>
+                {% for val, lbl in status_choices %}<option value="{{ val }}" {% if current_status == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+            </select>
         </div>
-        <div class="col-md-2 col-6">
-            <div class="support-stat-card">
-                <div class="number text-warning">{{ pending_count }}</div>
-                <div class="label">در انتظار</div>
-            </div>
-        </div>
-        <div class="col-md-2 col-6">
-            <div class="support-stat-card">
-                <div class="number text-success">{{ running_count }}</div>
-                <div class="label">در حال اجرا</div>
-            </div>
-        </div>
-        <div class="col-md-2 col-6">
-            <div class="support-stat-card">
-                <div class="number text-accent">{{ completed_count }}</div>
-                <div class="label">تمام شده</div>
-            </div>
-        </div>
-        <div class="col-md-2 col-6">
-            <div class="support-stat-card">
-                <div class="number text-info">{{ draft_count }}</div>
-                <div class="label">پیش‌نویس</div>
-            </div>
-        </div>
-        <div class="col-md-2 col-6">
-            <div class="support-stat-card">
-                <div class="number text-danger">{{ cancelled_count }}</div>
-                <div class="label">لغو شده</div>
-            </div>
-        </div>
+        <div class="col-md-2"><button type="submit" class="sp-btn is-primary w-100">اعمال فیلتر</button></div>
+        <div class="col-md-2"><a href="{% url 'support:campaign_list' %}" class="sp-btn w-100">ریست</a></div>
+    </form>
+</div>
+
+<div class="sp-card">
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead>
+                <tr><th>#</th><th>نام کمپین</th><th>تبلیغ‌دهنده</th><th>پلتفرم</th><th>تاریخ شروع</th><th>وضعیت</th><th>عملیات</th></tr>
+            </thead>
+            <tbody>
+                {% for c in campaigns %}
+                    <tr>
+                        <td class="font-monospace">#{{ c.pk }}</td>
+                        <td class="fw-bold text-white">{{ c.name|truncatechars:34 }}</td>
+                        <td>
+                            <div class="fw-bold text-white small">{{ c.advertiser.business_name|default:c.advertiser.user.nickname|default:"—" }}</div>
+                            <div class="small text-white-50 font-monospace">{{ c.advertiser.user.phone_number }}</div>
+                        </td>
+                        <td><span class="sp-badge is-info">{{ c.platform.name|default:"—" }}</span></td>
+                        <td class="small text-white-50">{% if c.start_date %}{{ c.start_date|jformat:"%Y/%m/%d" }}{% else %}—{% endif %}</td>
+                        <td>
+                            <span class="sp-badge {% if c.status == 'running' or c.status == 'completed' %}is-success{% elif c.status == 'pending' %}is-warning{% elif c.status == 'cancelled' or c.status == 'rejected' %}is-danger{% else %}is-info{% endif %}">
+                                <span class="sp-badge-dot"></span>{{ c.get_status_display }}
+                            </span>
+                        </td>
+                        <td><a href="{% url 'support:campaign_detail' c.pk %}" class="sp-btn is-primary"><i class="bi bi-eye"></i> مشاهده</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="text-center text-white-50 py-4">کمپینی یافت نشد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-
-    <!-- ============================================================ -->
-    <!-- هشدار فیلتر تبلیغ‌دهنده -->
-    <!-- ============================================================ -->
-    {% if current_advertiser and filtered_advertiser_name %}
-        <div class="support-filter-alert">
-            <div class="filter-text">
-                <i class="bi bi-funnel-fill text-primary"></i>
-                نمایش کمپین‌های تبلیغ دهنده:
-                <strong>{{ filtered_advertiser_name }}</strong>
-            </div>
-            <a href="{% url 'support:campaign_list' %}"
-               class="btn btn-sm btn-outline-light rounded-pill">
-                <i class="bi bi-x-lg me-1"></i> حذف فیلتر
-            </a>
-        </div>
-    {% endif %}
-
-    <!-- ============================================================ -->
-    <!-- فیلترها -->
-    <!-- ============================================================ -->
-    <div class="support-card mb-4">
-        <div class="support-card-body">
-            <form method="get" class="row g-3 align-items-end">
-
-                <!-- جستجو -->
-                <div class="col-md-3">
-                    <label class="text-muted form-label mb-1" style="font-size:0.75rem;">
-                        جستجو
-                    </label>
-                    <input type="text"
-                           name="q"
-                           class="form-control form-control-sm bg-dark text-light border-light"
-                           placeholder="نام کمپین، کسب‌وکار، شماره..."
-                           value="{{ current_search }}">
-                </div>
-
-                <!-- فیلتر وضعیت -->
-                <div class="col-md-2">
-                    <label class="text-muted form-label mb-1" style="font-size:0.75rem;">
-                        وضعیت
-                    </label>
-                    <select name="status"
-                            class="form-select form-select-sm bg-dark text-light border-light">
-                        <option value="">همه</option>
-                        {% for value, label in status_choices %}
-                            <option value="{{ value }}" {% if current_status == value %}selected{% endif %}>
-                                {{ label }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <!-- فیلتر تاریخ -->
-                <div class="col-md-2">
-                    <label class="text-muted form-label mb-1" style="font-size:0.75rem;">
-                        بازه زمانی
-                    </label>
-                    <select name="date_filter"
-                            class="form-select form-select-sm bg-dark text-light border-light">
-                        <option value="">همه</option>
-                        <option value="today" {% if current_date_filter == 'today' %}selected{% endif %}>امروز</option>
-                        <option value="week" {% if current_date_filter == 'week' %}selected{% endif %}>۷ روز</option>
-                        <option value="month" {% if current_date_filter == 'month' %}selected{% endif %}>۳۰ روز</option>
-                        <option value="year" {% if current_date_filter == 'year' %}selected{% endif %}>سال</option>
-                    </select>
-                </div>
-
-                <!-- دکمه‌ها -->
-                <div class="col-md-3">
-                    <button type="submit" class="btn btn-primary btn-sm rounded-pill w-100">
-                        <i class="bi bi-search me-1"></i> اعمال فیلتر
-                    </button>
-                </div>
-                <div class="col-md-2">
-                    <a href="{% url 'support:campaign_list' %}"
-                       class="btn btn-outline-secondary btn-sm rounded-pill w-100">
-                        <i class="bi bi-arrow-clockwise me-1"></i> ریست
-                    </a>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- لیست کمپین‌ها -->
-    <!-- ============================================================ -->
-    <div class="support-card">
-        <div class="support-card-body flush">
-            <div class="support-table-wrap">
-                <table class="table table-dark support-table table-campaign table-fixed-scroll">
-                    <thead>
-                        <tr>
-                            <th class="col-id">ID</th>
-                            <th class="col-name">نام کمپین</th>
-                            <th class="col-business">تبلیغ دهنده</th>
-                            <th class="col-phone">شماره تماس</th>
-                            <th class="col-platform">پلتفرم</th>
-                            <th class="col-content-type">نوع محتوا</th>
-                            <th class="col-date">تاریخ شروع</th>
-                            <th class="col-status">وضعیت</th>
-                            <th class="col-actions">عملیات</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for campaign in campaigns %}
-                            <tr>
-                                <td class="col-id">
-                                    <strong>#{{ campaign.id }}</strong>
-                                </td>
-                                <td class="col-name">
-                                    <span class="text-light">{{ campaign.name|truncatechars:30 }}</span>
-                                    {% if campaign.is_free %}
-                                        <span class="badge bg-success badge-free ms-1">رایگان</span>
-                                    {% endif %}
-                                </td>
-                                <td class="col-business text-light">{{ campaign.advertiser.business_name }}</td>
-                                <td class="col-phone text-light">{{ campaign.advertiser.user.phone_number }}</td>
-                                <td class="col-platform text-light">{{ campaign.platform.name }}</td>
-                                <td class="col-content-type text-light">{{ campaign.content_type.name }}</td>
-                                <td class="col-date text-light">{{ campaign.start_date|date:"Y/m/d" }}</td>
-                                <td class="col-status">
-                                    <span class="support-status-badge
-                                        {% if campaign.status == 'pending' %}bg-warning
-                                        {% elif campaign.status == 'draft' %}bg-info
-                                        {% elif campaign.status == 'approved' %}bg-success
-                                        {% elif campaign.status == 'running' %}bg-primary
-                                        {% elif campaign.status == 'completed' %}bg-accent
-                                        {% elif campaign.status == 'cancelled' %}bg-danger
-                                        {% else %}bg-info{% endif %}">
-                                        {{ campaign.get_status_display }}
-                                    </span>
-                                </td>
-                                <td class="col-actions">
-                                    <a href="{% url 'support:campaign_detail' campaign.pk %}"
-                                       class="btn btn-sm btn-primary rounded-pill btn-sm-action">
-                                        <i class="bi bi-eye me-1"></i> مشاهده
-                                    </a>
-                                </td>
-                            </tr>
-                        {% empty %}
-                            <tr>
-                                <td colspan="9">
-                                    <div class="support-empty">
-                                        <i class="bi bi-info-circle"></i>
-                                        <p>هیچ کمپینی با فیلترهای انتخاب شده یافت نشد.</p>
-                                    </div>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- Pagination -->
-    <!-- ============================================================ -->
-    {% include 'partials/pagination.html' with page_obj=page_obj %}
-
+    {% include 'support/partials/pagination.html' %}
+</div>
 {% endblock %}

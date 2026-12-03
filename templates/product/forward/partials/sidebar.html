@@ -1,0 +1,169 @@
+{% load static %}
+
+<link rel="stylesheet" href="{% static 'partials/css/sidebar.css' %}">
+
+{% with url_ns=request.resolver_match.namespace url_name=request.resolver_match.url_name %}
+
+<aside class="wj-sidebar" id="wjSidebar" dir="rtl">
+
+    {# ============ برند وین فوروارد ============ #}
+    <div class="wj-sidebar-brand">
+        <span class="wj-sidebar-brand-text">وین فوروارد</span>
+        <i class="bi bi-rocket-takeoff-fill"></i>
+    </div>
+
+    <nav class="wj-sidebar-nav">
+
+        {# ---- بازگشت به میز کار وینجاب و پشتیبانی ---- #}
+        <ul class="wj-sidebar-list wj-sidebar-list-support">
+            <li class="wj-sidebar-item">
+                <a href="{% url 'accounts:dashboard_router' %}" class="wj-sidebar-link">
+                    <span class="wj-sidebar-icon"><i class="bi bi-grid-1x2-fill"></i></span>
+                    <span class="wj-sidebar-text">میز کار وینجاب</span>
+                </a>
+            </li>
+            <li class="wj-sidebar-item">
+                <a href="{% url 'core:home' %}" class="wj-sidebar-link">
+                    <span class="wj-sidebar-icon"><i class="bi bi-house-door"></i></span>
+                    <span class="wj-sidebar-text">خانه</span>
+                </a>
+            </li>
+            {% if request.user.is_authenticated and request.user.has_support_access %}
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'support:dashboard' %}" class="wj-sidebar-link">
+                        <span class="wj-sidebar-icon"><i class="bi bi-shield-lock-fill"></i></span>
+                        <span class="wj-sidebar-text">پنل پشتیبانی</span>
+                    </a>
+                </li>
+            {% endif %}
+        </ul>
+
+        {# ---- میز کار وین فوروارد ---- #}
+        <div class="wj-sidebar-group">
+            <span class="wj-sidebar-group-title">میز کار وین فوروارد</span>
+            <ul class="wj-sidebar-list">
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'broadcast:dashboard' %}"
+                       class="wj-sidebar-link {% if url_ns == 'broadcast' and url_name == 'dashboard' %}active{% endif %}">
+                        <span class="wj-sidebar-icon"><i class="bi bi-speedometer2"></i></span>
+                        <span class="wj-sidebar-text">داشبورد</span>
+                    </a>
+                </li>
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'broadcast:send' %}"
+                       class="wj-sidebar-link {% if url_ns == 'broadcast' and url_name == 'send' %}active{% endif %}">
+                        <span class="wj-sidebar-icon"><i class="bi bi-send-fill"></i></span>
+                        <span class="wj-sidebar-text">ارسال پیام جدید</span>
+                    </a>
+                </li>
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'broadcast:connected_channels' %}"
+                       class="wj-sidebar-link {% if url_ns == 'broadcast' and url_name == 'connected_channels' or url_ns == 'broadcast' and url_name == 'channel_detail' %}active{% endif %}">
+                        <span class="wj-sidebar-icon"><i class="bi bi-broadcast-pin"></i></span>
+                        <span class="wj-sidebar-text">کانال‌های متصل</span>
+                    </a>
+                </li>
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'broadcast:hub_list' %}"
+                       class="wj-sidebar-link {% if url_ns == 'broadcast' and url_name == 'hub_list' or url_ns == 'broadcast' and url_name == 'hub_edit' %}active{% endif %}">
+                        <span class="wj-sidebar-icon"><i class="bi bi-diagram-3-fill"></i></span>
+                        <span class="wj-sidebar-text">هاب‌های تیمی</span>
+                    </a>
+                </li>
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'broadcast:preset_list' %}"
+                       class="wj-sidebar-link {% if url_ns == 'broadcast' and url_name == 'preset_list' or url_ns == 'broadcast' and url_name == 'preset_edit' %}active{% endif %}">
+                        <span class="wj-sidebar-icon"><i class="bi bi-sliders"></i></span>
+                        <span class="wj-sidebar-text">قالب‌های امضا</span>
+                    </a>
+                </li>
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'broadcast:job_list' %}"
+                       class="wj-sidebar-link {% if url_ns == 'broadcast' and url_name == 'job_list' or url_ns == 'broadcast' and url_name == 'job_detail' %}active{% endif %}">
+                        <span class="wj-sidebar-icon"><i class="bi bi-clock-history"></i></span>
+                        <span class="wj-sidebar-text">تاریخچه ارسال‌ها</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        {# ---- توکن و اشتراک ---- #}
+        <div class="wj-sidebar-group">
+            <span class="wj-sidebar-group-title">توکن و شارژ</span>
+            <ul class="wj-sidebar-list">
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'forward_subscriptions:plans' %}"
+                       class="wj-sidebar-link {% if url_ns == 'forward_subscriptions' %}active{% endif %}">
+                        <span class="wj-sidebar-icon"><i class="bi bi-coin"></i></span>
+                        <span class="wj-sidebar-text">خرید بسته توکن</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        {# ---- کاربری ---- #}
+        <div class="wj-sidebar-group">
+            <span class="wj-sidebar-group-title">حساب و مالی</span>
+            <ul class="wj-sidebar-list">
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'payment:wallet_dashboard' %}" class="wj-sidebar-link">
+                        <span class="wj-sidebar-icon"><i class="bi bi-wallet2"></i></span>
+                        <span class="wj-sidebar-text">کیف پول</span>
+                    </a>
+                </li>
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'payment:invoice_list' %}" class="wj-sidebar-link">
+                        <span class="wj-sidebar-icon"><i class="bi bi-receipt"></i></span>
+                        <span class="wj-sidebar-text">فاکتورها</span>
+                    </a>
+                </li>
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'tickets:ticket_list' %}" class="wj-sidebar-link">
+                        <span class="wj-sidebar-icon"><i class="bi bi-headset"></i></span>
+                        <span class="wj-sidebar-text">پشتیبانی</span>
+                    </a>
+                </li>
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'accounts:edit_profile' %}" class="wj-sidebar-link">
+                        <span class="wj-sidebar-icon"><i class="bi bi-person-gear"></i></span>
+                        <span class="wj-sidebar-text">اطلاعات فردی</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        {# ---- سایر خدمات وینجاب ---- #}
+        <div class="wj-sidebar-group">
+            <span class="wj-sidebar-group-title">سایر خدمات وینجاب</span>
+            <ul class="wj-sidebar-list">
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'direct:dashboard' %}" class="wj-sidebar-link">
+                        <span class="wj-sidebar-icon"><i class="bi bi-chat-dots-fill"></i></span>
+                        <span class="wj-sidebar-text">وین دایرکت</span>
+                    </a>
+                </li>
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'influencers:channel_list' %}" class="wj-sidebar-link">
+                        <span class="wj-sidebar-icon"><i class="bi bi-megaphone"></i></span>
+                        <span class="wj-sidebar-text">وین ادز</span>
+                    </a>
+                </li>
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'core:content_production_landing' %}" class="wj-sidebar-link">
+                        <span class="wj-sidebar-icon"><i class="bi bi-camera-reels"></i></span>
+                        <span class="wj-sidebar-text">وین مدیا</span>
+                    </a>
+                </li>
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'market:landing' %}" class="wj-sidebar-link">
+                        <span class="wj-sidebar-icon"><i class="bi bi-shop-window"></i></span>
+                        <span class="wj-sidebar-text">وین مارکت</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+    </nav>
+</aside>
+
+{% endwith %}

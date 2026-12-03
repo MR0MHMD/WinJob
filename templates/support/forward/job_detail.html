@@ -1,0 +1,55 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}جزئیات جاب #{{ job.pk }}{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-send-check-fill"></i> جزئیات ارسال #{{ job.pk }}</h1>
+        <div class="small text-white-50 mt-1">کاربر: {{ job.message.user.nickname|default:job.message.user.phone_number }} ({{ job.message.user.phone_number }}) • {{ job.created_at|jformat:"%Y/%m/%d %H:%M" }}</div>
+    </div>
+    <a href="{% url 'support:forward_jobs' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به جاب‌ها</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وضعیت جاب</div><div class="mt-2"><span class="sp-badge {% if job.status == 'done' %}is-success{% elif job.status == 'failed' %}is-danger{% elif job.status == 'partial' %}is-warning{% else %}is-info{% endif %}"><span class="sp-badge-dot"></span>{{ job.get_status_display }}</span></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">کل مقاصد</div><div class="sp-kpi-val mt-1">{{ job.total_targets|intcomma }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">تحویل موفق</div><div class="sp-kpi-val text-success mt-1">{{ job.success_count|intcomma }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">ناموفق</div><div class="sp-kpi-val text-danger mt-1">{{ job.failed_count|intcomma }}</div></div></div>
+</div>
+
+{% if job.message.text %}
+<div class="sp-card mb-4">
+    <div class="sp-sec-head mb-2"><h2 class="sp-sec-title"><i class="bi bi-chat-text"></i> متن پیام ({{ job.message.get_content_type_display }})</h2></div>
+    <p class="text-white-50 mb-0 small" style="white-space: pre-line;">{{ job.message.text|truncatechars:600 }}</p>
+</div>
+{% endif %}
+
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-bullseye"></i> وضعیت تحویل در تک‌تک کانال‌های مقصد ({{ targets|length }})</h2></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>کانال مقصد</th><th>پلتفرم</th><th>وضعیت</th><th>تلاش</th><th>متن خطا / شناسه پیام</th></tr></thead>
+            <tbody>
+                {% for t in targets %}
+                    <tr>
+                        <td>
+                            <div class="sp-entity">
+                                {% if t.channel.avatar %}<img src="{{ t.channel.avatar.url }}" alt="{{ t.channel.title }}" class="sp-avatar">{% else %}<span class="sp-avatar-fallback"><i class="bi bi-broadcast"></i></span>{% endif %}
+                                <a href="{% url 'support:forward_channel_detail' t.channel.pk %}" class="fw-bold text-white text-decoration-none">{{ t.channel.title|truncatechars:28 }}</a>
+                            </div>
+                        </td>
+                        <td><span class="sp-badge is-info">{{ t.channel.platform.name }}</span></td>
+                        <td><span class="sp-badge {% if t.status == 'success' %}is-success{% elif t.status == 'failed' %}is-danger{% elif t.status == 'skipped' %}is-warning{% else %}is-muted{% endif %}"><span class="sp-badge-dot"></span>{{ t.get_status_display }}</span></td>
+                        <td>{{ t.retry_count }}</td>
+                        <td class="small {% if t.error_message %}text-danger{% else %}text-white-50 font-monospace{% endif %}">{{ t.error_message|default:t.platform_message_id|default:"—" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-white-50 py-4">مقصدی ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

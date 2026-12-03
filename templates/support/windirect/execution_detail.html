@@ -1,0 +1,25 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}جزئیات اجرا #{{ execution.pk }}{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-code-square"></i> جزئیات اجرای #{{ execution.pk }}</h1>
+        <div class="small text-white-50 mt-1">پیج @{{ execution.automation.connection.username }} • قانون: {{ execution.automation.name }}</div>
+    </div>
+    <a href="{% url 'support:windirect_executions' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به لاگ اجراها</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وضعیت</div><div class="mt-2"><span class="sp-badge {% if execution.status == 'sent' %}is-success{% elif execution.status == 'failed' %}is-danger{% else %}is-warning{% endif %}">{{ execution.get_status_display }}</span></div></div></div>
+    <div class="col-md-4"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">خلاصه نتیجه</div><div class="small text-white mt-2">{{ execution.summary_text }}</div></div></div>
+    <div class="col-md-4"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">زمان اجرا</div><div class="sp-kpi-val mt-1">{{ execution.created_at|jformat:"%Y/%m/%d - %H:%M:%S" }}</div></div></div>
+</div>
+
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-braces"></i> خروجی کامل Payload (JSON)</h2></div>
+    <pre class="sp-json-pre">{{ payload_pretty }}</pre>
+</div>
+{% endblock %}

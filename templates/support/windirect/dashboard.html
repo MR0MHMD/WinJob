@@ -1,0 +1,167 @@
+{% extends 'support/base.html' %}
+{% load static humanize jformat %}
+
+{% block title %}داشبورد مانیتورینگ وین دایرکت{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-chat-dots-fill"></i> مرکز مانیتورینگ وین دایرکت</h1>
+        <p class="text-white-50 small mb-0 mt-1">پایش زنده پیج‌ها، سلامت توکن‌ها، اتوماسیون‌ها و نرخ موفقیت اجراها</p>
+    </div>
+    {% if is_top_manager %}
+        <a href="{% url 'support:windirect_finance' %}" class="sp-btn is-primary">
+            <i class="bi bi-cash-stack"></i> داشبورد مالی و تسهیم وین دایرکت
+        </a>
+    {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="sp-card"><div class="sp-kpi">
+            <span class="sp-kpi-ico is-orange"><i class="bi bi-instagram"></i></span>
+            <div>
+                <div class="sp-kpi-lbl">پیج‌های متصل</div>
+                <div class="sp-kpi-val">{{ connected_count|intcomma }} پیج</div>
+                <div class="sp-kpi-sub">از کل {{ total_pages_count|intcomma }} اتصال ثبت‌شده</div>
+            </div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="sp-card"><div class="sp-kpi">
+            <span class="sp-kpi-ico is-emerald"><i class="bi bi-gem"></i></span>
+            <div>
+                <div class="sp-kpi-lbl">اشتراک‌های فعال</div>
+                <div class="sp-kpi-val">{{ active_subs_count|intcomma }} اشتراک</div>
+                <div class="sp-kpi-sub">{{ expiring_subs|length }} مورد زیر ۵ روز</div>
+            </div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="sp-card"><div class="sp-kpi">
+            <span class="sp-kpi-ico is-sky"><i class="bi bi-lightning-charge-fill"></i></span>
+            <div>
+                <div class="sp-kpi-lbl">قوانین فعال / ابزارها</div>
+                <div class="sp-kpi-val">{{ active_automations|intcomma }} قانون</div>
+                <div class="sp-kpi-sub">{{ total_showcases }} ویترین • {{ total_forms }} فرم ({{ total_submissions }} ثبت)</div>
+            </div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="sp-card"><div class="sp-kpi">
+            <span class="sp-kpi-ico is-gold"><i class="bi bi-activity"></i></span>
+            <div>
+                <div class="sp-kpi-lbl">نرخ موفقیت ۲۴h اخیر</div>
+                <div class="sp-kpi-val">{{ success_rate_24h }}٪</div>
+                <div class="sp-kpi-sub">{{ sent_24h|intcomma }} موفق • {{ failed_24h|intcomma }} خطا</div>
+            </div>
+        </div></div>
+    </div>
+</div>
+
+{# رادار هشدارهای عملیاتی #}
+<div class="row g-3 mb-4">
+    <div class="col-lg-4">
+        <div class="sp-card">
+            <div class="sp-sec-head">
+                <h2 class="sp-sec-title"><i class="bi bi-key-fill"></i> هشدار توکن پیج‌ها (زیر ۷ روز)</h2>
+                <span class="badge bg-danger rounded-pill">{{ expiring_tokens|length }}</span>
+            </div>
+            <div class="sp-scroll">
+                {% for p in expiring_tokens %}
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-light border-opacity-10">
+                        <div>
+                            <div class="fw-bold text-white">@{{ p.username }}</div>
+                            <div class="small text-white-50">{{ p.owner.nickname|default:p.owner.phone_number }}</div>
+                        </div>
+                        <span class="badge bg-warning text-dark">{{ p.token_expires_at|jformat:"%Y/%m/%d" }}</span>
+                    </div>
+                {% empty %}
+                    <p class="text-white-50 small text-center py-4 mb-0">هیچ پیجی در آستانه انقضای توکن نیست.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="sp-card">
+            <div class="sp-sec-head">
+                <h2 class="sp-sec-title"><i class="bi bi-exclamation-triangle-fill"></i> مغایرت فالوور (&gt;۳۰K اقتصادی)</h2>
+                <span class="badge bg-warning text-dark rounded-pill">{{ pro_mismatch_pages|length }}</span>
+            </div>
+            <div class="sp-scroll">
+                {% for p in pro_mismatch_pages %}
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-light border-opacity-10">
+                        <div>
+                            <div class="fw-bold text-white">@{{ p.username }}</div>
+                            <div class="small text-white-50">{{ p.owner.phone_number }}</div>
+                        </div>
+                        <span class="badge bg-danger">{{ p.followers_count|intcomma }}</span>
+                    </div>
+                {% empty %}
+                    <p class="text-white-50 small text-center py-4 mb-0">مغایرت فالوور ثبت نشده است.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="sp-card">
+            <div class="sp-sec-head">
+                <h2 class="sp-sec-title"><i class="bi bi-hourglass-split"></i> اشتراک‌های رو به اتمام (زیر ۵ روز)</h2>
+                <span class="badge bg-info text-dark rounded-pill">{{ expiring_subs|length }}</span>
+            </div>
+            <div class="sp-scroll">
+                {% for s in expiring_subs %}
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-light border-opacity-10">
+                        <div>
+                            <div class="fw-bold text-white">{{ s.account.user.nickname|default:s.account.user.phone_number }}</div>
+                            <div class="small text-white-50">{{ s.plan_name|default:"اشتراک فعال" }}</div>
+                        </div>
+                        <span class="badge bg-warning text-dark">{{ s.ends_at|jformat:"%Y/%m/%d" }}</span>
+                    </div>
+                {% empty %}
+                    <p class="text-white-50 small text-center py-4 mb-0">اشتراکی در آستانه پایان نیست.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{# نمودار ۱۴ روزه اجراها + آخرین خطاها #}
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="sp-card">
+            <div class="sp-sec-head">
+                <h2 class="sp-sec-title"><i class="bi bi-graph-up"></i> روند اجراهای ۱۴ روز اخیر (فقط روزهای فعال)</h2>
+                <a href="{% url 'support:windirect_executions' %}" class="text-warning small text-decoration-none">لاگ کامل اجراها</a>
+            </div>
+            <div class="sp-chart-box">
+                <canvas id="spRevenueChart"
+                        data-chart-type="line"
+                        data-labels='{{ exec_labels_json|safe }}'
+                        data-datasets='{{ exec_datasets_json|safe }}'></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="sp-card">
+            <div class="sp-sec-head">
+                <h2 class="sp-sec-title"><i class="bi bi-bug-fill"></i> آخرین خطاهای اجرا</h2>
+                <a href="{% url 'support:windirect_executions' %}?status=failed" class="text-warning small text-decoration-none">همه خطاها</a>
+            </div>
+            <div class="sp-scroll">
+                {% for ex in recent_errors %}
+                    <div class="py-2 border-bottom border-light border-opacity-10">
+                        <div class="d-flex justify-content-between">
+                            <a href="{% url 'support:windirect_execution_detail' ex.pk %}" class="text-white text-decoration-none fw-bold small">@{{ ex.automation.connection.username }}</a>
+                            <span class="text-white-50 small">{{ ex.created_at|jformat:"%m/%d %H:%M" }}</span>
+                        </div>
+                        <div class="small text-danger mt-1">{{ ex.summary_text|truncatechars:75 }}</div>
+                    </div>
+                {% empty %}
+                    <p class="text-white-50 small text-center py-4 mb-0">خطایی در اجراها ثبت نشده است.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

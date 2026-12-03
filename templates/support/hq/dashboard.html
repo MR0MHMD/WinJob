@@ -1,0 +1,300 @@
+{% extends 'support/base.html' %}
+{% load static humanize jformat %}
+
+{% block title %}دفتر مرکزی مدیریت وینجاب{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-grid-1x2-fill"></i> مرکز فرماندهی کل وینجاب</h1>
+        <p class="text-white-50 small mb-0 mt-1">نمای ۳۶۰ درجه از سلامت هر ۵ لاین، تیکت‌ها، کاربران و عملکرد مالی اکوسیستم</p>
+    </div>
+    {% if is_top_manager %}
+        <a href="{% url 'support:finance_dashboard' %}" class="sp-btn is-primary">
+            <i class="bi bi-cash-stack"></i> داشبورد مالی کل (۵ لاین)
+        </a>
+    {% endif %}
+</div>
+
+{# ۱. ردیف KPI های کلان پلتفرم #}
+<div class="row g-3 mb-4">
+    {% if is_top_manager and rev %}
+        <div class="col-6 col-xl-3">
+            <div class="sp-card">
+                <div class="sp-kpi">
+                    <span class="sp-kpi-ico is-emerald"><i class="bi bi-cash-coin"></i></span>
+                    <div>
+                        <div class="sp-kpi-lbl">فروش ماه جاری ({{ rev.current_month_label }})</div>
+                        <div class="sp-kpi-val">{{ rev.total_cur_month|intcomma }} تومان</div>
+                        <div class="sp-kpi-sub">کل فروش ۵ لاین: {{ rev.total_all_time|intcomma }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+    <div class="col-6 col-xl-3">
+        <div class="sp-card">
+            <div class="sp-kpi">
+                <span class="sp-kpi-ico is-sky"><i class="bi bi-people-fill"></i></span>
+                <div>
+                    <div class="sp-kpi-lbl">کاربران فعال وینجاب</div>
+                    <div class="sp-kpi-val">{{ total_users|intcomma }} کاربر</div>
+                    <div class="sp-kpi-sub">+{{ new_users_7d|intcomma }} نفر در ۷ روز اخیر</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="sp-card">
+            <div class="sp-kpi">
+                <span class="sp-kpi-ico is-orange"><i class="bi bi-headset"></i></span>
+                <div>
+                    <div class="sp-kpi-lbl">تیکت‌های باز</div>
+                    <div class="sp-kpi-val">{{ open_tickets_count|intcomma }} تیکت</div>
+                    <div class="sp-kpi-sub">نیازمند بررسی و پاسخ</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="sp-card">
+            <div class="sp-kpi">
+                <span class="sp-kpi-ico is-gold"><i class="bi bi-wallet2"></i></span>
+                <div>
+                    <div class="sp-kpi-lbl">مجموع کیف پول کاربران</div>
+                    <div class="sp-kpi-val">{{ total_wallets_balance|intcomma }} تومان</div>
+                    <div class="sp-kpi-sub">{{ pending_withdrawals_count }} برداشت در انتظار</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ۲. کارت فرماندهی ۵ لاین وینجاب (ورود مستقیم به داشبورد و مالی هر لاین) #}
+<div class="sp-sec-head">
+    <h2 class="sp-sec-title"><i class="bi bi-layers-fill"></i> وضعیت زنده ۵ لاین وینجاب</h2>
+</div>
+
+<div class="row g-3 mb-4">
+    {# لاین ۱: وین دایرکت #}
+    {% if is_top_manager %}
+        <div class="col-md-6 col-xl-4">
+            <div class="sp-line-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="sp-line-ico is-direct"><i class="bi bi-chat-dots-fill"></i></span>
+                        <div>
+                            <div class="sp-line-title">وین دایرکت</div>
+                            <div class="sp-line-sub">اتوماسیون اینستاگرام</div>
+                        </div>
+                    </div>
+                    {% if wd_failed_24h > 0 %}
+                        <span class="badge bg-danger rounded-pill">{{ wd_failed_24h }} خطای ۲۴h</span>
+                    {% else %}
+                        <span class="badge bg-success bg-opacity-25 text-success rounded-pill">پایدار</span>
+                    {% endif %}
+                </div>
+                <div class="sp-line-metrics">
+                    <div class="sp-metric-pill"><span>پیج‌های متصل</span><strong>{{ wd_connected_pages|intcomma }}</strong></div>
+                    <div class="sp-metric-pill"><span>اشتراک فعال</span><strong>{{ wd_active_subs|intcomma }}</strong></div>
+                </div>
+                <div class="d-flex gap-2 mt-auto">
+                    <a href="{% url 'support:windirect_dashboard' %}" class="sp-btn is-primary flex-fill">داشبورد لاین</a>
+                    <a href="{% url 'support:windirect_finance' %}" class="sp-btn">مالی</a>
+                </div>
+            </div>
+        </div>
+
+        {# لاین ۲: وین فوروارد #}
+        <div class="col-md-6 col-xl-4">
+            <div class="sp-line-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="sp-line-ico is-forward"><i class="bi bi-rocket-takeoff-fill"></i></span>
+                        <div>
+                            <div class="sp-line-title">وین فوروارد</div>
+                            <div class="sp-line-sub">انتشار در ۵ پیام‌رسان</div>
+                        </div>
+                    </div>
+                    {% if wf_broken_channels > 0 %}
+                        <span class="badge bg-warning text-dark rounded-pill">{{ wf_broken_channels }} کانال بی‌ادمین</span>
+                    {% else %}
+                        <span class="badge bg-success bg-opacity-25 text-success rounded-pill">پایدار</span>
+                    {% endif %}
+                </div>
+                <div class="sp-line-metrics">
+                    <div class="sp-metric-pill"><span>کانال فعال</span><strong>{{ wf_active_channels|intcomma }}</strong></div>
+                    <div class="sp-metric-pill"><span>کل جاب‌ها</span><strong>{{ wf_jobs_total|intcomma }}</strong></div>
+                </div>
+                <div class="d-flex gap-2 mt-auto">
+                    <a href="{% url 'support:forward_dashboard' %}" class="sp-btn is-primary flex-fill">داشبورد لاین</a>
+                    <a href="{% url 'support:forward_finance' %}" class="sp-btn">مالی</a>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    {# لاین ۳: وین ادز #}
+    <div class="col-md-6 col-xl-4">
+        <div class="sp-line-card">
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="sp-line-ico is-ads"><i class="bi bi-megaphone-fill"></i></span>
+                    <div>
+                        <div class="sp-line-title">وین ادز</div>
+                        <div class="sp-line-sub">تبلیغات و ناشران</div>
+                    </div>
+                </div>
+                {% if wa_pending_campaigns or wa_pending_channels or wa_pending_reports %}
+                    <span class="badge bg-warning text-dark rounded-pill">در انتظار بررسی</span>
+                {% else %}
+                    <span class="badge bg-success bg-opacity-25 text-success rounded-pill">به‌روز</span>
+                {% endif %}
+            </div>
+            <div class="sp-line-metrics">
+                <div class="sp-metric-pill"><span>کمپین در انتظار</span><strong>{{ wa_pending_campaigns }}</strong></div>
+                <div class="sp-metric-pill"><span>کانال/گزارش منتظر</span><strong>{{ wa_pending_channels }} / {{ wa_pending_reports }}</strong></div>
+            </div>
+            <div class="d-flex gap-2 mt-auto">
+                <a href="{% url 'support:ads_dashboard' %}" class="sp-btn is-primary flex-fill">داشبورد لاین</a>
+                {% if is_top_manager %}<a href="{% url 'support:ads_finance' %}" class="sp-btn">مالی</a>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    {# لاین ۴: وین مدیا #}
+    <div class="col-md-6 col-xl-6">
+        <div class="sp-line-card">
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="sp-line-ico is-media"><i class="bi bi-camera-reels-fill"></i></span>
+                    <div>
+                        <div class="sp-line-title">وین مدیا</div>
+                        <div class="sp-line-sub">تولید محتوا و تیم‌ها</div>
+                    </div>
+                </div>
+                <span class="badge bg-light bg-opacity-10 text-white rounded-pill">{{ wm_active_teams }} تیم فعال</span>
+            </div>
+            <div class="sp-line-metrics">
+                <div class="sp-metric-pill"><span>تیم‌های فعال</span><strong>{{ wm_active_teams|intcomma }}</strong></div>
+                <div class="sp-metric-pill"><span>کل سفارش‌های محتوا</span><strong>{{ wm_total_orders|intcomma }}</strong></div>
+            </div>
+            <div class="d-flex gap-2 mt-auto">
+                <a href="{% url 'support:media_dashboard' %}" class="sp-btn is-primary flex-fill">داشبورد لاین</a>
+                {% if is_top_manager %}<a href="{% url 'support:media_finance' %}" class="sp-btn">مالی</a>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    {# لاین ۵: وین مارکت #}
+    <div class="col-md-6 col-xl-6">
+        <div class="sp-line-card">
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="sp-line-ico"><i class="bi bi-shop-window text-success"></i></span>
+                    <div>
+                        <div class="sp-line-title">وین مارکت</div>
+                        <div class="sp-line-sub">فروشگاه و تامین‌کنندگان</div>
+                    </div>
+                </div>
+                <span class="badge bg-success bg-opacity-25 text-success rounded-pill">فعال</span>
+            </div>
+            <div class="sp-line-metrics">
+                <div class="sp-metric-pill"><span>محصولات فعال</span><strong>{{ wmk_active_products|intcomma }}</strong></div>
+                <div class="sp-metric-pill"><span>کل سفارش‌های فروشگاه</span><strong>{{ wmk_total_orders|intcomma }}</strong></div>
+            </div>
+            <div class="d-flex gap-2 mt-auto">
+                <a href="{% url 'support:market_dashboard' %}" class="sp-btn is-primary flex-fill">داشبورد لاین</a>
+                {% if is_top_manager %}<a href="{% url 'support:market_finance' %}" class="sp-btn">مالی</a>{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ۳. نمودار درآمد ۵ لاین (فقط CEO/Dev) + آخرین تیکت‌های باز #}
+<div class="row g-3">
+    {% if is_top_manager and rev %}
+        <div class="col-lg-7">
+            <div class="sp-card">
+                <div class="sp-sec-head">
+                    <div>
+                        <h3 class="sp-sec-title"><i class="bi bi-graph-up-arrow"></i> نمودار زنده فروش کل ۵ لاین</h3>
+                        <div class="small text-white-50 mt-1">مجموع بازه: <strong id="wdRangeTotalVal" class="text-warning">—</strong></div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="sp-btn js-wd-range-btn" data-range="24h">۲۴h</button>
+                        <button type="button" class="sp-btn js-wd-range-btn" data-range="7d">۷ روز</button>
+                        <button type="button" class="sp-btn js-wd-range-btn" data-range="30d">۳۰ روز</button>
+                        <button type="button" class="sp-btn js-wd-range-btn" data-range="6m">۶ ماه</button>
+                        <button type="button" class="sp-btn js-wd-range-btn" data-range="all">کل</button>
+                    </div>
+                </div>
+                <div id="wdRangeEmpty" class="text-center text-white-50 py-5 d-none">در این بازه فروشی ثبت نشده است.</div>
+                <div class="sp-chart-box">
+                    <canvas id="wdSalesRangeChart" data-ranges='{{ sales_ranges_json|safe }}'></canvas>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="{% if is_top_manager %}col-lg-5{% else %}col-12{% endif %}">
+        <div class="sp-card">
+            <div class="sp-sec-head">
+                <h3 class="sp-sec-title"><i class="bi bi-headset"></i> تیکت‌های باز نیازمند پاسخ</h3>
+                <a href="{% url 'support:ticket_list' %}" class="text-warning small text-decoration-none">همه تیکت‌ها</a>
+            </div>
+            <div class="sp-scroll">
+                {% if recent_tickets %}
+                    <table class="sp-table">
+                        <thead>
+                            <tr><th>کاربر</th><th>موضوع</th><th>وضعیت</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for t in recent_tickets %}
+                                <tr>
+                                    <td><a href="{% url 'support:ticket_detail' t.pk %}" class="text-white text-decoration-none fw-bold">{{ t.user.nickname|default:t.user.phone_number }}</a></td>
+                                    <td>{{ t.title.name|default:t.custom_title|default:"تیکت"|truncatechars:28 }}</td>
+                                    <td><span class="badge bg-warning text-dark">{{ t.get_status_display }}</span></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p class="text-white-50 text-center py-4 mb-0">تیکت بازی وجود ندارد.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if is_top_manager and recent_invoices %}
+    <div class="sp-card mt-3">
+        <div class="sp-sec-head">
+            <h3 class="sp-sec-title"><i class="bi bi-receipt"></i> آخرین فاکتورهای پرداخت‌شده در کل وینجاب</h3>
+            <a href="{% url 'support:finance_dashboard' %}" class="text-warning small text-decoration-none">مشاهده در مالی کل</a>
+        </div>
+        <div class="sp-scroll">
+            <table class="sp-table">
+                <thead>
+                    <tr><th>شماره فاکتور</th><th>لاین / نوع</th><th>کاربر</th><th>مبلغ (تومان)</th><th>تاریخ</th></tr>
+                </thead>
+                <tbody>
+                    {% for inv in recent_invoices %}
+                        <tr>
+                            <td class="font-monospace">{{ inv.invoice_number|default:inv.pk }}</td>
+                            <td><span class="badge bg-light bg-opacity-10 text-white">{{ inv.get_type_display }}</span></td>
+                            <td>{{ inv.user.nickname|default:inv.user.phone_number }}</td>
+                            <td class="fw-bold text-success">{{ inv.total_amount|intcomma }}</td>
+                            <td class="text-white-50">{{ inv.paid_at|default:inv.created_at|jformat:"%Y/%m/%d - %H:%M" }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'support/js/windirect_finance.js' %}?v=20261206"></script>
+{% endblock %}

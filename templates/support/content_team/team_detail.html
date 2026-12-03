@@ -1,481 +1,69 @@
-{% extends 'parent/support_base.html' %}
-{% load static %}
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
 
 {% block title %}تیم {{ team.name }}{% endblock %}
 
-{% block extra_head %}
-    <link rel="stylesheet" href="{% static 'support/content_team/team_detail.css' %}">
-{% endblock %}
-
 {% block content %}
-
-    <!-- ============================================================ -->
-    <!-- هدر صفحه -->
-    <!-- ============================================================ -->
-    <div class="support-page-header">
-        <div class="d-flex align-items-center gap-3">
-            {% if team.logo %}
-                <img src="{{ team.logo.url }}"
-                     class="team-header-logo"
-                     alt="{{ team.name }}">
-            {% else %}
-                <div class="team-header-logo team-header-logo-placeholder">
-                    <i class="bi bi-people"></i>
-                </div>
-            {% endif %}
-            <div>
-                <div class="page-subtitle">
-                    <i class="bi bi-people-fill text-primary"></i>
-                    تیم تولید محتوا
-                    {% if team.slug %}
-                        <span class="text-warning">• {{ team.slug }}</span>
-                    {% endif %}
-                </div>
-                <h5 class="text-light mb-0 mt-1">{{ team.name }}</h5>
-            </div>
-        </div>
-        <div class="page-actions">
-            {% if team.is_active %}
-                <span class="support-status-badge bg-success">
-                    <i class="bi bi-check-circle me-1"></i> فعال
-                </span>
-            {% else %}
-                <span class="support-status-badge bg-danger">
-                    <i class="bi bi-x-circle me-1"></i> غیرفعال
-                </span>
-            {% endif %}
-            <a href="{% url 'support:team_list' %}"
-               class="btn btn-sm btn-outline-light rounded-pill px-4">
-                <i class="bi bi-arrow-right me-1"></i> بازگشت
-            </a>
+<div class="sp-sec-head">
+    <div class="d-flex align-items-center gap-3">
+        {% if team.logo %}
+            <img src="{{ team.logo.url }}" alt="{{ team.name }}" class="sp-avatar-lg">
+        {% else %}
+            <span class="sp-avatar-fallback"><i class="bi bi-camera-reels"></i></span>
+        {% endif %}
+        <div>
+            <h1 class="sp-sec-title fs-4">{{ team.name }}</h1>
+            <div class="small text-white-50 mt-1 font-monospace">{{ team.slug }} • ایجاد: {{ team.created_at|jformat:"%Y/%m/%d" }}</div>
         </div>
     </div>
+    <a href="{% url 'support:team_list' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به تیم‌ها</a>
+</div>
 
-    <div class="row g-4">
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وضعیت تیم</div><div class="mt-2"><span class="sp-badge {% if team.is_active %}is-success{% else %}is-muted{% endif %}"><span class="sp-badge-dot"></span>{% if team.is_active %}فعال{% else %}غیرفعال{% endif %}</span></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">اعضای فعال</div><div class="sp-kpi-val mt-1">{{ members_count }} عضو</div><div class="sp-kpi-sub">سهام: {% if is_revenue_valid %}۱۰۰٪ معتبر{% else %}نیاز به بررسی{% endif %}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">سفارش‌ها (تکمیل / کل)</div><div class="sp-kpi-val mt-1">{{ completed_orders }} / {{ orders_count }}</div><div class="sp-kpi-sub">امتیاز: {{ avg_rating|default:"—" }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">مجموع درآمد تیم</div><div class="sp-kpi-val text-success mt-1">{{ total_revenue|default:0|intcomma }} تومان</div></div></div>
+</div>
 
-        <!-- ============================================================ -->
-        <!-- ستون اول: اطلاعات اصلی -->
-        <!-- ============================================================ -->
-        <div class="col-lg-4">
-
-            <!-- کارت اطلاعات پایه -->
-            <div class="support-card mb-4">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-info-circle"></i>
-                            اطلاعات تیم
-                        </span>
-                    </div>
-
-                    <div class="info-row">
-                        <span class="label">شناسه</span>
-                        <span class="value ltr"><strong>#{{ team.id }}</strong></span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">تاریخ ایجاد</span>
-                        <span class="value ltr">{{ team.created_at|date:"Y/m/d H:i" }}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">آخرین بروزرسانی</span>
-                        <span class="value ltr">{{ team.updated_at|date:"Y/m/d H:i" }}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">امتیاز تیم</span>
-                        <span class="value">{{ team.score.points|default:0 }}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">نشان</span>
-                        <span class="value">
-                            {% if team.score.badge %}
-                                <span class="badge-icon">
-                                    <img src="{{ team.score.badge.icon.url }}"
-                                         alt="{{ team.score.badge.name }}">
-                                    {{ team.score.badge.name }}
-                                </span>
-                            {% else %}
-                                -
-                            {% endif %}
-                        </span>
-                    </div>
-
-                    {% if team.description %}
-                        <hr class="border-secondary my-3">
-                        <span class="text-muted d-block small mb-1">توضیحات</span>
-                        <p class="text-light mb-0" style="font-size:0.85rem; line-height:1.7;">
-                            {{ team.description }}
-                        </p>
-                    {% endif %}
-                </div>
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-people-fill"></i> اعضای تیم ({{ members_count }})</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>عضو</th><th>نقش</th><th>سهم درآمد</th></tr></thead>
+                    <tbody>
+                        {% for m in members %}
+                            <tr>
+                                <td><div class="fw-bold text-white">{{ m.user.nickname|default:"—" }}</div><div class="small text-white-50 font-monospace">{{ m.user.phone_number }}</div></td>
+                                <td><span class="sp-badge is-purple">{{ m.get_role_display }}</span></td>
+                                <td><span class="sp-badge is-success">{{ m.revenue_share_percent }}٪</span></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="3" class="text-center text-white-50 py-4">عضوی ثبت نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
-
-            <!-- کارت اعتبارسنجی سهام -->
-            <div class="support-card mb-4">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-pie-chart"></i>
-                            مجموع سهام
-                        </span>
-                    </div>
-
-                    <div class="score-bar">
-                        <span class="text-muted small">مجموع درصد سهام اعضای فعال</span>
-                        <span class="{% if is_revenue_valid %}valid{% else %}invalid{% endif %} fw-bold fs-5">
-                            {{ team.get_total_revenue_percent }}%
-                            {% if is_revenue_valid %}
-                                <i class="bi bi-check-circle-fill ms-1"></i>
-                            {% else %}
-                                <i class="bi bi-exclamation-triangle-fill ms-1"></i>
-                            {% endif %}
-                        </span>
-                    </div>
-
-                    {% if not is_revenue_valid %}
-                        <div class="alert alert-warning bg-opacity-10 border-warning text-warning mt-3 mb-0"
-                             style="font-size:0.75rem;">
-                            <i class="bi bi-info-circle me-1"></i>
-                            مجموع سهام اعضای فعال باید دقیقاً ۱۰۰٪ باشد.
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- کارت آمار سریع -->
-            <div class="support-card">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-bar-chart"></i>
-                            آمار سریع
-                        </span>
-                    </div>
-
-                    <div class="row g-2">
-                        <div class="col-4">
-                            <div class="stat-box">
-                                <div class="number text-primary">{{ members_count }}</div>
-                                <div class="label">اعضا</div>
-                            </div>
-                        </div>
-                        <div class="col-4">
-                            <div class="stat-box">
-                                <div class="number text-success">{{ orders_count }}</div>
-                                <div class="label">سفارشات</div>
-                            </div>
-                        </div>
-                        <div class="col-4">
-                            <div class="stat-box">
-                                <div class="number text-warning">{{ avg_rating|default:"-" }}</div>
-                                <div class="label">امتیاز</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- ستون دوم: اطلاعات تکمیلی -->
-        <!-- ============================================================ -->
-        <div class="col-lg-8">
-
-            <!-- ===== اعضای تیم ===== -->
-            <div class="support-card mb-4">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-person-check"></i>
-                            اعضای تیم
-                        </span>
-                        <span class="badge-count">{{ members_count }} عضو</span>
-                    </div>
-
-                    {% if members %}
-                        <div class="scrollable">
-                            {% for member in members %}
-                                <div class="list-item">
-                                    {% if member.user.avatar %}
-                                        <img src="{{ member.user.avatar.url }}"
-                                             class="avatar-sm"
-                                             alt="{{ member.user.phone_number }}">
-                                    {% else %}
-                                        <div class="avatar-sm avatar-placeholder">
-                                            <i class="bi bi-person"></i>
-                                        </div>
-                                    {% endif %}
-                                    <div class="item-info">
-                                        <div class="name">
-                                            {{ member.user.nickname|default:member.user.phone_number }}
-                                        </div>
-                                        <div class="sub">{{ member.user.phone_number }}</div>
-                                    </div>
-                                    <div class="item-meta">
-                                        <span class="support-status-badge
-                                            {% if member.is_active %}bg-success{% else %}bg-danger{% endif %} d-none d-sm-inline">
-                                            {% if member.is_active %}فعال{% else %}غیرفعال{% endif %}
-                                        </span>
-                                        <span class="support-status-badge bg-info">{{ member.get_role_display }}</span>
-                                        <span class="share-badge">{{ member.revenue_share_percent }}%</span>
-                                    </div>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    {% else %}
-                        <div class="support-empty">
-                            <i class="bi bi-people"></i>
-                            <p>هیچ عضوی برای این تیم ثبت نشده است.</p>
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- ===== پلن‌های خدمت ===== -->
-            <div class="support-card mb-4">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-grid-3x3-gap"></i>
-                            پلن‌های خدمت
-                        </span>
-                        <span class="badge-count">{{ plans|length }} پلن</span>
-                    </div>
-
-                    {% if plans %}
-                        <div class="accordion accordion-dark" id="plansAccordion">
-                            {% regroup plans by service_type as service_groups %}
-                            {% for group in service_groups %}
-                                <div class="accordion-item bg-transparent border-light mb-2 rounded-3 overflow-hidden">
-                                    <h2 class="accordion-header">
-                                        <button class="accordion-button collapsed bg-transparent text-light border-0 py-2"
-                                                type="button"
-                                                data-bs-toggle="collapse"
-                                                data-bs-target="#planGroup{{ forloop.counter }}"
-                                                aria-expanded="false">
-                                            <div class="d-flex justify-content-between align-items-center w-100">
-                                                <div class="d-flex align-items-center gap-2">
-                                                    <i class="bi bi-box-seam text-primary"></i>
-                                                    <span>{{ group.grouper.name }}</span>
-                                                </div>
-                                                <span class="badge-count">{{ group.list|length }} پلن</span>
-                                            </div>
-                                        </button>
-                                    </h2>
-                                    <div id="planGroup{{ forloop.counter }}"
-                                         class="accordion-collapse collapse"
-                                         data-bs-parent="#plansAccordion">
-                                        <div class="accordion-body p-2">
-                                            <div class="row g-2">
-                                                {% for plan in group.list %}
-                                                    <div class="col-md-6 col-xl-4">
-                                                        <div class="plan-card">
-                                                            <div class="plan-header">
-                                                                <span class="plan-name">{{ plan.name }}</span>
-                                                                <span class="plan-price">{{ plan.price_display }}</span>
-                                                            </div>
-                                                            <div class="plan-details">
-                                                                <span>
-                                                                    <i class="bi bi-clock"></i>
-                                                                    {{ plan.estimated_delivery_days }} روز
-                                                                </span>
-                                                                <span>
-                                                                    <i class="bi bi-folder"></i>
-                                                                    {{ plan.service_type.get_unit_display }}
-                                                                </span>
-                                                            </div>
-                                                            {% if plan.get_features_list %}
-                                                                <div class="plan-features">
-                                                                    {% for feature in plan.get_features_list %}
-                                                                        <span class="feature">{{ feature }}</span>
-                                                                    {% endfor %}
-                                                                </div>
-                                                            {% endif %}
-                                                        </div>
-                                                    </div>
-                                                {% endfor %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    {% else %}
-                        <div class="support-empty">
-                            <i class="bi bi-grid-3x3-gap"></i>
-                            <p>هیچ پلنی برای این تیم ثبت نشده است.</p>
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- ===== سفارش های اخیر ===== -->
-            <div class="support-card mb-4">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-cart"></i>
-                            سفارش های اخیر
-                        </span>
-                        <span class="badge-count">{{ orders_count }} سفارش</span>
-                    </div>
-
-                    {% if recent_orders %}
-                        <div class="scrollable">
-                            {% for order in recent_orders %}
-                                <a href="{% url 'support:content_order_detail' order.id %}"
-                                   class="list-item">
-                                    <div class="item-info">
-                                        <div class="name" title="{{ order.name }}">
-                                            {{ order.name|truncatechars:25 }}
-                                        </div>
-                                        <div class="sub">{{ order.plan.name|truncatechars:20 }}</div>
-                                    </div>
-                                    <div class="item-meta">
-                                        <span class="price">
-                                            {{ order.price|floatformat:0|default:0 }}
-                                            <span class="d-none d-sm-inline">تومان</span>
-                                        </span>
-                                        <span class="support-status-badge flex-shrink-0
-                                            {% if order.status == 'completed' %}bg-accent
-                                            {% elif order.status == 'done' %}bg-accent
-                                            {% elif order.status == 'pending' %}bg-warning
-                                            {% elif order.status == 'in_progress' %}bg-primary
-                                            {% elif order.status == 'review_pending' %}bg-info
-                                            {% elif order.status == 'cancelled' %}bg-danger
-                                            {% else %}bg-info{% endif %}">
-                                            {{ order.get_status_display }}
-                                        </span>
-                                    </div>
-                                </a>
-                            {% endfor %}
-                        </div>
-                        {% if orders_count > 5 %}
-                            <div class="mt-3 text-center">
-                                <a href="{% url 'support:content_order_list' %}?team={{ team.id }}"
-                                   class="btn btn-sm btn-outline-primary rounded-pill">
-                                    مشاهده همه <i class="bi bi-arrow-left ms-1"></i>
-                                </a>
-                            </div>
-                        {% endif %}
-                    {% else %}
-                        <div class="support-empty">
-                            <i class="bi bi-cart"></i>
-                            <p>هیچ سفارشی ثبت نشده است.</p>
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- ===== نظرات ===== -->
-            <div class="support-card mb-4">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-star"></i>
-                            نظرات
-                        </span>
-                        <span class="badge-count">{{ reviews_count }} نظر</span>
-                    </div>
-
-                    {% if recent_reviews %}
-                        <div class="scrollable">
-                            {% for review in recent_reviews %}
-                                <div class="review-item">
-                                    <div class="review-header">
-                                        <span class="reviewer">
-                                            {% if review.advertiser.user.avatar %}
-                                                <img src="{{ review.advertiser.user.avatar.url }}"
-                                                     class="avatar-sm"
-                                                     style="width:28px;height:28px;"
-                                                     alt="">
-                                            {% else %}
-                                                <div class="avatar-sm d-flex align-items-center justify-content-center bg-secondary"
-                                                     style="width:28px;height:28px;font-size:0.7rem;">
-                                                    <i class="bi bi-person"></i>
-                                                </div>
-                                            {% endif %}
-                                            {{ review.advertiser.business_name }}
-                                        </span>
-                                        <span class="rating">
-                                            {% for i in "12345"|make_list %}
-                                                {% if forloop.counter <= review.rating %}
-                                                    <i class="bi bi-star-fill"></i>
-                                                {% else %}
-                                                    <i class="bi bi-star empty"></i>
-                                                {% endif %}
-                                            {% endfor %}
-                                        </span>
-                                    </div>
-                                    <div class="review-text">{{ review.comment|linebreaks }}</div>
-                                    <span class="review-date">{{ review.created_at|date:"Y/m/d" }}</span>
-                                </div>
-                            {% endfor %}
-                        </div>
-                        {% if reviews_count > 5 %}
-                            <div class="mt-3 text-center">
-                                <a href="#" class="btn btn-sm btn-outline-primary rounded-pill">
-                                    مشاهده همه <i class="bi bi-arrow-left ms-1"></i>
-                                </a>
-                            </div>
-                        {% endif %}
-                    {% else %}
-                        <div class="support-empty">
-                            <i class="bi bi-star"></i>
-                            <p>هیچ نظری ثبت نشده است.</p>
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- ===== آمار کامل سفارشات ===== -->
-            <div class="support-card">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-bar-chart-line"></i>
-                            آمار کامل سفارشات
-                        </span>
-                    </div>
-
-                    <div class="row g-2">
-                        <div class="col-6 col-md-3">
-                            <div class="stat-box">
-                                <div class="number text-accent">{{ completed_orders }}</div>
-                                <div class="label">انجام شده</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="stat-box">
-                                <div class="number text-warning">{{ pending_orders }}</div>
-                                <div class="label">در انتظار</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="stat-box">
-                                <div class="number text-primary">{{ in_progress_orders }}</div>
-                                <div class="label">در حال انجام</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="stat-box">
-                                <div class="number text-danger">{{ cancelled_orders }}</div>
-                                <div class="label">لغو شده</div>
-                            </div>
-                        </div>
-                        <div class="col-12 mt-2">
-                            <div class="stat-box" style="border-color: rgba(60,118,242,0.3);">
-                                <div class="number text-info" style="font-size:1.4rem;">
-                                    {{ total_revenue|floatformat:0|default:0 }} تومان
-                                </div>
-                                <div class="label">جمع درآمد (تکمیل شده)</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
         </div>
     </div>
-
+    <div class="col-lg-6">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-layers"></i> پلن‌های خدمت ({{ plans_count }})</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>عنوان پلن</th><th>قیمت (تومان)</th></tr></thead>
+                    <tbody>
+                        {% for pl in plans %}
+                            <tr><td class="fw-bold text-white">{{ pl.title|default:pl.service_type.name }}</td><td class="text-success fw-bold">{{ pl.price|intcomma }}</td></tr>
+                        {% empty %}
+                            <tr><td colspan="2" class="text-center text-white-50 py-4">پلنی ثبت نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}

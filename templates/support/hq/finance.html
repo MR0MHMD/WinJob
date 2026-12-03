@@ -1,0 +1,110 @@
+{% extends 'support/base.html' %}
+{% load static humanize jformat %}
+
+{% block title %}داشبورد مالی کل (۵ لاین){% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-cash-stack"></i> داشبورد مدیریت مالی کل وینجاب (۵ لاین)</h1>
+        <p class="text-white-50 small mb-0 mt-1">فروش ۵ بازه‌ای زنده (فقط بازه‌های دارای فروش)، تسهیم کل پلتفرم، روند ماهانه تسهیم و وضعیت کیف پول‌ها</p>
+    </div>
+    <a href="{% url 'support:dashboard' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به دفتر مرکزی</a>
+</div>
+
+{# ۱. KPIهای کلان مالی #}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-emerald"><i class="bi bi-graph-up-arrow"></i></span><div><div class="sp-kpi-lbl">فروش ماه جاری ({{ rev.current_month_label }})</div><div class="sp-kpi-val">{{ rev.total_cur_month|intcomma }} تومان</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-orange"><i class="bi bi-trophy-fill"></i></span><div><div class="sp-kpi-lbl">کل فروش تجمعی ۵ لاین</div><div class="sp-kpi-val">{{ rev.total_all_time|intcomma }} تومان</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-sky"><i class="bi bi-wallet2"></i></span><div><div class="sp-kpi-lbl">مجموع کیف پول کاربران</div><div class="sp-kpi-val">{{ total_wallets_balance|intcomma }} تومان</div><div class="sp-kpi-sub">شارژ ماه: {{ rev.wallet_deposits_month|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-gold"><i class="bi bi-bank"></i></span><div><div class="sp-kpi-lbl">برداشت‌های در انتظار</div><div class="sp-kpi-val">{{ pending_withdrawals_sum|intcomma }} تومان</div><div class="sp-kpi-sub">{{ pending_withdrawals_count }} درخواست • تسویه‌شده: {{ completed_withdrawals_sum|intcomma }}</div></div></div></div></div>
+</div>
+
+{# ۲. نمودار خطی ۵ بازه‌ای زنده فروش کل پلتفرم (فقط بازه‌های دارای فروش!) #}
+<div class="sp-card mb-4">
+    <div class="sp-sec-head">
+        <div>
+            <h2 class="sp-sec-title"><i class="bi bi-graph-up"></i> نمودار خطی زنده فروش کل وینجاب</h2>
+            <div class="small text-white-50 mt-1">مجموع فروش بازه انتخابی: <strong id="wdRangeTotalVal" class="text-warning">—</strong> (فقط ساعت‌ها/روزها/ماه‌های دارای فروش نمایش داده می‌شوند)</div>
+        </div>
+        <div class="d-flex flex-wrap gap-1">
+            <button type="button" class="sp-btn js-wd-range-btn" data-range="24h">۲۴ ساعت</button>
+            <button type="button" class="sp-btn js-wd-range-btn" data-range="7d">۷ روز</button>
+            <button type="button" class="sp-btn js-wd-range-btn" data-range="30d">۳۰ روز</button>
+            <button type="button" class="sp-btn js-wd-range-btn" data-range="6m">۶ ماه</button>
+            <button type="button" class="sp-btn js-wd-range-btn" data-range="all">از ابتدا</button>
+        </div>
+    </div>
+    <div id="wdRangeEmpty" class="text-center text-white-50 py-5 d-none">در این بازه زمانی هنوز فروشی ثبت نشده است.</div>
+    <div class="sp-chart-box"><canvas id="wdSalesRangeChart" data-ranges='{{ sales_ranges_json|safe }}'></canvas></div>
+</div>
+
+{# ۳. ۶ کارت تسهیم کل درآمد پلتفرم (CommissionSplit + AffiliateCommission) #}
+<div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-pie-chart-fill"></i> تسهیم تجمعی درآمد کل وینجاب</h2></div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">مدیرعامل</div><div class="sp-kpi-val mt-1">{{ rev.sp_all.ceo|intcomma }}</div><div class="sp-kpi-sub">ماه جاری: {{ rev.sp_mo.ceo|intcomma }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">توسعه‌دهنده</div><div class="sp-kpi-val mt-1">{{ rev.sp_all.dev|intcomma }}</div><div class="sp-kpi-sub">ماه جاری: {{ rev.sp_mo.dev|intcomma }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">شرکا و بازاریابان</div><div class="sp-kpi-val text-info mt-1">{{ rev.sp_all.affiliates|intcomma }}</div><div class="sp-kpi-sub">ماه جاری: {{ rev.sp_mo.affiliates|intcomma }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">مدیران نشر/محتوا</div><div class="sp-kpi-val text-success mt-1">{{ rev.sp_all.managers|intcomma }}</div><div class="sp-kpi-sub">ماه جاری: {{ rev.sp_mo.managers|intcomma }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">مدیران استانی</div><div class="sp-kpi-val mt-1">{{ rev.sp_all.regional|intcomma }}</div><div class="sp-kpi-sub">ماه جاری: {{ rev.sp_mo.regional|intcomma }}</div></div></div>
+    <div class="col-6 col-md-4 col-xl-2"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">نگهداری سیستم</div><div class="sp-kpi-val text-warning mt-1">{{ rev.sp_all.maint|intcomma }}</div><div class="sp-kpi-sub">ماه جاری: {{ rev.sp_mo.maint|intcomma }}</div></div></div>
+</div>
+
+{# ۴. روند ماهانه تسهیم + سهم هر ۵ لاین #}
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-bar-chart-fill"></i> روند ماهانه تسهیم کل پلتفرم</h2></div>
+            <div class="sp-chart-box"><canvas id="wdSplitTrendChart" data-labels='{{ split_trend_labels_json|safe }}' data-datasets='{{ split_trend_datasets_json|safe }}'></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-layers-fill"></i> تفکیک فروش و ورود به مالی هر لاین</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>لاین</th><th>ماه جاری</th><th>کل فروش</th><th>سهم</th><th>داشبورد مالی</th></tr></thead>
+                    <tbody>
+                        {% for card in line_cards %}
+                            <tr>
+                                <td class="fw-bold text-white"><i class="bi {{ card.icon }} text-warning me-1"></i> {{ card.title }}</td>
+                                <td>{{ card.cur_month|intcomma }}</td>
+                                <td class="fw-bold text-success">{{ card.all_time|intcomma }}</td>
+                                <td><span class="sp-badge is-info">{{ card.share_pct }}٪</span></td>
+                                <td><a href="{% url card.finance_url %}" class="sp-btn">ورود</a></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ۵. آخرین فاکتورهای پرداخت‌شده #}
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-receipt-cutoff"></i> ۳۵ فاکتور پرداخت‌شده اخیر (کل سیستم)</h2></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>شماره فاکتور</th><th>لاین</th><th>کاربر</th><th>مبلغ کل (تومان)</th><th>تاریخ پرداخت</th></tr></thead>
+            <tbody>
+                {% for inv in recent_paid_invoices %}
+                    <tr>
+                        <td class="font-monospace">{{ inv.invoice_number|default:inv.pk }}</td>
+                        <td><span class="sp-badge is-purple">{{ inv.get_type_display }}</span></td>
+                        <td class="fw-bold text-white">{{ inv.user.nickname|default:inv.user.phone_number }}</td>
+                        <td class="fw-bold text-success">{{ inv.total_amount|intcomma }}</td>
+                        <td class="small text-white-50">{{ inv.paid_at|default:inv.created_at|jformat:"%Y/%m/%d - %H:%M" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-white-50 py-4">فاکتوری ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'support/js/windirect_finance.js' %}?v=20261206"></script>
+{% endblock %}

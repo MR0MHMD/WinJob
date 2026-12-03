@@ -1,0 +1,16 @@
+{% extends "admin/change_list.html" %}
+{% load i18n %}
+
+{% block object-tools-items %}
+    <li>
+        <form method="post"
+              action="{% url 'admin:automations_mediaupload_cleanup_orphans' %}"
+              onsubmit="return confirm('آیا از تبدیل فایل‌های در انتظار قدیمی‌تر از {{ orphan_grace_minutes|default:30 }} دقیقه به یتیم و حذف {{ orphan_cleanup_count|default:0 }} فایل یتیم از فضای ابری و دیتابیس مطمئن هستید؟');">
+            {% csrf_token %}
+            <button type="submit" class="addlink">
+                پاک‌سازی فایل‌های یتیم از فضای ابری ({{ orphan_cleanup_count|default:0 }})
+            </button>
+        </form>
+    </li>
+    {{ block.super }}
+{% endblock %}

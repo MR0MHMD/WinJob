@@ -1,0 +1,416 @@
+{% extends 'parent/base.html' %}
+{% load static humanize jformat %}
+
+{% block title %}میز کار هوشمند وینجاب{% endblock %}
+
+{% block extra_style %}
+<link rel="stylesheet" href="{% static 'accounts/css/workspace_hub.css' %}?v=20261206">
+{% endblock %}
+
+{% block content %}
+<div class="wj-hub">
+    <div class="container">
+        {# ۱. هدر فرماندهی پرانرژی کاربر #}
+        <section class="wj-hub-hero wj-anim">
+            <div class="wj-hub-hero-inner">
+                <div class="wj-hub-user">
+                    <div class="wj-hub-avatar">
+                        <div class="wj-hub-avatar-in">
+                            {% if request.user.avatar %}
+                                <img src="{{ request.user.avatar.url }}" alt="{{ request.user.nickname|default:'کاربر' }}">
+                            {% else %}
+                                <i class="bi bi-person-fill"></i>
+                            {% endif %}
+                        </div>
+                        <span class="wj-hub-online"></span>
+                    </div>
+                    <div>
+                        <span class="wj-hub-pill-tag"><i class="bi bi-stars"></i> میز کار ۳۶۰ درجه وینجاب</span>
+                        <h1 class="wj-hub-hello">سلام {{ request.user.nickname|default:"کاربر عزیز" }}، خوش آمدی!</h1>
+                        <p class="wj-hub-sub">تمام ۵ سرویس وینجاب، گزارش مالی، تراکنش‌ها و تیکت‌هایت یکجا در اختیار توست.</p>
+                    </div>
+                </div>
+                <div class="wj-hub-quick-btns">
+                    <a href="{% url 'payment:wallet_dashboard' %}" class="wj-hub-btn is-primary">
+                        <i class="bi bi-wallet2"></i> شارژ و مدیریت کیف پول
+                    </a>
+                    <a href="{% url 'tickets:ticket_list' %}" class="wj-hub-btn">
+                        <i class="bi bi-headset"></i> تیکت پشتیبانی
+                    </a>
+                    <a href="{% url 'accounts:edit_profile' %}" class="wj-hub-btn">
+                        <i class="bi bi-person-gear"></i> پروفایل
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        {# ۲. ردیف KPI های درخشان با انیمیشن شمارش #}
+        <div class="row g-3 wj-anim wj-anim-d1">
+            <div class="col-6 col-lg-3">
+                <a href="{% url 'payment:wallet_dashboard' %}" class="wj-kpi-card is-wallet">
+                    <span class="wj-kpi-ico is-wallet"><i class="bi bi-wallet2"></i></span>
+                    <div>
+                        <div class="wj-kpi-lbl">موجودی کیف پول</div>
+                        <div class="wj-kpi-val js-hub-count" data-target="{{ wallet_balance|default:0 }}" data-suffix=" تومان">{{ wallet_balance|intcomma }} تومان</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-lg-3">
+                <a href="{% url 'payment:invoice_list' %}" class="wj-kpi-card is-spend">
+                    <span class="wj-kpi-ico is-spend"><i class="bi bi-graph-up-arrow"></i></span>
+                    <div>
+                        <div class="wj-kpi-lbl">هزینه‌کرد ۶ ماه اخیر</div>
+                        <div class="wj-kpi-val js-hub-count" data-target="{{ total_expense_6m|default:0 }}" data-suffix=" تومان">{{ total_expense_6m|intcomma }} تومان</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-lg-3">
+                <a href="{% url 'payment:invoice_list' %}" class="wj-kpi-card is-inv">
+                    <span class="wj-kpi-ico is-inv"><i class="bi bi-receipt"></i></span>
+                    <div>
+                        <div class="wj-kpi-lbl">فاکتورهای ثبت‌شده</div>
+                        <div class="wj-kpi-val js-hub-count" data-target="{{ invoices_count|default:0 }}" data-suffix=" فاکتور">{{ invoices_count|intcomma }} فاکتور</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-lg-3">
+                <a href="{% url 'tickets:ticket_list' %}" class="wj-kpi-card is-ticket">
+                    <span class="wj-kpi-ico is-ticket"><i class="bi bi-chat-square-text-fill"></i></span>
+                    <div>
+                        <div class="wj-kpi-lbl">تیکت‌های باز</div>
+                        <div class="wj-kpi-val js-hub-count" data-target="{{ open_tickets_count|default:0 }}" data-suffix=" تیکت">{{ open_tickets_count|intcomma }} تیکت</div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        {# ۳. شبکه بنتو ۲ + ۳ خدمات وینجاب (سطر بالا: ۲ ستون عریض وین فوروارد و وین دایرکت | سطر پایین: ۳ ستون وین ادز، وین مدیا و وین مارکت) #}
+        <div class="wj-hub-sec-head wj-anim wj-anim-d2">
+            <h2 class="wj-hub-sec-title"><i class="bi bi-grid-1x2-fill"></i> خدمات وینجاب</h2>
+        </div>
+
+        {# سطر بالا: ۲ ستون #}
+        <div class="row g-3 wj-anim wj-anim-d2">
+            {# وین فوروارد #}
+            <div class="col-lg-6">
+                <article class="wj-prod-card is-forward">
+                    <div class="wj-prod-content">
+                        <div class="wj-prod-top">
+                            <div class="wj-prod-head-group">
+                                <span class="wj-prod-ico is-forward"><i class="bi bi-rocket-takeoff-fill"></i></span>
+                                <div>
+                                    <div class="wj-prod-name">وین فوروارد</div>
+                                    <div class="wj-prod-en">WINFORWARD • ۵ پیام‌رسان</div>
+                                </div>
+                            </div>
+                            <span class="wj-prod-status {% if wf_channels > 0 %}is-live{% endif %}">
+                                <span class="wj-prod-status-dot"></span>
+                                {% if wf_channels > 0 %}{{ wf_channels }} کانال فعال{% else %}آماده شروع{% endif %}
+                            </span>
+                        </div>
+                        <p class="wj-prod-desc">انتشار هم‌زمان و زمان‌بندی‌شده محتوا در تلگرام، ایتا، بله، روبیکا و سروش با هاب‌های تیمی و قالب امضای خودکار.</p>
+                        <div class="wj-prod-stats-row">
+                            <div class="wj-prod-stat-box">
+                                <span>موجودی توکن</span>
+                                <strong>{{ wf_tokens|intcomma }} توکن</strong>
+                            </div>
+                            <div class="wj-prod-stat-box">
+                                <span>ارسال‌های ثبت‌شده</span>
+                                <strong>{{ wf_jobs_count|intcomma }} ارسال</strong>
+                            </div>
+                        </div>
+                        <div class="wj-prod-actions">
+                            <a href="{% url 'broadcast:dashboard' %}" class="wj-prod-btn is-accent">ورود به پنل وین فوروارد <i class="bi bi-arrow-left-short"></i></a>
+                            <a href="{% url 'broadcast:send' %}" class="wj-prod-btn"><i class="bi bi-send-fill"></i> ارسال جدید</a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            {# وین دایرکت #}
+            <div class="col-lg-6">
+                <article class="wj-prod-card is-direct">
+                    <div class="wj-prod-content">
+                        <div class="wj-prod-top">
+                            <div class="wj-prod-head-group">
+                                <span class="wj-prod-ico is-direct"><i class="bi bi-chat-dots-fill"></i></span>
+                                <div>
+                                    <div class="wj-prod-name">وین دایرکت</div>
+                                    <div class="wj-prod-en">WINDIRECT • اتوماسیون اینستاگرام</div>
+                                </div>
+                            </div>
+                            <span class="wj-prod-status {% if wd_active %}is-live{% endif %}">
+                                <span class="wj-prod-status-dot"></span>
+                                {% if wd_active %}{{ wd_days_left }} روز مانده{% elif wd_can_trial %}تست رایگان فعال{% else %}آماده شروع{% endif %}
+                            </span>
+                        </div>
+                        <p class="wj-prod-desc">پاسخ هوشمند ۲۴ ساعته به کامنت و دایرکت اینستاگرام، ویترین‌ساز فروشگاهی، فرم‌ساز و تبدیل تعامل به فروش.</p>
+                        <div class="wj-prod-stats-row">
+                            <div class="wj-prod-stat-box">
+                                <span>پیج‌های متصل</span>
+                                <strong>{{ wd_pages_connected }} پیج</strong>
+                            </div>
+                            <div class="wj-prod-stat-box">
+                                <span>وضعیت اشتراک</span>
+                                <strong>{% if wd_active %}{{ wd_plan_name }}{% else %}بدون اشتراک{% endif %}</strong>
+                            </div>
+                        </div>
+                        <div class="wj-prod-actions">
+                            <a href="{% url 'direct:dashboard' %}" class="wj-prod-btn is-accent">ورود به پنل وین دایرکت <i class="bi bi-arrow-left-short"></i></a>
+                            <a href="{% url 'direct:rules' %}" class="wj-prod-btn"><i class="bi bi-lightning-charge"></i> پاسخ هوشمند</a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </div>
+
+        {# سطر پایین: ۳ ستون #}
+        <div class="row g-3 mt-0 wj-anim wj-anim-d3">
+            {# وین ادز #}
+            <div class="col-md-4">
+                <article class="wj-prod-card is-ads">
+                    <div class="wj-prod-content">
+                        <div class="wj-prod-top">
+                            <div class="wj-prod-head-group">
+                                <span class="wj-prod-ico is-ads"><i class="bi bi-megaphone-fill"></i></span>
+                                <div>
+                                    <div class="wj-prod-name">وین ادز</div>
+                                    <div class="wj-prod-en">WINADS</div>
+                                </div>
+                            </div>
+                            <span class="wj-prod-status {% if request.user.is_advertiser or request.user.is_influencer %}is-live{% endif %}">
+                                {% if request.user.is_advertiser or request.user.is_influencer %}فعال{% else %}آماده فعال‌سازی{% endif %}
+                            </span>
+                        </div>
+                        <p class="wj-prod-desc">اجرای کمپین‌های تبلیغاتی هدفمند در رسانه‌های تاییدشده یا کسب درآمد به عنوان ناشر.</p>
+                        <div class="wj-prod-metric">
+                            <span>{% if request.user.is_influencer %}کانال‌های ثبت‌شده{% else %}کمپین‌های من{% endif %}</span>
+                            <strong>{% if request.user.is_influencer %}{{ wa_channels_count }}{% else %}{{ wa_campaigns_count }}{% endif %}</strong>
+                        </div>
+                        <div class="wj-prod-actions">
+                            {% if request.user.is_advertiser %}
+                                <a href="{% url 'advertisers:dashboard' %}" class="wj-prod-btn is-accent">پنل تبلیغ‌دهنده</a>
+                            {% elif request.user.is_influencer %}
+                                <a href="{% url 'influencers:dashboard' %}" class="wj-prod-btn is-accent">پنل ناشر</a>
+                            {% else %}
+                                <form method="post" action="{% url 'accounts:activate_service_role' %}" class="flex-fill d-flex">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="service_role" value="advertiser">
+                                    <button type="submit" class="wj-prod-btn is-accent">فعال‌سازی وین ادز</button>
+                                </form>
+                            {% endif %}
+                            <a href="{% url 'core:winads_landing' %}" class="wj-prod-btn">ناشران</a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            {# وین مدیا #}
+            <div class="col-md-4">
+                <article class="wj-prod-card is-media">
+                    <div class="wj-prod-content">
+                        <div class="wj-prod-top">
+                            <div class="wj-prod-head-group">
+                                <span class="wj-prod-ico is-media"><i class="bi bi-camera-reels-fill"></i></span>
+                                <div>
+                                    <div class="wj-prod-name">وین مدیا</div>
+                                    <div class="wj-prod-en">WINMEDIA</div>
+                                </div>
+                            </div>
+                            <span class="wj-prod-status {% if request.user.is_team_member %}is-live{% endif %}">
+                                {% if request.user.is_team_member %}عضو تیم{% else %}آماده سفارش{% endif %}
+                            </span>
+                        </div>
+                        <p class="wj-prod-desc">سفارش تولید محتوای ویدیویی، ریلز، گرافیک و سناریو به تیم‌های متخصص با تحویل تضمین‌شده.</p>
+                        <div class="wj-prod-metric">
+                            <span>سفارش‌های محتوا</span>
+                            <strong>{{ wm_orders_count }}</strong>
+                        </div>
+                        <div class="wj-prod-actions">
+                            {% if request.user.is_team_member %}
+                                <a href="{% url 'content_team:dashboard' %}" class="wj-prod-btn is-accent">پنل تیم <i class="bi bi-arrow-left-short"></i></a>
+                            {% else %}
+                                <a href="{% url 'core:content_production_landing' %}" class="wj-prod-btn is-accent">سفارش محتوا <i class="bi bi-arrow-left-short"></i></a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            {# وین مارکت #}
+            <div class="col-md-4">
+                <article class="wj-prod-card is-market">
+                    <div class="wj-prod-content">
+                        <div class="wj-prod-top">
+                            <div class="wj-prod-head-group">
+                                <span class="wj-prod-ico is-market"><i class="bi bi-shop-window"></i></span>
+                                <div>
+                                    <div class="wj-prod-name">وین مارکت</div>
+                                    <div class="wj-prod-en">WINMARKET</div>
+                                </div>
+                            </div>
+                            <span class="wj-prod-status {% if wmk_orders_count > 0 %}is-live{% endif %}">
+                                {% if wmk_orders_count > 0 %}{{ wmk_orders_count }} سفارش{% else %}فروشگاه فعال{% endif %}
+                            </span>
+                        </div>
+                        <p class="wj-prod-desc">خرید از کمپین‌های فروش ویژه و پیگیری سریع سفارش‌های ثبت‌شده در فروشگاه وینجاب.</p>
+                        <div class="wj-prod-metric">
+                            <span>سفارش‌های من</span>
+                            <strong>{{ wmk_orders_count }}</strong>
+                        </div>
+                        <div class="wj-prod-actions">
+                            <a href="{% url 'market:landing' %}" class="wj-prod-btn is-accent">ورود به فروشگاه</a>
+                            <a href="{% url 'market:order_list' %}" class="wj-prod-btn">سفارش‌ها</a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </div>
+
+        {# ۴. نمودار گردش مالی ۶ ماهه + آخرین اعلان‌ها (با اسکرول درون کارتی) #}
+        <div class="row g-3 mt-2 wj-anim wj-anim-d4">
+            <div class="col-lg-7">
+                <div class="wj-panel">
+                    <div class="wj-panel-head">
+                        <h3 class="wj-panel-title"><i class="bi bi-activity"></i> نمودار گردش مالی و هزینه‌کرد (۶ ماه اخیر)</h3>
+                        <a href="{% url 'payment:wallet_dashboard' %}" class="wj-panel-link">جزئیات مالی <i class="bi bi-arrow-left-short"></i></a>
+                    </div>
+                    <div class="wj-chart-summary">
+                        <span class="wj-chart-chip"><span class="dot-exp"></span> هزینه‌کرد: <strong>{{ total_expense_6m|intcomma }} تومان</strong></span>
+                        <span class="wj-chart-chip"><span class="dot-inc"></span> واریز و درآمد: <strong>{{ total_income_6m|intcomma }} تومان</strong></span>
+                    </div>
+                    <div class="wj-chart-wrap">
+                        <canvas id="wjHubFinanceChart"
+                                data-labels='{{ hub_chart_labels_json|safe }}'
+                                data-expenses='{{ hub_chart_expenses_json|safe }}'
+                                data-incomes='{{ hub_chart_incomes_json|safe }}'></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="wj-panel">
+                    <div class="wj-panel-head">
+                        <h3 class="wj-panel-title">
+                            <i class="bi bi-bell-fill"></i>
+                            آخرین اعلان‌ها
+                            {% if unread_notif_count > 0 %}
+                                <span class="badge bg-danger rounded-pill">{{ unread_notif_count }}</span>
+                            {% endif %}
+                        </h3>
+                        <a href="{% url 'notifications:list' %}" class="wj-panel-link">مشاهده همه <i class="bi bi-arrow-left-short"></i></a>
+                    </div>
+                    <div class="wj-card-scroll">
+                        {% if recent_notifications %}
+                            <div class="wj-feed-list">
+                                {% for notif in recent_notifications %}
+                                    <a href="{% url 'notifications:list' %}" class="wj-feed-item">
+                                        <span class="wj-feed-dot {% if not notif.is_read %}is-unread{% endif %}"></span>
+                                        <div>
+                                            <div class="wj-feed-title">{{ notif.title|truncatechars:68 }}</div>
+                                            <div class="wj-feed-meta">{{ notif.created_at|jformat:"%Y/%m/%d - %H:%M" }}</div>
+                                        </div>
+                                    </a>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="wj-empty-box">
+                                <i class="bi bi-bell-slash"></i>
+                                هنوز اعلانی برای شما ثبت نشده است.
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {# ۵. آخرین تراکنش‌ها + آخرین تیکت‌ها (هر دو با اسکرول درون کارتی) #}
+        <div class="row g-3 mt-1 wj-anim wj-anim-d4">
+            <div class="col-lg-7">
+                <div class="wj-panel">
+                    <div class="wj-panel-head">
+                        <h3 class="wj-panel-title"><i class="bi bi-arrow-left-right"></i> آخرین تراکنش‌های مالی</h3>
+                        <a href="{% url 'payment:wallet_dashboard' %}" class="wj-panel-link">همه تراکنش‌ها <i class="bi bi-arrow-left-short"></i></a>
+                    </div>
+                    <div class="wj-card-scroll">
+                        {% if recent_transactions %}
+                            <div class="wj-tx-list">
+                                {% for tx in recent_transactions %}
+                                    <div class="wj-tx-row">
+                                        <div class="wj-tx-left">
+                                            <span class="wj-tx-ico {% if tx.is_income %}is-in{% else %}is-out{% endif %}">
+                                                <i class="bi {% if tx.is_income %}bi-arrow-down-left{% else %}bi-arrow-up-right{% endif %}"></i>
+                                            </span>
+                                            <div class="min-w-0">
+                                                <div class="wj-tx-title">{{ tx.get_type_display }}</div>
+                                                <div class="wj-tx-date">{{ tx.created_at|jformat:"%Y/%m/%d - %H:%M" }} • {{ tx.get_status_display }}</div>
+                                            </div>
+                                        </div>
+                                        <div class="wj-tx-amt {% if tx.is_income %}is-in{% else %}is-out{% endif %}">
+                                            {% if tx.is_income %}+{% else %}-{% endif %} {{ tx.amount|intcomma }} تومان
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="wj-empty-box">
+                                <i class="bi bi-receipt"></i>
+                                هنوز تراکنش مالی ثبت نشده است.
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="wj-panel">
+                    <div class="wj-panel-head">
+                        <h3 class="wj-panel-title"><i class="bi bi-headset"></i> آخرین تیکت‌های پشتیبانی</h3>
+                        <a href="{% url 'tickets:ticket_list' %}" class="wj-panel-link">مدیریت تیکت‌ها <i class="bi bi-arrow-left-short"></i></a>
+                    </div>
+                    <div class="wj-card-scroll">
+                        {% if recent_tickets %}
+                            <div class="wj-feed-list">
+                                {% for t in recent_tickets %}
+                                    <a href="{{ t.get_absolute_url }}" class="wj-feed-item">
+                                        <span class="wj-feed-dot {% if t.status != 'closed' %}is-unread{% endif %}"></span>
+                                        <div>
+                                            <div class="wj-feed-title">{{ t.title.name|default:t.custom_title|default:"تیکت پشتیبانی"|truncatechars:58 }}</div>
+                                            <div class="wj-feed-meta">{{ t.get_status_display }} • {{ t.created_at|jformat:"%Y/%m/%d" }}</div>
+                                        </div>
+                                    </a>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="wj-empty-box">
+                                <i class="bi bi-chat-dots"></i>
+                                هیچ تیکت فعالی ندارید. هر زمان سوالی داشتید در کنار شما هستیم!
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    {% if is_windirect_affiliate or request.user.has_support_access %}
+                        <div class="mt-3 pt-3 border-top border-light border-opacity-10 d-flex flex-wrap gap-2">
+                            {% if is_windirect_affiliate %}
+                                <a href="{% url 'direct:affiliate_dashboard' %}" class="wj-hub-btn flex-fill justify-content-center">
+                                    <i class="bi bi-graph-up-arrow text-warning"></i> پنل بازاریابی وین دایرکت
+                                </a>
+                            {% endif %}
+                            {% if request.user.has_support_access %}
+                                <a href="{% url 'support:dashboard' %}" class="wj-hub-btn flex-fill justify-content-center">
+                                    <i class="bi bi-shield-lock-fill text-warning"></i> پنل پشتیبانی مدیران
+                                </a>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'finder/vendor/chart/dict/chart.umd.min.js' %}"></script>
+<script src="{% static 'accounts/js/workspace_hub.js' %}?v=20261206"></script>
+{% endblock %}

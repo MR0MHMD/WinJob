@@ -1,0 +1,275 @@
+{% extends "product/direct/base.html" %}
+{% load static %}
+
+{% block title %}فرم هوشمند | وین دایرکت{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/forms.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb breadcrumb-light mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+            <li class="breadcrumb-item active" aria-current="page">فرم‌های هوشمند</li>
+        </ol>
+    </nav>
+
+    <header class="wd-page-header wd-reveal">
+        <div class="wd-page-header-main">
+            <span class="wd-header-icon"><i class="bi bi-ui-checks-grid"></i></span>
+            <div>
+                <h1 class="wd-page-title">فرم‌های هوشمند مکالمه‌ای</h1>
+                <p class="wd-page-subtitle">اطلاعات مخاطبان (نام، شماره تماس، سفارش یا مشاوره) را گام‌به‌گام در دایرکت جمع‌آوری کنید و خروجی اکسل بگیرید.</p>
+            </div>
+        </div>
+        <div class="wd-header-actions">
+            <a href="{% url 'direct:rules' %}" class="btn btn-wd-ghost">
+                <i class="bi bi-lightning-charge me-1"></i> پاسخ‌های هوشمند
+            </a>
+            <a href="{% url 'direct:asset_create' 'forms' %}" class="btn btn-wd-primary">
+                <i class="bi bi-plus-lg me-1"></i> ساخت فرم جدید
+            </a>
+        </div>
+    </header>
+    {% include "product/direct/partials/guide_box.html" with guide_key="forms_list" guide_title="راهنمای فرم‌ساز مکالمه‌ای" guide_summary="دریافت اطلاعات، شماره تماس و سفارش مستقیم داخل دایرکت" step1_title="جمع‌آوری مرحله‌به‌مرحله در چت" step1_text="سؤال‌ها یکی‌یکی از مخاطب پرسیده می‌شوند و صحت شماره موبایل، ایمیل و عدد خودکار بررسی می‌شود." step2_title="جدول دیتابیسی و خروجی اکسل" step2_text="پاسخ‌های ثبت‌شده را در جدول دیتابیسی ببینید، جستجو کنید و با یک کلیک اکسل دو‌شیتی بگیرید." %}
+
+
+
+    <!-- KPI Strip (aligned with connections) -->
+    <section class="row g-3 mb-4 wd-reveal wd-delay-1">
+        <div class="col-md-4">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">کل فرم‌ها</div>
+                    <div class="wd-kpi-value">{{ total_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-violet"><i class="bi bi-ui-checks-grid"></i></div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">فرم‌های فعال</div>
+                    <div class="wd-kpi-value text-success">{{ active_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-emerald"><i class="bi bi-check-circle-fill"></i></div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">کل پاسخ‌نامه‌ها</div>
+                    <div class="wd-kpi-value">{{ total_submissions_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-rose"><i class="bi bi-inboxes-fill"></i></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Two-row Toolbar matching Connected Pages -->
+    <div class="wd-toolbar wd-reveal wd-delay-1">
+        <div class="wd-toolbar-top">
+            <div class="wd-filter-pills">
+                <a href="{% url 'direct:asset_list' 'forms' %}?view={{ view_mode }}" class="wd-filter-pill {% if not selected_status %}is-active{% endif %}">
+                    همه ({{ total_count }})
+                </a>
+                <a href="{% url 'direct:asset_list' 'forms' %}?status=active&view={{ view_mode }}" class="wd-filter-pill {% if selected_status == 'active' %}is-active{% endif %}">
+                    فعال ({{ active_count }})
+                </a>
+                <a href="{% url 'direct:asset_list' 'forms' %}?status=inactive&view={{ view_mode }}" class="wd-filter-pill {% if selected_status == 'inactive' %}is-active{% endif %}">
+                    غیرفعال
+                </a>
+            </div>
+            <div class="wd-view-toggle" role="group" aria-label="تغییر نمای نمایش">
+                <button type="button" class="wd-view-toggle-btn {% if view_mode == 'grid' %}is-active{% endif %}" data-wd-view="grid">
+                    <i class="bi bi-grid-fill"></i> کارتی
+                </button>
+                <button type="button" class="wd-view-toggle-btn {% if view_mode == 'table' %}is-active{% endif %}" data-wd-view="table">
+                    <i class="bi bi-table"></i> جدولی
+                </button>
+            </div>
+        </div>
+
+        <form method="get" class="wd-toolbar-bottom" id="wdFmFilterForm">
+            <div class="wd-toolbar-search">
+                <i class="bi bi-search"></i>
+                <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="جستجو بر اساس نام فرم یا پیج...">
+            </div>
+            {% if connections|length > 1 %}
+            <select name="connection" class="form-select wd-filter-select" aria-label="فیلتر پیج">
+                <option value="">همه پیج‌ها</option>
+                {% for conn in connections %}
+                <option value="{{ conn.pk }}" {% if selected_connection == conn.pk|stringformat:"s" %}selected{% endif %}>@{{ conn.username }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+            <input type="hidden" name="status" value="{{ selected_status }}">
+            <input type="hidden" name="view" id="wdFmViewInput" value="{{ view_mode }}">
+            <button type="submit" class="btn btn-wd-primary btn-sm">
+                <i class="bi bi-search me-1"></i> جستجو
+            </button>
+            {% if has_filters %}
+            <a href="{% url 'direct:asset_list' 'forms' %}?view={{ view_mode }}" class="btn btn-wd-danger-ghost btn-sm" title="پاک‌کردن فیلترها">
+                <i class="bi bi-x-lg"></i>
+            </a>
+            {% endif %}
+        </form>
+    </div>
+
+    {% if forms_page.object_list %}
+    <!-- Grid View (Dynamic Tone Cards matching Connected Pages) -->
+    <div class="wd-fm-grid wd-reveal {% if view_mode != 'grid' %}d-none{% endif %}" data-wd-view-pane="grid">
+        {% for f in forms_page %}
+        <article class="wd-entity-card {% if f.is_active %}is-active-tone{% else %}is-muted-tone{% endif %}">
+            <div class="wd-fm-card-head mb-0">
+                <span class="wd-fm-card-icon"><i class="bi bi-ui-checks-grid"></i></span>
+                <div class="wd-fm-card-meta">
+                    <h2 class="wd-fm-card-title mt-0">{{ f.name }}</h2>
+                    <span class="wd-fm-page-tag"><i class="bi bi-instagram me-1"></i>@{{ f.connection.username }}</span>
+                </div>
+                <span class="wd-badge {% if f.is_active %}is-connected{% else %}is-muted{% endif %}">
+                    {% if f.is_active %}<span class="wd-pulse-dot"></span> فعال{% else %}غیرفعال{% endif %}
+                </span>
+            </div>
+
+            <div class="wd-fm-stats-row wd-entity-inner-box mb-0">
+                <div class="wd-fm-stat">
+                    <span class="wd-fm-stat-val">{{ f.questions_count }}</span>
+                    <span class="wd-fm-stat-lbl">سؤال</span>
+                </div>
+                <div class="wd-fm-stat">
+                    <span class="wd-fm-stat-val">{{ f.submissions_count }}</span>
+                    <span class="wd-fm-stat-lbl">کل پاسخ‌ها</span>
+                </div>
+                <div class="wd-fm-stat">
+                    <span class="wd-fm-stat-val text-success">{{ f.completed_count }}</span>
+                    <span class="wd-fm-stat-lbl">تکمیل‌شده</span>
+                </div>
+            </div>
+
+            <div class="wd-fm-card-footer">
+                <a href="{% url 'direct:submissions' f.pk %}" class="btn btn-wd-primary btn-sm flex-grow-1">
+                    <i class="bi bi-inbox me-1"></i> پاسخ‌ها ({{ f.submissions_count }})
+                </a>
+                <a href="{% url 'direct:asset_edit' 'forms' f.pk %}" class="btn btn-wd-ghost btn-sm" title="ویرایش فرم">
+                    <i class="bi bi-pencil-square"></i>
+                </a>
+                <form method="post" action="{% url 'direct:asset_toggle' 'forms' f.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-wd-ghost btn-sm" title="{% if f.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %}">
+                        <i class="bi {% if f.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
+                    </button>
+                </form>
+                <form method="post" action="{% url 'direct:asset_delete' 'forms' f.pk %}" data-wd-confirm="آیا از حذف فرم «{{ f.name }}» و همه پاسخ‌نامه‌های آن مطمئن هستید؟">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-wd-danger-ghost btn-sm" title="حذف فرم">
+                        <i class="bi bi-trash3"></i>
+                    </button>
+                </form>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    <!-- Table View -->
+    <div class="wd-table-wrap wd-reveal {% if view_mode != 'table' %}d-none{% endif %}" data-wd-view-pane="table">
+        <table class="wd-table">
+            <thead>
+                <tr>
+                    <th>نام فرم</th>
+                    <th>پیج متصل</th>
+                    <th>سؤال‌ها</th>
+                    <th>پاسخ‌ها (تکمیل‌شده)</th>
+                    <th>وضعیت</th>
+                    <th class="text-end">عملیات</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in forms_page %}
+                <tr class="{% if f.is_active %}wd-row-active{% else %}wd-row-muted{% endif %}">
+                    <td>
+                        <div class="fw-semibold text-white">{{ f.name }}</div>
+                        <div class="wd-table-sub">کلمه انصراف: {{ f.cancel_keyword }}</div>
+                    </td>
+                    <td><span class="wd-fm-page-tag"><i class="bi bi-instagram me-1"></i>@{{ f.connection.username }}</span></td>
+                    <td><span class="wd-badge is-violet">{{ f.questions_count }} سؤال</span></td>
+                    <td>
+                        <span class="fw-semibold">{{ f.submissions_count }}</span>
+                        <span class="wd-table-sub">({{ f.completed_count }} تکمیل‌شده)</span>
+                    </td>
+                    <td>
+                        <span class="wd-badge {% if f.is_active %}is-connected{% else %}is-muted{% endif %}">
+                            {% if f.is_active %}<span class="wd-pulse-dot"></span> فعال{% else %}غیرفعال{% endif %}
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        <div class="wd-table-actions">
+                            <a href="{% url 'direct:submissions' f.pk %}" class="btn btn-wd-primary btn-sm">
+                                <i class="bi bi-inbox me-1"></i> پاسخ‌ها
+                            </a>
+                            <a href="{% url 'direct:asset_edit' 'forms' f.pk %}" class="btn btn-wd-ghost btn-sm" title="ویرایش">
+                                <i class="bi bi-pencil-square"></i>
+                            </a>
+                            <form method="post" action="{% url 'direct:asset_toggle' 'forms' f.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-wd-ghost btn-sm" title="تغییر وضعیت">
+                                    <i class="bi {% if f.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'direct:asset_delete' 'forms' f.pk %}" data-wd-confirm="آیا از حذف فرم «{{ f.name }}» مطمئن هستید؟">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-wd-danger-ghost btn-sm" title="حذف">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if forms_page.has_other_pages %}
+    <nav class="mt-4 d-flex justify-content-center" aria-label="صفحه‌بندی">
+        <ul class="pagination pagination-dark mb-0">
+            {% if forms_page.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ forms_page.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">قبلی</a>
+            </li>
+            {% endif %}
+            <li class="page-item disabled"><span class="page-link">صفحه {{ forms_page.number }} از {{ forms_page.paginator.num_pages }}</span></li>
+            {% if forms_page.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ forms_page.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">بعدی</a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <div class="wd-empty-state wd-reveal">
+        <div class="wd-empty-icon"><i class="bi bi-ui-checks-grid"></i></div>
+        <h3>{% if has_filters %}فرمی با این فیلتر پیدا نشد{% else %}هنوز فرمی نساخته‌اید{% endif %}</h3>
+        <p>{% if has_filters %}فیلترها را تغییر دهید یا پاک کنید.{% else %}اولین فرم مکالمه‌ای خود را بسازید تا پاسخ هوشمند اطلاعات مشتریان را خودکار در دایرکت جمع‌آوری کند.{% endif %}</p>
+        {% if has_filters %}
+        <a href="{% url 'direct:asset_list' 'forms' %}" class="btn btn-wd-ghost">
+            <i class="bi bi-arrow-counterclockwise me-1"></i> نمایش همه فرم‌ها
+        </a>
+        {% else %}
+        <a href="{% url 'direct:asset_create' 'forms' %}" class="btn btn-wd-primary">
+            <i class="bi bi-plus-lg me-1"></i> ساخت اولین فرم
+        </a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'direct/js/forms.js' %}"></script>
+{% endblock %}

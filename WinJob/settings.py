@@ -34,13 +34,14 @@ INSTALLED_APPS = [
     "advertisers.apps.AdvertisersConfig",
     "influencers.apps.InfluencersConfig",
     "campaigns.apps.CampaignsConfig",
-    "windirect.common.apps.CommonConfig",
-    "windirect.connections.apps.ConnectionsConfig",
-    "windirect.comments.apps.CommentsConfig",
-    "windirect.direct.apps.DirectConfig",
-    "windirect.showcases.apps.ShowcasesConfig",
-    "windirect.forms.apps.FormsConfig",
-    "windirect.subscriptions.apps.SubscriptionsConfig",
+    "product.direct.common.apps.CommonConfig",
+    "product.direct.connections.apps.ConnectionsConfig",
+    "product.direct.automations.apps.AutomationsConfig",
+    "product.direct.tools.apps.ToolsConfig",
+    "product.direct.subscriptions.apps.SubscriptionsConfig",
+    "product.forward.messengers.apps.MessengersConfig",
+    "product.forward.broadcast.apps.BroadcastConfig",
+    "product.forward.subscriptions.apps.ForwardSubscriptionsConfig",
     "blog.apps.BlogConfig",
     "content_team.apps.ContentTeamConfig",
     "notifications.apps.NotificationsConfig",
@@ -49,9 +50,6 @@ INSTALLED_APPS = [
     "support.apps.SupportConfig",
     "payment.apps.PaymentConfig",
     "market.apps.MarketConfig",
-    "product.forward.messengers.apps.MessengersConfig",
-    "product.forward.broadcast.apps.BroadcastConfig",
-    "product.forward.subscriptions.apps.ForwardSubscriptionsConfig",
     "django_cleanup.apps.CleanupConfig",
 ]
 
@@ -103,24 +101,14 @@ DAISY_SETTINGS = {
             'name': 'وین دایرکت | اتصالات',
             'hide': None,
         },
-        'comments': {
-            'icon': 'bi bi-chat-square-text',
-            'name': 'وین دایرکت | کامنت هوشمند',
+        'automations': {
+            'icon': 'bi bi-lightning-charge',
+            'name': 'وین دایرکت | پاسخ هوشمند',
             'hide': None,
         },
-        'direct': {
-            'icon': 'bi bi-chat-dots-fill',
-            'name': 'وین دایرکت | دایرکت هوشمند',
-            'hide': None,
-        },
-        'showcases': {
-            'icon': 'bi bi-grid',
-            'name': 'وین دایرکت | ویترین ساز',
-            'hide': None,
-        },
-        'forms': {
-            'icon': 'bi bi-ui-checks',
-            'name': 'وین دایرکت | فرم ساز',
+        'tools': {
+            'icon': 'bi bi-ui-checks-grid',
+            'name': 'وین دایرکت | ابزارهای تعاملی',
             'hide': None,
         },
         'subscriptions': {
@@ -325,6 +313,9 @@ BOXAPI_API_KEY = os.environ.get("BOXAPI_API_KEY", "")
 BOXAPI_BASE_URL = "https://api.sendbox.chat/api/v1"
 BOXAPI_OAUTH_URL = "https://api.sendbox.chat/instagram-oauth"
 BOXAPI_WEBHOOK_SECRET = os.environ.get("BOXAPI_WEBHOOK_SECRET", "")
+BOXAPI_WALLET_TOKEN = "MDkwMDEzODY0Mjc6SDBqYXQxMihBbGkpOnNvb24="
+BOXAPI_WALLET_BASE_URL = "https://boxapi.ir/wallet/v1"
+BOXAPI_AUTO_SCALE_PAGE_LIMIT = "True".lower() in ("1", "true", "yes")
 
 # Minipay / VPOS
 MINIPAY_BASE_URL = os.environ.get("MINIPAY_BASE_URL", "https://api.minipay.me/api/v1")
@@ -396,9 +387,9 @@ else:
 
 FORWARD_BALE_TOKEN = os.environ.get("FORWARD_BALE_TOKEN")
 FORWARD_TELEGRAM_TOKEN = os.environ.get("FORWARD_TELEGRAM_TOKEN")
-FORWARD_AI_API_KEY = os.environ.get('FORWARD_AI_API_KEY')
-FORWARD_AI_ENDPOINT = 'https://ai.chabokan.net/v1/chat/completions'
-FORWARD_AI_MODEL = 'deepseek/deepseek-v3.2'
+WINFORWARD_AI_API_KEY = os.environ.get('FORWARD_AI_API_KEY')
+WINFORWARD_AI_ENDPOINT = 'https://ai.chabokan.net/v1/chat/completions'
+WINFORWARD_AI_MODEL = 'deepseek/deepseek-v3.2'
 FORWARD_ENABLE_VAT = False
 FORWARD_ENABLE_COMMISSION_SPLIT = False
 TELEGRAM_PROXY_URL = "http://127.0.0.1:10808"

@@ -1,4 +1,4 @@
-"""پرداخت اشتراک با کیف پول و زرین‌پال و اتصال به تسهیم موجود پروژه."""
+"""پرداخت اشتراک با کیف پول و زرین‌پال و اتصال به تسهیم ۵ حالته و دفتر بازاریابی وین دایرکت."""
 
 import logging
 from django.contrib.auth import get_user_model
@@ -17,8 +17,12 @@ from payment.models import (
 from payment.services.payout import payout_commission, PayoutError
 from payment.services.commission import calculate_subscription_breakdown
 from payment.services.zarinpal_flow import callback_url
-from windirect.subscriptions.models import SubscriptionOrder, SubscriptionAccount
-from windirect.subscriptions.services import account_for, validate_order, fulfil_order
+from product.direct.subscriptions.models import (
+    AffiliateCommission,
+    SubscriptionAccount,
+    SubscriptionOrder,
+)
+from product.direct.subscriptions.services import account_for, validate_order, fulfil_order
 
 logger = logging.getLogger(__name__)
 
@@ -39,13 +43,21 @@ def _lock_accounts(order):
 
 
 def _lock_wallets(order):
-    """کیف پول خریدار و مدیران را پیش از برداشت و تسهیم به ترتیب قفل می‌کند."""
+    """کیف پول خریدار، مدیران، شریک تجاری و بازاریاب را پیش از برداشت و تسهیم به ترتیب قفل می‌کند."""
     user_ids = set(
         get_user_model()
         .objects.filter(role__in=["ceo", "developer"], is_active=True)
         .values_list("pk", flat=True)
     )
     user_ids.add(order.user_id)
+    if order.referral_id:
+        user_ids.add(order.referral.owner_id)
+        if getattr(order.referral, "parent_partner_id", None):
+            user_ids.add(order.referral.parent_partner_id)
+    buyer_acc = SubscriptionAccount.objects.filter(user_id=order.user_id).first()
+    if buyer_acc and buyer_acc.acquired_by_partner_id:
+        user_ids.add(buyer_acc.acquired_by_partner_id)
+
     for user_id in sorted(user_ids):
         Wallet.objects.get_or_create(user_id=user_id)
     wallets = list(
@@ -57,12 +69,36 @@ def _lock_wallets(order):
 
 
 def _record_success(order, invoice, account, payment):
-    """فاکتور، حق دسترسی و تسهیم را ثبت می‌کند؛ نبود مدیر وجه خریدار را گم نمی‌کند."""
+    """فاکتور، حق دسترسی، دفتر بازاریابی و واریز تسهیم ۵ حالته را به‌صورت اتمیک ثبت می‌کند."""
     invoice.is_paid = True
     invoice.paid_at = timezone.now()
     invoice.save(update_fields=["is_paid", "paid_at"])
+
+    # ابتدا breakdown را قبل از تغییر انتساب جدید محاسبه می‌کنیم؟
+    # نکته مهم: اگر این خرید اول با کد شریک/بازاریاب است، order.referral خودش نقش شریک/بازاریاب را مشخص می‌کند.
+    # و اگر تمدید بدون کد است، account.acquired_by_partner از قبل روی حساب هست!
     fulfil_order(order, account)
     breakdown = calculate_subscription_breakdown(invoice)
+
+    AffiliateCommission.objects.update_or_create(
+        order=order,
+        defaults={
+            "invoice_id": invoice.pk,
+            "scenario": breakdown.scenario or AffiliateCommission.Scenario.ORGANIC,
+            "net_amount": breakdown.total_commission,
+            "api_cost": breakdown.api_cost,
+            "server_maintenance": breakdown.server_maintenance,
+            "net_profit": breakdown.net_profit,
+            "ceo_amount": breakdown.ceo_amount,
+            "developer_amount": breakdown.developer_amount,
+            "partner_user_id": breakdown.partner_user_id,
+            "partner_amount": breakdown.partner_amount,
+            "marketer_user_id": breakdown.marketer_user_id,
+            "marketer_amount": breakdown.marketer_amount,
+            "paid_out": False,
+        },
+    )
+
     CommissionSplit.objects.get_or_create(
         invoice=invoice,
         defaults={
@@ -72,11 +108,21 @@ def _record_success(order, invoice, account, payment):
             "snapshot": breakdown.setting_snapshot,
         },
     )
-    try:
-        payout_commission(invoice)
-    except PayoutError as error:
-        logger.error(
-            "تسهیم اشتراک فاکتور %s در انتظار اصلاح مدیران: %s", invoice.pk, error
+
+    from django.conf import settings as dj_settings
+    from payment.constants import WINDIRECT_COMMISSION_PAYOUT_ENABLED
+
+    if getattr(dj_settings, "WINDIRECT_COMMISSION_PAYOUT_ENABLED", WINDIRECT_COMMISSION_PAYOUT_ENABLED):
+        try:
+            payout_commission(invoice)
+        except PayoutError as error:
+            logger.error(
+                "تسهیم اشتراک فاکتور %s در انتظار اصلاح مدیران: %s", invoice.pk, error
+            )
+    else:
+        logger.info(
+            "تسهیم خودکار وین دایرکت فعلاً معلق است؛ سهم فاکتور %s بدون واریز به کیف پول ثبت شد.",
+            invoice.pk,
         )
 
 
@@ -85,7 +131,7 @@ def pay_subscription_wallet(order, user):
     """برداشت، ثبت پرداخت و اعطای اشتراک را یک‌بار و اتمیک انجام می‌دهد."""
     order = (
         SubscriptionOrder.objects.select_for_update()
-        .select_related("referral__owner", "offer__plan")
+        .select_related("referral__owner", "referral__parent_partner", "offer__plan")
         .get(pk=order.pk, user=user)
     )
     invoice = Invoice.objects.select_for_update().get(subscription_order=order)
@@ -93,11 +139,9 @@ def pay_subscription_wallet(order, user):
         return order
     account = _lock_accounts(order)
     validate_order(order, account)
-    # چک نبود پرداخت درگاه pending
-    if invoice.payments.filter(status=Payment.Status.PENDING).exists():
-        raise ValidationError(
-            "این سفارش در حال پرداخت درگاه است. ابتدا آن را لغو و سفارش جدید ایجاد کنید."
-        )
+    invoice.payments.filter(status=Payment.Status.PENDING).update(
+        status=Payment.Status.FAILED
+    )
     wallet = _lock_wallets(order)
     amount = invoice.payable_amount
     if wallet.balance < amount:
@@ -131,22 +175,15 @@ def start_subscription_gateway(order, user):
     with transaction.atomic():
         order = (
             SubscriptionOrder.objects.select_for_update()
-            .select_related("referral__owner")
+            .select_related("referral__owner", "referral__parent_partner")
             .get(pk=order.pk, user=user)
         )
         invoice = Invoice.objects.select_for_update().get(subscription_order=order)
         account = _lock_accounts(order)
         validate_order(order, account)
-        # اگه پرداخت pending برای همین invoice وجود داره، خطا بده
-        pending = invoice.payments.filter(
-            status=Payment.Status.PENDING,
-            authority__isnull=False,
-        ).exclude(authority="").first()
-        if pending:
-            raise ValidationError(
-                "پرداخت قبلی این سفارش در حال انجام است. لطفاً چند لحظه صبر کنید "
-                "یا سفارش را لغو کنید."
-            )
+        invoice.payments.filter(status=Payment.Status.PENDING).update(
+            status=Payment.Status.FAILED
+        )
         payment = Payment.objects.create(
             user=user,
             invoice=invoice,
@@ -192,24 +229,23 @@ def settle_subscription_gateway(payment, record):
     """تأیید قطعی درگاه را حتی پس از تغییر وضعیت سفارش یک‌بار تعیین تکلیف می‌کند."""
     payment = Payment.objects.select_for_update().select_related(
         "invoice__subscription_order__referral__owner",
+        "invoice__subscription_order__referral__parent_partner",
         "invoice__subscription_order__offer__plan",
     ).get(pk=payment.pk)
     invoice = Invoice.objects.select_for_update().get(pk=payment.invoice_id)
     order = (
         SubscriptionOrder.objects.select_for_update()
-        .select_related("referral__owner", "offer__plan")
+        .select_related("referral__owner", "referral__parent_partner", "offer__plan")
         .get(pk=invoice.subscription_order_id)
     )
-    # اگه قبلاً تأیید شده، هیچ کاری نکن
     if payment.status == Payment.Status.SUCCESS:
         return order
-    # اعتبارسنجی پاسخ درگاه
     if (
         record is None
         or str(record.status).lower() != "complete"
         or record.authority != payment.authority
         or record.order_id != f"windirect-{payment.pk}"
-        or int(record.amount) != invoice.payable_amount * 10
+        or int(record.amount) != int(payment.amount) * 10
         or record.gateway_slug != "zarinpal"
     ):
         raise ValidationError("تأیید پرداخت با سفارش و مبلغ ثبت‌شده تطابق ندارد.")
@@ -219,17 +255,18 @@ def settle_subscription_gateway(payment, record):
     payment.ref_id = record.reference_id
     payment.save(update_fields=["status", "ref_id"])
     try:
+        if payment.amount != invoice.payable_amount:
+            raise ValidationError("مبلغ فاکتور پس از شروع این تلاش پرداخت تغییر کرده است.")
         validate_order(order, account)
     except ValidationError:
-        # وجه سفارش دیرهنگام یا پرداخت دوم به کیف پول خریدار برمی‌گردد؛ به مدیران نمی‌رود.
         Wallet.objects.filter(pk=wallet.pk).update(
-            balance=F("balance") + invoice.payable_amount, updated_at=timezone.now()
+            balance=F("balance") + payment.amount, updated_at=timezone.now()
         )
         Transaction.objects.create(
             user=order.user,
             invoice=invoice,
             payment=payment,
-            amount=invoice.payable_amount,
+            amount=payment.amount,
             type=Transaction.Type.DEPOSIT,
             reference_id=record.reference_id,
             description="اعتبار وجه پرداخت تأییدشدهٔ اشتراک؛ سفارش منقضی، تغییرکرده یا قبلاً پرداخت شده بود.",

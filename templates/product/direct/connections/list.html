@@ -1,0 +1,470 @@
+{% extends "product/direct/base.html" %}
+{% load static %}
+
+{% block title %}پیج‌های متصل اینستاگرام | وین دایرکت{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/connections.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell"
+     data-wd-view-container
+     data-wd-ajax-container
+     data-storage-key="wd_connections_view"
+     data-default-view="table">
+
+    <ol class="breadcrumb breadcrumb-light mb-3">
+        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+        <li class="breadcrumb-item active" aria-current="page">پیج‌های متصل</li>
+    </ol>
+
+
+    {% if not has_active_subscription and active_connections_count %}
+        <div class="alert alert-warning border-0 rounded-4 d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 wd-reveal">
+            <div class="small">
+                <i class="bi bi-exclamation-triangle-fill ms-1"></i>
+                <strong>اشتراک شما به پایان رسیده است:</strong>
+                پاسخ هوشمند هم‌اکنون متوقف است و در صورت عدم تمدید تا پایان امشب (ساعت ۲۳:۵۵)، اتصال پیج‌های فعال به‌صورت خودکار قطع خواهد شد (قوانین شما حفظ می‌شوند).
+            </div>
+            <a href="{% url 'direct:plans' %}" class="wd-btn wd-btn-primary btn-sm">
+                <i class="bi bi-arrow-repeat"></i> تمدید اشتراک
+            </a>
+        </div>
+    {% endif %}
+
+    {# هدر صفحه با گرادیانت ملو اینستاگرامی #}
+    <div class="wd-page-header wd-reveal">
+        <div class="d-flex align-items-center gap-3">
+            <div class="wd-header-icon">
+                <i class="bi bi-instagram"></i>
+            </div>
+            <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                    <h1 class="h4 text-white fw-bold mb-0">پیج‌های متصل اینستاگرام</h1>
+                    <span class="wd-badge is-connected">
+                        <span class="wd-pulse-dot"></span> {{ active_connections_count }} از {{ allowed_pages }} پیج فعال
+                    </span>
+                </div>
+                <p class="text-muted small mb-0">
+                    مدیریت اتصال رسمی پیج‌های بیزینسی و کریتور، وضعیت اعتبار توکن و همگام‌سازی تصویر پروفایل.
+                </p>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <a href="#wdConnectGuide" class="wd-btn wd-btn-glass">
+                <i class="bi bi-journal-check text-warning"></i> راهنمای اتصال پیج
+            </a>
+            {% if active_connections_count %}
+                <form method="post" action="{% url 'direct:connections_sync_all' %}" class="d-inline" data-wd-loading-form data-wd-loading-text="در حال همگام‌سازی...">
+                    {% csrf_token %}
+                    <button type="submit" class="wd-btn wd-btn-glass">
+                        <i class="bi bi-arrow-repeat"></i> بروزرسانی اطلاعات پیج‌ها
+                    </button>
+                </form>
+            {% endif %}
+
+            {% if can_add_connection %}
+                <a href="{% url 'direct:instagram_connect' %}" class="wd-btn wd-btn-primary">
+                    <i class="bi bi-plus-circle-fill"></i> اتصال رسمی اینستاگرام
+                </a>
+            {% elif not has_active_subscription %}
+                <a href="{% url 'direct:plans' %}" class="wd-btn wd-btn-primary">
+                    <i class="bi bi-gem"></i> فعال‌سازی اشتراک
+                </a>
+            {% else %}
+                <a href="{% url 'direct:plans' %}" class="wd-btn wd-btn-accent">
+                    <i class="bi bi-arrow-up-circle"></i> ارتقای سقف پیج‌ها
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    {# کارت‌های KPI آماری #}
+    <div class="row g-3 mb-4 wd-reveal wd-delay-1">
+        <div class="col-6 col-lg-3">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">پیج‌های متصل</div>
+                    <div class="wd-kpi-value">{{ active_connections_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-rose"><i class="bi bi-instagram"></i></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">سقف مجاز اشتراک</div>
+                    <div class="wd-kpi-value">{{ allowed_pages }}</div>
+                </div>
+                <div class="wd-kpi-icon is-violet"><i class="bi bi-layers-fill"></i></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">قوانین ثبت‌شده</div>
+                    <div class="wd-kpi-value">{{ total_rules_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-amber"><i class="bi bi-lightning-charge-fill"></i></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">پیج‌های قطع‌شده</div>
+                    <div class="wd-kpi-value">{{ disconnected_connections_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-danger"><i class="bi bi-plug"></i></div>
+            </div>
+        </div>
+    </div>
+
+    {# نوار فیلتر زنده AJAX + سوییچ جدولی/کارتی (پیش‌فرض جدولی) #}
+    <div class="wd-toolbar wd-reveal wd-delay-2">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pb-3 border-bottom border-secondary border-opacity-25">
+            <div class="wd-filter-pills" data-wd-filter-pills>
+                <a href="?status=all&q={{ search_q|urlencode }}&view={{ view_mode }}"
+                   data-wd-ajax-link
+                   class="wd-filter-pill {% if status_filter == 'all' %}is-active{% endif %}">
+                    همه ({{ total_connections_count }})
+                </a>
+                <a href="?status=connected&q={{ search_q|urlencode }}&view={{ view_mode }}"
+                   data-wd-ajax-link
+                   class="wd-filter-pill {% if status_filter == 'connected' %}is-active{% endif %}">
+                    متصل ({{ active_connections_count }})
+                </a>
+                <a href="?status=disconnected&q={{ search_q|urlencode }}&view={{ view_mode }}"
+                   data-wd-ajax-link
+                   class="wd-filter-pill {% if status_filter == 'disconnected' %}is-active{% endif %}">
+                    قطع‌شده ({{ disconnected_connections_count }})
+                </a>
+            </div>
+
+            <div class="wd-view-toggle" role="group" aria-label="تغییر نمای نمایش">
+                <button type="button"
+                        data-wd-view-btn="table"
+                        class="wd-view-toggle-btn {% if view_mode == 'table' %}is-active{% endif %}">
+                    <i class="bi bi-table"></i> جدولی
+                </button>
+                <button type="button"
+                        data-wd-view-btn="grid"
+                        class="wd-view-toggle-btn {% if view_mode == 'grid' %}is-active{% endif %}">
+                    <i class="bi bi-grid-3x3-gap-fill"></i> کارتی
+                </button>
+            </div>
+        </div>
+
+        <form method="get" data-wd-ajax-form class="row g-2 align-items-center">
+            <input type="hidden" name="status" value="{{ status_filter }}">
+            <input type="hidden" name="view" value="{{ view_mode }}">
+            <div class="col-md-7 col-lg-5">
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="text"
+                           name="q"
+                           value="{{ search_q }}"
+                           class="form-control form-control-light"
+                           placeholder="جستجوی زنده بر اساس نام کاربری (@username)...">
+                </div>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="wd-btn wd-btn-accent">
+                    <i class="bi bi-search"></i> جستجو
+                </button>
+            </div>
+            {% if search_q or status_filter != 'all' %}
+                <div class="col-auto">
+                    <a href="{% url 'direct:connections' %}" data-wd-ajax-link class="wd-btn wd-btn-glass">
+                        پاک کردن فیلتر
+                    </a>
+                </div>
+            {% endif %}
+        </form>
+    </div>
+
+    {# ناحیه قابل بروزرسانی با AJAX بدون ریلود صفحه #}
+    <div class="wd-ajax-region wd-reveal wd-delay-3" data-wd-ajax-region>
+        {% if connections %}
+            {# ۱. نمای جدولی (پیش‌فرض) #}
+            <div data-wd-pane="table" class="{% if view_mode != 'table' %}d-none{% endif %}">
+                <div class="wd-table-wrap">
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover wd-table align-middle">
+                            <thead>
+                                <tr>
+                                    <th>پیج اینستاگرام</th>
+                                    <th>وضعیت اتصال</th>
+                                    <th>اعتبار توکن</th>
+                                    <th>قوانین ثبت‌شده</th>
+                                    <th class="text-start">عملیات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for connection in connections %}
+                                    <tr class="{% if connection.status != 'connected' %}wd-row-disconnected{% elif connection.token_status == 'expired' %}wd-row-expired{% elif connection.token_status == 'expiring' %}wd-row-expiring{% else %}wd-row-healthy{% endif %}">
+                                        <td>
+                                            <div class="d-flex align-items-center gap-3">
+                                                <div class="wd-avatar-ring {% if connection.status != 'connected' %}is-disconnected{% elif connection.token_status == 'expired' %}is-expired{% elif connection.token_status == 'expiring' %}is-expiring{% endif %}">
+                                                    <div class="wd-avatar-inner">
+                                                        {% if connection.profile_picture %}
+                                                            <img src="{{ connection.profile_picture.url }}" alt="@{{ connection.username }}">
+                                                        {% else %}
+                                                            {{ connection.username|slice:":1" }}
+                                                        {% endif %}
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div class="fw-bold text-white" dir="ltr">@{{ connection.username }}</div>
+                                                    <span class="wd-account-id-code">{{ connection.instagram_user_id|default:"—"|truncatechars:22 }}</span>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {% if connection.status == 'connected' %}
+                                                <span class="wd-badge is-connected"><span class="wd-pulse-dot"></span> متصل</span>
+                                            {% else %}
+                                                <span class="wd-badge is-muted"><i class="bi bi-plug"></i> قطع‌شده</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if connection.status != 'connected' %}
+                                                <span class="wd-badge is-muted">غیرفعال</span>
+                                            {% elif connection.token_status == 'expired' %}
+                                                <span class="wd-badge is-danger"><i class="bi bi-exclamation-octagon"></i> منقضی‌شده</span>
+                                            {% elif connection.token_status == 'expiring' %}
+                                                <span class="wd-badge is-warning"><span class="wd-pulse-dot is-warn"></span> {{ connection.token_days_left }} روز مانده</span>
+                                            {% elif connection.token_status == 'ok' %}
+                                                <span class="wd-badge is-rose"><i class="bi bi-shield-check"></i> {{ connection.token_days_left }} روز اعتبار</span>
+                                            {% else %}
+                                                <span class="wd-badge is-violet"><i class="bi bi-check2-circle"></i> فعال و معتبر</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <a href="{% url 'direct:rules' %}?connection={{ connection.pk }}" class="wd-badge is-violet text-decoration-none">
+                                                <i class="bi bi-lightning-charge"></i> {{ connection.rule_count }} قانون
+                                            </a>
+                                        </td>
+                                        <td class="text-start">
+                                            <div class="d-inline-flex flex-wrap gap-2">
+                                                {% if connection.status == 'connected' %}
+                                                    <form method="post" action="{% url 'direct:connection_sync' connection.pk %}" class="d-inline" data-wd-loading-form data-wd-loading-text="در حال همگام‌سازی...">
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="wd-btn wd-btn-glass py-1 px-2" title="بروزرسانی عکس پروفایل و اعتبار توکن">
+                                                            <i class="bi bi-arrow-repeat"></i>
+                                                        </button>
+                                                    </form>
+                                                    <form method="post"
+                                                          action="{% url 'direct:connection_toggle' connection.pk %}"
+                                                          class="d-inline"
+                                                          data-wd-confirm-title="قطع اتصال پیج"
+                                                          data-wd-confirm="اتصال @{{ connection.username }} قطع شود؟ قوانین شما حفظ می‌شوند و بعداً می‌توانید دوباره متصلش کنید.">
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="wd-btn wd-btn-danger-soft py-1 px-3">
+                                                            <i class="bi bi-plug"></i> قطع اتصال
+                                                        </button>
+                                                    </form>
+                                                {% else %}
+                                                    <form method="post" action="{% url 'direct:connection_toggle' connection.pk %}" class="d-inline" data-wd-loading-form data-wd-loading-text="در حال فعال‌سازی...">
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="wd-btn wd-btn-primary py-1 px-3">
+                                                            <i class="bi bi-arrow-clockwise"></i> اتصال مجدد
+                                                        </button>
+                                                    </form>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            {# ۲. نمای کارتی با تمایز رنگی بر اساس وضعیت پیج #}
+            <div data-wd-pane="grid" class="{% if view_mode != 'grid' %}d-none{% endif %}">
+                <div class="row g-3">
+                    {% for connection in connections %}
+                        <div class="col-md-6 col-xl-4">
+                            <div class="wd-account-card {% if connection.status != 'connected' %}is-disconnected{% elif connection.token_status == 'expired' %}is-expired{% elif connection.token_status == 'expiring' %}is-expiring{% else %}is-healthy{% endif %}">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="wd-avatar-ring is-lg {% if connection.status != 'connected' %}is-disconnected{% elif connection.token_status == 'expired' %}is-expired{% elif connection.token_status == 'expiring' %}is-expiring{% endif %}">
+                                            <div class="wd-avatar-inner">
+                                                {% if connection.profile_picture %}
+                                                    <img src="{{ connection.profile_picture.url }}" alt="@{{ connection.username }}">
+                                                {% else %}
+                                                    {{ connection.username|slice:":1" }}
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div class="fw-bold text-white fs-6" dir="ltr">@{{ connection.username }}</div>
+                                            <span class="wd-account-id-code">{{ connection.instagram_user_id|default:"—"|truncatechars:18 }}</span>
+                                        </div>
+                                    </div>
+                                    {% if connection.status != 'connected' %}
+                                        <span class="wd-badge is-muted">قطع‌شده</span>
+                                    {% elif connection.token_status == 'expired' %}
+                                        <span class="wd-badge is-danger">منقضی</span>
+                                    {% elif connection.token_status == 'expiring' %}
+                                        <span class="wd-badge is-warning"><span class="wd-pulse-dot is-warn"></span> نزدیک انقضا</span>
+                                    {% else %}
+                                        <span class="wd-badge is-connected"><span class="wd-pulse-dot"></span> متصل</span>
+                                    {% endif %}
+                                </div>
+
+                                <div class="wd-account-meta-grid">
+                                    <div class="wd-account-meta-item">
+                                        <span class="wd-account-meta-label">قوانین کامنت</span>
+                                        <span class="wd-account-meta-value">{{ connection.rule_count }} قانون</span>
+                                    </div>
+                                    <div class="wd-account-meta-item">
+                                        <span class="wd-account-meta-label">اعتبار توکن</span>
+                                        <span class="wd-account-meta-value">
+                                            {% if connection.status != 'connected' %}
+                                                غیرفعال
+                                            {% elif connection.token_status == 'expired' %}
+                                                منقضی‌شده
+                                            {% elif connection.token_status == 'expiring' %}
+                                                {{ connection.token_days_left }} روز مانده
+                                            {% elif connection.token_status == 'ok' %}
+                                                {{ connection.token_days_left }} روز
+                                            {% else %}
+                                                فعال و معتبر
+                                            {% endif %}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-2 mt-auto">
+                                    <a href="{% url 'direct:rules' %}?connection={{ connection.pk }}" class="wd-btn wd-btn-glass flex-grow-1">
+                                        <i class="bi bi-lightning-charge"></i> مدیریت قوانین
+                                    </a>
+                                    {% if connection.status == 'connected' %}
+                                        <form method="post" action="{% url 'direct:connection_sync' connection.pk %}" class="d-inline" data-wd-loading-form data-wd-loading-text="در حال همگام‌سازی...">
+                                            {% csrf_token %}
+                                            <button type="submit" class="wd-btn wd-btn-glass" title="بروزرسانی اطلاعات و آواتار">
+                                                <i class="bi bi-arrow-repeat"></i>
+                                            </button>
+                                        </form>
+                                        <form method="post"
+                                              action="{% url 'direct:connection_toggle' connection.pk %}"
+                                              class="d-inline"
+                                              data-wd-confirm-title="قطع اتصال پیج"
+                                              data-wd-confirm="اتصال @{{ connection.username }} قطع شود؟">
+                                            {% csrf_token %}
+                                            <button type="submit" class="wd-btn wd-btn-danger-soft">
+                                                <i class="bi bi-plug"></i>
+                                            </button>
+                                        </form>
+                                    {% else %}
+                                        <a href="{% url 'direct:instagram_connect' %}" class="wd-btn wd-btn-primary">
+                                            <i class="bi bi-instagram"></i> اتصال مجدد
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% else %}
+            <div class="wd-empty-state">
+                <div class="wd-empty-icon"><i class="bi bi-instagram"></i></div>
+                <h2 class="h5 text-white fw-bold mb-2">پیجی با این فیلتر یافت نشد</h2>
+                <p class="text-muted small mb-4">
+                    پیج بیزینسی یا کریتور خود را از طریق ورود رسمی اینستاگرام متصل کنید تا قوانین پاسخ خودکار فعال شوند.
+                </p>
+                {% if can_add_connection %}
+                    <a href="{% url 'direct:instagram_connect' %}" class="wd-btn wd-btn-primary">
+                        <i class="bi bi-instagram"></i> اتصال رسمی اینستاگرام
+                    </a>
+                {% elif not has_active_subscription %}
+                    <a href="{% url 'direct:plans' %}" class="wd-btn wd-btn-primary">
+                        <i class="bi bi-gem"></i> مشاهده و فعال‌سازی پلن‌ها
+                    </a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+
+    {# ── راهنمای جامع و گام‌به‌گام اتصال رسمی پیج اینستاگرام ── #}
+    <section id="wdConnectGuide" class="wd-guide-panel wd-reveal wd-delay-2">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+            <div class="d-flex align-items-center gap-3">
+                <div class="wd-kpi-icon is-amber"><i class="bi bi-compass-fill"></i></div>
+                <div>
+                    <h2 class="h5 text-white fw-bold mb-1">راهنمای گام‌به‌گام اتصال رسمی پیج اینستاگرام</h2>
+                    <p class="text-muted small mb-0">پیش از کلیک روی دکمه «اتصال رسمی اینستاگرام»، این ۴ نکته کلیدی را بررسی کنید تا اتصال در کمتر از ۳۰ ثانیه بدون خطا انجام شود.</p>
+                </div>
+            </div>
+            <span class="wd-badge is-violet"><i class="bi bi-shield-check"></i> اتصال امن و رسمی متا (بدون دریافت رمز عبور)</span>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-md-6 col-xl-3">
+                <div class="wd-guide-step">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="wd-guide-step-num">۱</span>
+                        <h3 class="h6 text-white fw-bold mb-0">حساب حرفه‌ای (غیرشخصی)</h3>
+                    </div>
+                    <p class="text-muted small mb-2">
+                        اینستاگرام اجازه اتصال خودکار به پیج‌های <strong>شخصی (Personal)</strong> را نمی‌دهد. پیج شما باید روی حالت <strong>Business (کسب‌وکار)</strong> یا <strong>Creator (تولیدکننده محتوا)</strong> باشد.
+                    </p>
+                    <div class="small text-light">
+                        مسیر تبدیل در اپ اینستاگرام:<br>
+                        <span class="wd-guide-path mt-1">Settings → Account type → Switch to professional</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6 col-xl-3">
+                <div class="wd-guide-step">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="wd-guide-step-num">۲</span>
+                        <h3 class="h6 text-white fw-bold mb-0">روشن بودن فیلترشکن (VPN)</h3>
+                    </div>
+                    <p class="text-muted small mb-0">
+                        به دلیل محدودیت دسترسی به سرورهای اینستاگرام در ایران، هنگام کلیک روی دکمه اتصال حتماً <strong>فیلترشکن (VPN)</strong> دستگاه خود را روشن و پایدار نگه دارید تا صفحه تأیید رسمی اینستاگرام کامل بارگذاری شود.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-md-6 col-xl-3">
+                <div class="wd-guide-step">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="wd-guide-step-num">۳</span>
+                        <h3 class="h6 text-white fw-bold mb-0">لاگین پیج مقصد در مرورگر</h3>
+                    </div>
+                    <p class="text-muted small mb-0">
+                        اگر از مرورگر دسکتاپ یا موبایل اقدام می‌کنید، پیش از زدن دکمه اتصال وارد <strong>instagram.com</strong> در همین مرورگر شوید و مطمئن شوید دقیقاً داخل <strong>همان پیجی</strong> هستید که می‌خواهید به وین دایرکت متصل کنید.
+                    </p>
+                </div>
+            </div>
+
+            <div class="col-md-6 col-xl-3">
+                <div class="wd-guide-step">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="wd-guide-step-num">۴</span>
+                        <h3 class="h6 text-white fw-bold mb-0">تأیید دسترسی‌ها و تمدید توکن</h3>
+                    </div>
+                    <p class="text-muted small mb-0">
+                        در صفحه مجوزهای اینستاگرام، تمام تیک‌های مدیریت پیام و کامنت را فعال بگذارید و <strong>Allow</strong> را بزنید. اعتبار اتصال هر پیج ۶۰ روزه است و پیش از انقضا رنگ کارت پیج نارنجی می‌شود تا با یک کلیک تمدید کنید.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'direct/js/view_switcher.js' %}" defer></script>
+{% endblock %}

@@ -1,428 +1,76 @@
-{% extends 'parent/support_base.html' %}
-{% load static %}
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
 
 {% block title %}کانال {{ channel.channel_name }}{% endblock %}
 
-{% block extra_head %}
-    <link rel="stylesheet" href="{% static 'support/channels/channel_detail.css' %}">
-{% endblock %}
-
 {% block content %}
-
-    <!-- ============================================================ -->
-    <!-- هدر صفحه -->
-    <!-- ============================================================ -->
-    <div class="support-page-header">
-        <div class="d-flex align-items-center gap-3">
-            {% if channel.avatar %}
-                <img src="{{ channel.avatar.url }}"
-                     class="channel-header-avatar"
-                     alt="{{ channel.channel_name }}">
-            {% else %}
-                <div class="channel-header-avatar channel-header-avatar-placeholder">
-                    <i class="bi bi-person"></i>
-                </div>
-            {% endif %}
-            <div>
-                <div class="page-subtitle">
-                    <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
-                    {{ channel.channel_id }}
-                    <span class="text-warning">• {{ channel.platform.name }}</span>
-                </div>
-                <h5 class="text-light mb-0 mt-1">
-                    {{ channel.channel_name }}
-                    {% if not channel.is_active %}
-                        <span class="support-status-badge bg-danger ms-2">غیرفعال</span>
-                    {% endif %}
-                </h5>
-            </div>
-        </div>
-        <div class="page-actions">
-            <span class="support-status-badge
-                {% if channel.status == 'approved' %}bg-success
-                {% elif channel.status == 'pending' %}bg-warning
-                {% elif channel.status == 'rejected' %}bg-danger
-                {% else %}bg-info{% endif %}">
-                {{ channel.get_status_display }}
-            </span>
-            <a href="{% url 'support:channel_list' %}"
-               class="btn btn-sm btn-outline-light rounded-pill px-4">
-                <i class="bi bi-arrow-right me-1"></i> بازگشت
-            </a>
+<div class="sp-sec-head">
+    <div class="d-flex align-items-center gap-3">
+        {% if channel.profile_image %}
+            <img src="{{ channel.profile_image.url }}" alt="{{ channel.channel_name }}" class="sp-avatar-lg">
+        {% else %}
+            <span class="sp-avatar-fallback"><i class="bi bi-broadcast"></i></span>
+        {% endif %}
+        <div>
+            <h1 class="sp-sec-title fs-4">{{ channel.channel_name }}</h1>
+            <div class="small text-white-50 mt-1">{{ channel.platform.name }} • {{ channel.channel_id|default:"—" }} • ناشر: {{ influencer.user.nickname|default:influencer.user.phone_number }} ({{ influencer.user.phone_number }})</div>
         </div>
     </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if channel.status == 'pending' %}
+            <form method="post" action="{% url 'support:channel_approve' channel.pk %}">{% csrf_token %}<button type="submit" class="sp-btn is-primary"><i class="bi bi-check-lg"></i> تایید کانال</button></form>
+            <form method="post" action="{% url 'support:channel_reject' channel.pk %}">{% csrf_token %}<button type="submit" class="sp-btn text-danger"><i class="bi bi-x-lg"></i> رد کانال</button></form>
+        {% endif %}
+        <a href="{% url 'support:channel_list' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت</a>
+    </div>
+</div>
 
-    <div class="row g-4">
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وضعیت</div><div class="mt-2"><span class="sp-badge {% if channel.status == 'approved' %}is-success{% elif channel.status == 'pending' %}is-warning{% else %}is-danger{% endif %}"><span class="sp-badge-dot"></span>{{ channel.get_status_display }}</span></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">فالوور / استان</div><div class="sp-kpi-val mt-1">{{ channel.followers_count|default:0|intcomma }}</div><div class="sp-kpi-sub">{{ channel.province.name|default:"—" }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">سفارش‌ها (تکمیل / کل)</div><div class="sp-kpi-val mt-1">{{ completed_bookings }} / {{ bookings_count }}</div><div class="sp-kpi-sub">امتیاز: {{ avg_rating|default:"—" }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">مجموع درآمد کانال</div><div class="sp-kpi-val text-success mt-1">{{ total_revenue|default:0|intcomma }} تومان</div></div></div>
+</div>
 
-        <!-- ============================================================ -->
-        <!-- ستون اول: اطلاعات کانال -->
-        <!-- ============================================================ -->
-        <div class="col-lg-4">
-
-            <!-- کارت اطلاعات -->
-            <div class="support-card mb-4">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-info-circle"></i>
-                            اطلاعات کانال
-                        </span>
-                    </div>
-
-                    <div class="info-row">
-                        <span class="label">شناسه</span>
-                        <span class="value ltr"><strong>#{{ channel.id }}</strong></span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">نام کانال</span>
-                        <span class="value">{{ channel.channel_name }}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">آیدی کانال</span>
-                        <span class="value ltr">{{ channel.channel_id }}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">اینفلوئنسر</span>
-                        <span class="value">{{ influencer.user.nickname|default:"-" }}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">شماره تماس</span>
-                        <span class="value ltr">{{ influencer.user.phone_number }}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">پلتفرم</span>
-                        <span class="value">{{ channel.platform.name }}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">استان</span>
-                        <span class="value">{{ channel.province.name|default:"-" }}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">دسته‌بندی</span>
-                        <span class="value">{{ channel.category.name|default:"-" }}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">فالوور</span>
-                        <span class="value">{{ channel.followers_formatted }}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">امتیاز</span>
-                        <span class="value">{{ channel.score.points|default:0 }}</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="label">نشان</span>
-                        <span class="value">
-                            {% if channel.score.badge %}
-                                <span class="badge-icon">
-                                    <img src="{{ channel.score.badge.icon.url }}"
-                                         alt="{{ channel.score.badge.name }}">
-                                    {{ channel.score.badge.name }}
-                                </span>
-                            {% else %}
-                                -
-                            {% endif %}
-                        </span>
-                    </div>
-                    {% if channel.url %}
-                        <div class="info-row">
-                            <span class="label">آدرس کانال</span>
-                            <span class="value">
-                                <a href="{{ channel.url }}"
-                                   target="_blank"
-                                   rel="noopener noreferrer"
-                                   class="text-primary">
-                                    {{ channel.url|truncatechars:30 }}
-                                </a>
-                            </span>
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- کارت آمار -->
-            <div class="support-card mb-4">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-bar-chart"></i>
-                            آمار سریع
-                        </span>
-                    </div>
-
-                    <div class="row g-2">
-                        <div class="col-4">
-                            <div class="stat-box">
-                                <div class="number text-primary">{{ bookings_count }}</div>
-                                <div class="label">سفارشات</div>
-                            </div>
-                        </div>
-                        <div class="col-4">
-                            <div class="stat-box">
-                                <div class="number text-success">{{ completed_bookings }}</div>
-                                <div class="label">تکمیل</div>
-                            </div>
-                        </div>
-                        <div class="col-4">
-                            <div class="stat-box">
-                                <div class="number text-warning">{{ avg_rating|default:"-" }}</div>
-                                <div class="label">امتیاز</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <hr class="border-secondary my-3">
-
-                    <div class="d-flex justify-content-between align-items-center px-3 py-2 rounded-3"
-                         style="background:rgba(7,201,139,0.06); border:1px solid rgba(7,201,139,0.15);">
-                        <span class="text-muted">جمع درآمد</span>
-                        <span class="text-success fw-bold">
-                            {{ total_revenue|floatformat:0|default:0 }} تومان
-                        </span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- دکمه‌های عملیات (اگه pending) -->
-            {% if channel.status == 'pending' %}
-                <div class="support-card mb-4">
-                    <div class="support-card-body">
-                        <div class="section-header">
-                            <span class="title">
-                                <i class="bi bi-gear"></i>
-                                عملیات
-                            </span>
-                        </div>
-                        <div class="d-grid gap-2">
-                            <form method="post" action="{% url 'support:channel_approve' channel.pk %}">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-success w-100 rounded-pill py-2">
-                                    <i class="bi bi-check-circle me-1"></i> تأیید کانال
-                                </button>
-                            </form>
-                            <form method="post" action="{% url 'support:channel_reject' channel.pk %}">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-danger w-100 rounded-pill py-2">
-                                    <i class="bi bi-x-circle me-1"></i> رد کانال
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            {% endif %}
-
-            <!-- کوپن‌ها -->
-            {% if coupons %}
-                <div class="support-card">
-                    <div class="support-card-body">
-                        <div class="section-header">
-                            <span class="title">
-                                <i class="bi bi-ticket-perforated"></i>
-                                کوپن‌های فعال
-                            </span>
-                            <span class="badge-count">{{ coupons|length }}</span>
-                        </div>
-                        <div class="d-flex flex-wrap">
-                            {% for coupon in coupons %}
-                                <span class="coupon-item">
-                                    <i class="bi bi-tag"></i>
-                                    {{ coupon.code }}
-                                </span>
-                            {% endfor %}
-                        </div>
-                    </div>
-                </div>
-            {% endif %}
-
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- ستون دوم: اطلاعات تکمیلی -->
-        <!-- ============================================================ -->
-        <div class="col-lg-8">
-
-            <!-- ===== نرخ‌های خدمات ===== -->
-            <div class="support-card mb-4">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-tag"></i>
-                            نرخ‌های خدمات
-                        </span>
-                        <span class="badge-count">{{ service_rates|length }} نرخ</span>
-                    </div>
-
-                    {% if service_rates %}
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-tags"></i> تعرفه‌های خدمات ({{ service_rates.count }})</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>نوع تبلیغ</th><th>قیمت (تومان)</th></tr></thead>
+                    <tbody>
                         {% for rate in service_rates %}
-                            <div class="rate-item">
-                                <span class="rate-name">
-                                    <i class="bi bi-circle-fill text-primary me-2" style="font-size:0.5rem;"></i>
-                                    {{ rate.ad_type.name }}
-                                </span>
-                                <span class="rate-price">{{ rate.formatted_price }}</span>
-                            </div>
+                            <tr><td class="text-white fw-bold">{{ rate.ad_type.name }}</td><td class="text-success fw-bold">{{ rate.price|intcomma }}</td></tr>
+                        {% empty %}
+                            <tr><td colspan="2" class="text-center text-white-50 py-4">تعرفه‌ای ثبت نشده است.</td></tr>
                         {% endfor %}
-                    {% else %}
-                        <div class="support-empty">
-                            <i class="bi bi-tag"></i>
-                            <p>هیچ نرخی ثبت نشده است.</p>
-                        </div>
-                    {% endif %}
-                </div>
+                    </tbody>
+                </table>
             </div>
-
-            <!-- ===== سفارش‌های اخیر ===== -->
-            <div class="support-card mb-4">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-cart"></i>
-                            سفارش‌های اخیر
-                        </span>
-                        <span class="badge-count">{{ bookings_count }} سفارش</span>
-                    </div>
-
-                    {% if recent_bookings %}
-                        <div class="scrollable">
-                            {% for booking in recent_bookings %}
-                                <div class="list-item">
-                                    <div class="item-info">
-                                        <div class="name">{{ booking.campaign.name|truncatechars:35 }}</div>
-                                        <div class="sub">{{ booking.campaign.advertiser.business_name }}</div>
-                                    </div>
-                                    <div class="item-meta">
-                                        <span class="price">
-                                            {{ booking.price|floatformat:0|default:0 }} تومان
-                                        </span>
-                                        <span class="support-status-badge
-                                            {% if booking.status == 'completed' %}bg-accent
-                                            {% elif booking.status == 'accepted' %}bg-success
-                                            {% elif booking.status == 'pending' %}bg-warning
-                                            {% elif booking.status == 'rejected' %}bg-danger
-                                            {% else %}bg-info{% endif %}">
-                                            {{ booking.get_status_display }}
-                                        </span>
-                                    </div>
-                                </div>
-                            {% endfor %}
-                        </div>
-                        {% if bookings_count > 5 %}
-                            <div class="mt-3 text-center">
-                                <a href="{% url 'support:booking_list' %}?channel={{ channel.id }}"
-                                   class="btn btn-sm btn-outline-primary rounded-pill">
-                                    مشاهده همه <i class="bi bi-arrow-left ms-1"></i>
-                                </a>
-                            </div>
-                        {% endif %}
-                    {% else %}
-                        <div class="support-empty">
-                            <i class="bi bi-cart"></i>
-                            <p>هیچ سفارشی ثبت نشده است.</p>
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- ===== نظرات ===== -->
-            <div class="support-card mb-4">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-star"></i>
-                            نظرات
-                        </span>
-                        <span class="badge-count">{{ reviews_count }} نظر</span>
-                    </div>
-
-                    {% if recent_reviews %}
-                        <div class="scrollable">
-                            {% for review in recent_reviews %}
-                                <div class="review-item">
-                                    <div class="review-header">
-                                        <span class="reviewer">
-                                            {% if review.advertiser.user.avatar %}
-                                                <img src="{{ review.advertiser.user.avatar.url }}"
-                                                     class="avatar-sm"
-                                                     style="width:28px;height:28px;"
-                                                     alt="">
-                                            {% else %}
-                                                <div class="avatar-sm d-flex align-items-center justify-content-center bg-secondary"
-                                                     style="width:28px;height:28px;font-size:0.7rem;">
-                                                    <i class="bi bi-person"></i>
-                                                </div>
-                                            {% endif %}
-                                            {{ review.advertiser.business_name }}
-                                        </span>
-                                        <span class="rating">
-                                            {% for i in "12345"|make_list %}
-                                                {% if forloop.counter <= review.rating %}
-                                                    <i class="bi bi-star-fill"></i>
-                                                {% else %}
-                                                    <i class="bi bi-star empty"></i>
-                                                {% endif %}
-                                            {% endfor %}
-                                        </span>
-                                    </div>
-                                    <div class="review-text">{{ review.comment|linebreaks }}</div>
-                                    <span class="review-date">{{ review.created_at|date:"Y/m/d" }}</span>
-                                </div>
-                            {% endfor %}
-                        </div>
-                        {% if reviews_count > 5 %}
-                            <div class="mt-3 text-center">
-                                <a href="#" class="btn btn-sm btn-outline-primary rounded-pill">
-                                    مشاهده همه <i class="bi bi-arrow-left ms-1"></i>
-                                </a>
-                            </div>
-                        {% endif %}
-                    {% else %}
-                        <div class="support-empty">
-                            <i class="bi bi-star"></i>
-                            <p>هیچ نظری ثبت نشده است.</p>
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- ===== آمار سفارشات ===== -->
-            <div class="support-card">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-bar-chart-line"></i>
-                            آمار سفارشات
-                        </span>
-                    </div>
-
-                    <div class="row g-2">
-                        <div class="col-6 col-md-3">
-                            <div class="stat-box">
-                                <div class="number text-accent">{{ completed_bookings }}</div>
-                                <div class="label">تکمیل شده</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="stat-box">
-                                <div class="number text-warning">{{ pending_bookings }}</div>
-                                <div class="label">در انتظار</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="stat-box">
-                                <div class="number text-info">{{ accepted_bookings }}</div>
-                                <div class="label">پذیرفته</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="stat-box">
-                                <div class="number text-danger">{{ rejected_bookings }}</div>
-                                <div class="label">رد شده</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
         </div>
     </div>
-
+    <div class="col-lg-7">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-bag-check"></i> آخرین سفارش‌های کانال</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>کمپین</th><th>مبلغ</th><th>وضعیت</th><th>تاریخ</th></tr></thead>
+                    <tbody>
+                        {% for b in recent_bookings %}
+                            <tr>
+                                <td><a href="{% url 'support:campaign_detail' b.campaign_id %}" class="text-white fw-bold text-decoration-none">{{ b.campaign.name|truncatechars:26 }}</a></td>
+                                <td class="text-success fw-bold">{{ b.agreed_price|default:0|intcomma }}</td>
+                                <td><span class="sp-badge is-info">{{ b.get_status_display }}</span></td>
+                                <td class="small text-white-50">{{ b.created_at|jformat:"%Y/%m/%d" }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4" class="text-center text-white-50 py-4">سفارشی ثبت نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}

@@ -840,6 +840,8 @@ class WithdrawalRequest(models.Model):
         INFLUENCER = 'influencer', _('تسویه ناشر')
         CONTENT_TEAM = 'content_team', _('تسویه تیم محتوا')
         SUPPLIER = 'supplier', _('تسویه فروشنده')
+        AFFILIATE = 'affiliate', _('تسویه بازاریابی وین دایرکت')
+        MANAGEMENT = 'management', _('تسویه مدیریت وینجاب')
 
     # ارتباط با کاربر و حساب بانکی
     user = models.ForeignKey(

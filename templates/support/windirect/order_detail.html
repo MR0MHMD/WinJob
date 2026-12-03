@@ -1,0 +1,39 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}جزئیات سفارش اشتراک #{{ order.pk }}{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-receipt"></i> جزئیات سفارش وین دایرکت #{{ order.pk }}</h1>
+        <div class="small text-white-50 mt-1">خریدار: {{ order.user.nickname|default:order.user.phone_number }} ({{ order.user.phone_number }})</div>
+    </div>
+    <a href="{% url 'support:windirect_subscriptions' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به سفارش‌ها</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وضعیت سفارش</div><div class="mt-2"><span class="sp-badge {% if order.status == 'paid' %}is-success{% elif order.status == 'pending' %}is-warning{% else %}is-danger{% endif %}">{{ order.get_status_display }}</span></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">مبلغ قابل پرداخت</div><div class="sp-kpi-val text-success mt-1">{{ payable|intcomma }} تومان</div><div class="sp-kpi-sub">تخفیف: {{ discount|intcomma }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">عملیات / کد معرف</div><div class="sp-kpi-val mt-1">{{ order.get_kind_display }}</div><div class="sp-kpi-sub">کد معرف: {% if order.referral %}{{ order.referral.code }}{% else %}—{% endif %}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">تاریخ ثبت</div><div class="sp-kpi-val mt-1">{{ order.created_at|jformat:"%Y/%m/%d" }}</div><div class="sp-kpi-sub">{{ order.created_at|jformat:"%H:%M" }}</div></div></div>
+</div>
+
+{% if is_top_manager and commission %}
+<div class="sp-card mb-4">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-pie-chart-fill"></i> تسهیم ثبت‌شده برای این سفارش ({{ commission.get_scenario_display }})</h2></div>
+    <div class="row g-2">
+        <div class="col-6 col-md"><div class="sp-metric-pill"><span>مدیرعامل</span><strong>{{ commission.ceo_amount|intcomma }}</strong></div></div>
+        <div class="col-6 col-md"><div class="sp-metric-pill"><span>توسعه‌دهنده</span><strong>{{ commission.developer_amount|intcomma }}</strong></div></div>
+        <div class="col-6 col-md"><div class="sp-metric-pill"><span>شریک تجاری</span><strong class="text-info">{{ commission.partner_amount|intcomma }}</strong></div></div>
+        <div class="col-6 col-md"><div class="sp-metric-pill"><span>بازاریاب</span><strong class="text-success">{{ commission.marketer_amount|intcomma }}</strong></div></div>
+        <div class="col-12 col-md"><div class="sp-metric-pill"><span>نگهداری سیستم</span><strong class="text-warning">{{ commission.server_maintenance|intcomma }}</strong></div></div>
+    </div>
+</div>
+{% endif %}
+
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-braces"></i> جزئیات فنی فاکتور و قیمت‌گذاری (Quote JSON)</h2></div>
+    <pre class="sp-json-pre">{{ quote_pretty }}</pre>
+</div>
+{% endblock %}

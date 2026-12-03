@@ -1,0 +1,418 @@
+{% extends "product/direct/base.html" %}
+{% load static humanize %}
+
+{% block title %}داشبورد مدیریت | وین دایرکت{% endblock %}
+{% block description %}پنل مدیریت پاسخ هوشمند اینستاگرام (کامنت پست، ریپلای استوری و پیام دایرکت){% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell">
+
+    <ol class="breadcrumb breadcrumb-light mb-3">
+        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
+        <li class="breadcrumb-item active" aria-current="page">پنل وین دایرکت</li>
+    </ol>
+
+
+    {# ── ۱. هدر فرماندهی با گرادیانت یکدست وین دایرکت ── #}
+    <section class="wd-page-header wd-dash-hero wd-reveal">
+        <div class="wd-dash-hero-main">
+            <div class="wd-hero-avatar-ring">
+                {% if request.user.avatar %}
+                    <img src="{{ request.user.avatar.url }}" alt="آواتار">
+                {% else %}
+                    <div class="wd-hero-avatar-fallback"><i class="bi bi-instagram"></i></div>
+                {% endif %}
+                <span class="wd-avatar-online-dot" title="آنلاین"></span>
+            </div>
+            <div class="min-w-0">
+                <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                    <span class="wd-hero-kicker">
+                        <i class="bi bi-lightning-charge-fill"></i> سیستم پاسخ هوشمند رسمی اینستاگرام
+                    </span>
+                    {% if subscription %}
+                        <span class="wd-badge is-connected">
+                            <span class="wd-pulse-dot"></span> {{ subscription.plan_name }}
+                        </span>
+                    {% else %}
+                        <span class="wd-badge is-warning">بدون اشتراک فعال</span>
+                    {% endif %}
+                </div>
+
+                <h1 class="h3 text-white fw-bold mb-2">
+                    {% now "H" as current_hour %}
+                    {% if current_hour|add:"0" < 12 %}صبح بخیر{% elif current_hour|add:"0" < 17 %}ظهر بخیر{% elif current_hour|add:"0" < 19 %}عصر بخیر{% else %}شب بخیر{% endif %}،
+                    {{ request.user.nickname|default:request.user.phone_number }} عزیز!
+                </h1>
+
+                <div class="d-flex flex-wrap align-items-center gap-3 text-muted small">
+                    <span><i class="bi bi-calendar3 ms-1 text-warning"></i> امروز {{ persian_date }}</span>
+                    <span>•</span>
+                    {% if subscription %}
+                        <span class="text-success fw-semibold">
+                            <i class="bi bi-clock-history ms-1"></i> {{ subscription_days_left }} روز تا پایان اشتراک
+                        </span>
+                    {% else %}
+                        <a href="{% url 'direct:plans' %}" class="text-warning fw-bold text-decoration-none">
+                            <i class="bi bi-gift-fill ms-1"></i> فعال‌سازی ۷ روز تست رایگان یا خرید پلن
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="wd-header-actions">
+            <a href="{% url 'direct:rule_create' %}" class="wd-btn wd-btn-primary px-4 py-3">
+                <i class="bi bi-plus-circle-fill"></i> ساخت پاسخ هوشمند
+            </a>
+        </div>
+    </section>
+    {% include "product/direct/partials/guide_box.html" with guide_key="dashboard" guide_title="راهنمای شروع سریع وین دایرکت" guide_summary="در ۳ قدم ساده پاسخگویی خودکار اینستاگرام را فعال کنید" step1_title="اتصال پیج اینستاگرام" step1_text="از بخش «پیج‌های متصل»، پیج بیزینس یا کریتور خود را به‌صورت رسمی متصل کنید." step2_title="ساخت ویترین، فرم یا پاسخ هوشمند" step2_text="قوانین پاسخ به کامنت پست، ریپلای استوری و پیام دایرکت را با پیام‌های متنوع بسازید." step3_title="رصد لحظه‌ای عملکرد" step3_text="روند پاسخ‌دهی، نرخ موفقیت و آخرین اجراها را به‌صورت زنده در همین داشبورد ببینید." %}
+
+
+    {# ── ۲. چهار کارت KPI شیشه‌ای ── #}
+    <section class="row g-3 g-lg-4 mb-4 wd-reveal wd-delay-1">
+        <div class="col-xl-3 col-md-6">
+            <div class="wd-stat-card accent-sunset">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div class="wd-stat-icon sunset"><i class="bi bi-gem"></i></div>
+                    {% if subscription %}
+                        <span class="wd-badge is-connected"><span class="wd-pulse-dot"></span> فعال</span>
+                    {% else %}
+                        <span class="wd-badge is-warning">غیرفعال</span>
+                    {% endif %}
+                </div>
+                <div class="wd-stat-value">
+                    {% if subscription %}{{ subscription_days_left }} <span class="fs-6 fw-normal text-muted">روز</span>{% else %}—{% endif %}
+                </div>
+                <div class="wd-stat-label">
+                    {% if subscription %}{{ subscription.plan_name }} ({{ subscription_progress_pct }}٪ باقیمانده){% else %}اشتراک فعالی ندارید{% endif %}
+                </div>
+                <div class="mt-auto pt-3 border-top border-secondary border-opacity-25">
+                    <a href="{% url 'direct:subscription' %}" class="small text-warning text-decoration-none fw-bold">
+                        مدیریت و تمدید اشتراک <i class="bi bi-arrow-left ms-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="wd-stat-card accent-rose">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div class="wd-stat-icon rose"><i class="bi bi-instagram"></i></div>
+                    {% if expiring_pages_count %}
+                        <span class="wd-badge is-warning">{{ expiring_pages_count }} نیاز به تمدید</span>
+                    {% else %}
+                        <span class="wd-badge is-connected">سالم</span>
+                    {% endif %}
+                </div>
+                <div class="wd-stat-value">
+                    {{ connected_pages_count }} <span class="fs-6 fw-normal text-muted">از {{ allowed_pages|default:total_pages_count }}</span>
+                </div>
+                <div class="wd-stat-label">پیج متصل فعال</div>
+                <div class="mt-auto pt-3 border-top border-secondary border-opacity-25">
+                    <a href="{% url 'direct:connections' %}" class="small text-light text-decoration-none fw-bold">
+                        مدیریت و اتصال پیج <i class="bi bi-arrow-left ms-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="wd-stat-card accent-violet">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div class="wd-stat-icon violet"><i class="bi bi-lightning-charge-fill"></i></div>
+                    <span class="wd-badge is-violet">{{ active_rules_count }} فعال</span>
+                </div>
+                <div class="wd-stat-value">{{ total_rules_count|intcomma }}</div>
+                <div class="wd-stat-label">پاسخ هوشمند تعریف‌شده</div>
+                <div class="mt-auto pt-3 border-top border-secondary border-opacity-25 small text-muted d-flex justify-content-between">
+                    <span>پست: <strong class="text-white">{{ post_rules_count }}</strong></span>
+                    <span>استوری: <strong class="text-white">{{ story_rules_count }}</strong></span>
+                    <span>دایرکت: <strong class="text-white">{{ direct_rules_count }}</strong></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="wd-stat-card accent-emerald">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div class="wd-stat-icon emerald"><i class="bi bi-send-check-fill"></i></div>
+                    <span class="wd-badge is-connected">{{ success_rate }}٪ موفق</span>
+                </div>
+                <div class="wd-stat-value">{{ total_executions|intcomma }}</div>
+                <div class="wd-stat-label">کل پاسخ‌های ارسال‌شده</div>
+                <div class="mt-auto pt-3 border-top border-secondary border-opacity-25 small text-muted d-flex justify-content-between">
+                    <span class="text-success">موفق: {{ sent_executions|intcomma }}</span>
+                    <span class="text-danger">خطا: {{ failed_executions|intcomma }}</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# ── ۳. پنل دسترسی سریع (دقیقاً زیر ۴ کارت آماری با ۵ کاشی) ── #}
+    <section class="wd-dash-panel wd-quick-panel mb-4 wd-reveal wd-delay-1">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="h6 text-white fw-bold mb-0">
+                <i class="bi bi-lightning-charge-fill text-warning ms-1"></i> دسترسی سریع به بخش‌های وین دایرکت
+            </h2>
+            <a href="{% url 'direct:rules' %}" class="small text-warning text-decoration-none fw-semibold">
+                همه پاسخ‌های هوشمند <i class="bi bi-chevron-left"></i>
+            </a>
+        </div>
+        <div class="wd-quick-5-grid">
+            <a href="{% url 'direct:rules' %}" class="wd-quick-tile">
+                <span class="wd-quick-tile-icon is-rose"><i class="bi bi-lightning-charge-fill"></i></span>
+                <div class="fw-bold small text-white">پاسخ هوشمند</div>
+                <div class="text-muted small">{{ total_rules_count }} قانون</div>
+            </a>
+            <a href="{% url 'direct:connections' %}" class="wd-quick-tile">
+                <span class="wd-quick-tile-icon is-violet"><i class="bi bi-instagram"></i></span>
+                <div class="fw-bold small text-white">پیج‌های متصل</div>
+                <div class="text-muted small">{{ connected_pages_count }} فعال</div>
+            </a>
+            <a href="{% url 'direct:asset_list' 'showcases' %}" class="wd-quick-tile">
+                <span class="wd-quick-tile-icon is-amber"><i class="bi bi-images"></i></span>
+                <div class="fw-bold small text-white">ویترین‌ساز</div>
+                <div class="text-muted small">{{ showcases_count }} ویترین</div>
+            </a>
+            <a href="{% url 'direct:asset_list' 'forms' %}" class="wd-quick-tile">
+                <span class="wd-quick-tile-icon is-emerald"><i class="bi bi-ui-checks-grid"></i></span>
+                <div class="fw-bold small text-white">فرم‌ساز</div>
+                <div class="text-muted small">{{ forms_count }} فرم</div>
+            </a>
+            <a href="{% url 'direct:logs' %}" class="wd-quick-tile">
+                <span class="wd-quick-tile-icon is-blue"><i class="bi bi-activity"></i></span>
+                <div class="fw-bold small text-white">گزارش اجراها</div>
+                <div class="text-muted small">{{ total_executions|intcomma }} رویداد</div>
+            </a>
+        </div>
+    </section>
+
+    {# ── ۴. ردیف دو ستونه: وضعیت پیج‌های متصل (اسکرولی) + کارت وضعیت اشتراک با نمودار دوناتی ── #}
+    <section class="row g-4 align-items-stretch mb-4 wd-reveal wd-delay-2">
+        <div class="col-lg-7">
+            <div class="wd-dash-panel h-100 d-flex flex-column">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="wd-section-badge-ico"><i class="bi bi-instagram"></i></span>
+                        <div>
+                            <h2 class="h6 text-white fw-bold mb-0">وضعیت اتصال پیج‌های اینستاگرام</h2>
+                            <span class="small text-muted">سلامت توکن و قوانین هر پیج (با اسکرول داخلی)</span>
+                        </div>
+                    </div>
+                    <a href="{% url 'direct:connections' %}" class="wd-btn wd-btn-glass py-1 px-3 small">
+                        <i class="bi bi-sliders"></i> مدیریت پیج‌ها
+                    </a>
+                </div>
+
+                {% if connections %}
+                    <div class="wd-dash-pages-scroll">
+                        {% for conn in connections %}
+                            <div class="wd-entity-card wd-dash-page-card {% if conn.status != 'connected' %}is-muted-tone{% elif conn.token_status == 'expired' %}is-danger-tone{% elif conn.token_status == 'expiring' %}is-warning-tone{% else %}is-active-tone{% endif %}">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                    <div class="d-flex align-items-center gap-3 min-w-0">
+                                        <div class="wd-page-mini-avatar">
+                                            {% if conn.profile_picture %}
+                                                <img src="{{ conn.profile_picture.url }}" alt="@{{ conn.username }}">
+                                            {% else %}
+                                                {{ conn.username|slice:":1"|upper }}
+                                            {% endif %}
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="fw-bold text-white small text-truncate" dir="ltr">@{{ conn.username }}</div>
+                                            <div class="text-muted small">{{ conn.rules_count }} پاسخ هوشمند</div>
+                                        </div>
+                                    </div>
+                                    <div class="flex-shrink-0">
+                                        {% if conn.status != 'connected' %}
+                                            <span class="wd-badge is-muted">قطع شده</span>
+                                        {% elif conn.token_status == 'expired' %}
+                                            <span class="wd-badge is-danger">توکن منقضی</span>
+                                        {% elif conn.token_status == 'expiring' %}
+                                            <span class="wd-badge is-warning">{{ conn.token_days_left }} روز مانده</span>
+                                        {% else %}
+                                            <span class="wd-badge is-connected"><span class="wd-pulse-dot"></span> متصل</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="wd-entity-inner-box d-flex align-items-center justify-content-between small">
+                                    <span class="text-muted">قوانین فعال این پیج</span>
+                                    <a href="{% url 'direct:rules' %}?connection={{ conn.pk }}" class="text-warning text-decoration-none fw-bold">
+                                        مدیریت قوانین <i class="bi bi-arrow-left ms-1"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-4 my-auto">
+                        <i class="bi bi-instagram fs-2 text-muted d-block mb-2"></i>
+                        <p class="text-muted small mb-3">هنوز پیجی متصل نکرده‌اید. راهنمای اتصال در صفحه پیج‌ها آماده است.</p>
+                        <a href="{% url 'direct:connections' %}" class="wd-btn wd-btn-primary">اتصال اولین پیج</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="wd-dash-panel wd-sub-donut-panel h-100 d-flex flex-column">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="wd-section-badge-ico is-amber"><i class="bi bi-gem"></i></span>
+                        <div>
+                            <h2 class="h6 text-white fw-bold mb-0">وضعیت اشتراک فعلی</h2>
+                            <span class="small text-muted">{% if subscription %}{{ subscription.plan_name }}{% else %}بدون اشتراک فعال{% endif %}</span>
+                        </div>
+                    </div>
+                    <a href="{% url 'direct:subscription' %}" class="small text-warning text-decoration-none fw-semibold">
+                        جزئیات <i class="bi bi-chevron-left"></i>
+                    </a>
+                </div>
+
+                <div class="wd-sub-donut-layout my-auto">
+                    <div class="wd-sub-donut-wrap">
+                        <canvas id="wdDashSubDonut"
+                                data-remaining-pct="{% if subscription %}{{ subscription_progress_pct|default:0 }}{% else %}0{% endif %}"></canvas>
+                        <div class="wd-sub-donut-center">
+                            <strong>{% if subscription %}{{ subscription_progress_pct }}٪{% else %}۰٪{% endif %}</strong>
+                            <span>باقیمانده</span>
+                        </div>
+                    </div>
+                    <div class="wd-sub-donut-info">
+                        <div class="wd-sub-info-row">
+                            <span class="text-muted small">روزهای باقیمانده</span>
+                            <strong class="text-white">{% if subscription %}{{ subscription_days_left }} روز{% else %}۰ روز{% endif %}</strong>
+                        </div>
+                        <div class="wd-sub-info-row">
+                            <span class="text-muted small">سقف پیج متصل</span>
+                            <strong class="text-white">{{ connected_pages_count }} از {{ allowed_pages|default:0 }}</strong>
+                        </div>
+                        <div class="wd-sub-info-row">
+                            <span class="text-muted small">وضعیت سرویس</span>
+                            {% if subscription %}
+                                <span class="wd-badge is-connected">فعال</span>
+                            {% else %}
+                                <span class="wd-badge is-warning">نیاز به تمدید</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-3 pt-3 border-top border-secondary border-opacity-25">
+                    <a href="{% url 'direct:plans' %}" class="wd-btn wd-btn-primary btn-sm flex-grow-1">
+                        <i class="bi bi-rocket-takeoff"></i> {% if subscription %}ارتقا یا تمدید اشتراک{% else %}خرید یا تست رایگان{% endif %}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# ── ۵. ردیف پایین دو ستونه: نمودار خطی (۷) + آخرین اجراها با اسکرول داخلی (۵) ── #}
+    <section class="row g-4 align-items-stretch wd-reveal wd-delay-2">
+        <div class="col-lg-7">
+            <div class="wd-dash-panel h-100 d-flex flex-column">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div>
+                        <h2 class="h6 text-white fw-bold mb-1">
+                            <i class="bi bi-graph-up-arrow ms-1 text-warning"></i> روند پاسخ‌دهی هوشمند
+                        </h2>
+                        <span class="small text-muted">تفکیک کامنت پست، ریپلای استوری و پیام دایرکت</span>
+                    </div>
+                    <div class="wd-chart-range-group" id="wdChartRangeGroup" data-chart-url="{% url 'direct:dashboard_chart_api' %}">
+                        <button type="button" class="wd-chart-range-btn" data-range="24h">۲۴ ساعت</button>
+                        <button type="button" class="wd-chart-range-btn is-active" data-range="7d">۷ روز</button>
+                        <button type="button" class="wd-chart-range-btn" data-range="14d">۱۴ روز</button>
+                        <button type="button" class="wd-chart-range-btn" data-range="30d">۳۰ روز</button>
+                    </div>
+                </div>
+
+                <div class="wd-chart-mini-stats">
+                    <div class="wd-chart-mini-box">
+                        <div class="small text-muted">مجموع بازه</div>
+                        <div class="fw-bold text-white fs-5" id="wdChartTotal">۰</div>
+                    </div>
+                    <div class="wd-chart-mini-box">
+                        <div class="small text-muted">پست / استوری / دایرکت</div>
+                        <div class="fw-bold text-white small mt-1">
+                            <span class="text-info" id="wdChartPostTotal">۰</span> ·
+                            <span class="text-warning" id="wdChartStoryTotal">۰</span> ·
+                            <span class="text-danger" id="wdChartDirectTotal">۰</span>
+                        </div>
+                    </div>
+                    <div class="wd-chart-mini-box">
+                        <div class="small text-muted">نرخ موفقیت</div>
+                        <div class="fw-bold text-success fs-5" id="wdChartRate">۱۰۰٪</div>
+                    </div>
+                    <div class="wd-chart-mini-box">
+                        <div class="small text-muted">اوج فعالیت</div>
+                        <div class="fw-bold text-warning small mt-1" id="wdChartPeak">—</div>
+                    </div>
+                </div>
+
+                <div class="wd-chart-canvas-wrap mt-auto" id="wdChartCanvasWrap">
+                    <canvas id="wdActivityLineChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="wd-dash-panel h-100 d-flex flex-column">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                    <div>
+                        <h2 class="h6 text-white fw-bold mb-0">
+                            <i class="bi bi-clock-history ms-1 text-warning"></i> آخرین اجراهای پاسخ هوشمند
+                        </h2>
+                        <span class="small text-muted">رویدادهای اخیر با اسکرول داخلی</span>
+                    </div>
+                    <a href="{% url 'direct:logs' %}" class="small text-warning text-decoration-none fw-semibold">
+                        مشاهده آرشیو <i class="bi bi-chevron-left"></i>
+                    </a>
+                </div>
+
+                {% if recent_activities %}
+                    <div class="wd-activity-scroll-box">
+                        {% for item in recent_activities %}
+                            <div class="wd-activity-item {% if item.status == 'sent' %}is-sent{% elif item.status == 'failed' %}is-failed{% else %}is-pending{% endif %}">
+                                <div class="min-w-0">
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                        <span class="wd-badge {% if item.trigger == 'story' %}is-warning{% elif item.trigger == 'direct' %}is-rose{% else %}is-violet{% endif %}">
+                                            <i class="bi bi-{{ item.trigger_icon }}"></i> {{ item.trigger_label }}
+                                        </span>
+                                        <span class="fw-bold text-white small text-truncate">{{ item.rule_name }}</span>
+                                    </div>
+                                    <div class="text-muted small text-truncate">
+                                        {{ item.customer }}: «{{ item.text|default:"—" }}»
+                                    </div>
+                                </div>
+                                <div class="text-start flex-shrink-0">
+                                    <span class="wd-badge {% if item.status == 'sent' %}is-connected{% elif item.status == 'failed' %}is-danger{% else %}is-warning{% endif %}">
+                                        {{ item.status_label }}
+                                    </span>
+                                    <div class="text-muted small mt-1">{{ item.time_str }}</div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-5 my-auto">
+                        <i class="bi bi-inbox fs-2 text-muted d-block mb-2"></i>
+                        <p class="text-muted small mb-3">هنوز اجرایی ثبت نشده است. اولین پاسخ هوشمند خود را بسازید!</p>
+                        <a href="{% url 'direct:rule_create' %}" class="wd-btn wd-btn-primary">ساخت پاسخ هوشمند</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+</div>
+
+<script id="wdDashInitialChart" type="application/json">{{ initial_chart_json|safe }}</script>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'finder/vendor/chart/dict/chart.umd.min.js' %}" defer></script>
+<script src="{% static 'direct/js/dashboard.js' %}" defer></script>
+{% endblock %}

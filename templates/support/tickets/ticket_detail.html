@@ -1,269 +1,40 @@
-{% extends 'parent/support_base.html' %}
-{% load static %}
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
 
-{% block title %}تیکت #{{ ticket.id }}{% endblock %}
-
-{% block extra_head %}
-    <link rel="stylesheet" href="{% static 'support/tickets/ticket_detail.css' %}">
-{% endblock %}
+{% block title %}تیکت #{{ ticket.pk }}{% endblock %}
 
 {% block content %}
-
-    <!-- ============================================================ -->
-    <!-- هدر صفحه -->
-    <!-- ============================================================ -->
-    <div class="support-page-header">
-        <div>
-            <span class="page-subtitle">
-                <i class="bi bi-chat-dots-fill text-primary"></i>
-                تیکت #{{ ticket.id }}
-                <span class="text-warning">• {{ ticket.get_display_title|truncatechars:60 }}</span>
-            </span>
-        </div>
-        <div class="page-actions">
-            <span class="support-status-badge
-                {% if ticket.status == 'open' %}bg-info
-                {% elif ticket.status == 'waiting_user' %}bg-warning
-                {% elif ticket.status == 'waiting_admin' %}bg-primary
-                {% elif ticket.status == 'closed' %}bg-accent
-                {% else %}bg-info{% endif %}">
-                {{ ticket.get_status_display }}
-            </span>
-            <a href="{% url 'support:ticket_list' %}"
-               class="btn btn-sm btn-outline-light rounded-pill px-4">
-                <i class="bi bi-arrow-right me-1"></i> بازگشت
-            </a>
-        </div>
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-headset"></i> تیکت #{{ ticket.pk }} — {{ ticket.title.name|default:ticket.custom_title|default:"پشتیبانی" }}</h1>
+        <div class="small text-white-50 mt-1">کاربر: <a href="{% url 'support:user_detail' ticket.user_id %}" class="text-warning text-decoration-none">{{ ticket.user.nickname|default:ticket.user.phone_number }}</a> ({{ ticket.user.phone_number }})</div>
     </div>
+    <a href="{% url 'support:ticket_list' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به تیکت‌ها</a>
+</div>
 
-    <div class="row g-4">
-
-        <!-- ============================================================ -->
-        <!-- ستون اول: اطلاعات تیکت -->
-        <!-- ============================================================ -->
-        <div class="col-lg-4">
-
-            <!-- کارت اطلاعات -->
-            <div class="support-card mb-4">
-                <div class="support-card-body">
-                    <h5 class="text-light mb-3 d-flex align-items-center gap-2">
-                        <i class="bi bi-info-circle text-primary"></i>
-                        اطلاعات تیکت
-                    </h5>
-
-                    <div class="info-row">
-                        <span class="label">شماره تیکت</span>
-                        <span class="value ltr"><strong>#{{ ticket.id }}</strong></span>
-                    </div>
-
-                    <div class="info-row">
-                        <span class="label">کاربر</span>
-                        <span class="value ltr">{{ ticket.user.phone_number }}</span>
-                    </div>
-
-                    <div class="info-row">
-                        <span class="label">نام مستعار</span>
-                        <span class="value">{{ ticket.user.nickname|default:"-" }}</span>
-                    </div>
-
-                    <div class="info-row">
-                        <span class="label">دسته‌بندی</span>
-                        <span class="value">{{ ticket.category.name }}</span>
-                    </div>
-
-                    {% if ticket.title %}
-                        <div class="info-row">
-                            <span class="label">عنوان</span>
-                            <span class="value">{{ ticket.title.name }}</span>
-                        </div>
-                    {% endif %}
-
-                    {% if ticket.campaign %}
-                        <div class="info-row">
-                            <span class="label">کمپین مرتبط</span>
-                            <span class="value">{{ ticket.campaign.name|truncatechars:30 }}</span>
-                        </div>
-                    {% endif %}
-
-                    <div class="info-row">
-                        <span class="label">اولویت</span>
-                        <span class="value">
-                            <span class="support-status-badge
-                                {% if ticket.priority == 'urgent' %}bg-danger
-                                {% elif ticket.priority == 'high' %}bg-warning
-                                {% elif ticket.priority == 'medium' %}bg-info
-                                {% else %}bg-secondary{% endif %}">
-                                {{ ticket.get_priority_display }}
-                            </span>
-                        </span>
-                    </div>
-
-                    <div class="info-row">
-                        <span class="label">تاریخ ایجاد</span>
-                        <span class="value ltr">{{ ticket.created_at|date:"Y/m/d H:i" }}</span>
-                    </div>
-
-                    <div class="info-row">
-                        <span class="label">آخرین بروزرسانی</span>
-                        <span class="value ltr">{{ ticket.updated_at|date:"Y/m/d H:i" }}</span>
-                    </div>
-
-                    {% if ticket.closed_at %}
-                        <div class="info-row">
-                            <span class="label">تاریخ بسته شدن</span>
-                            <span class="value ltr">{{ ticket.closed_at|date:"Y/m/d H:i" }}</span>
-                        </div>
-                    {% endif %}
+<div class="sp-card mb-4">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-chat-dots"></i> تاریخچه پیام‌ها</h2><span class="sp-badge is-warning">{{ ticket.get_status_display }}</span></div>
+    <div class="sp-scroll">
+        {% for msg in messages %}
+            <div class="p-3 mb-2 rounded-3 {% if msg.is_admin_reply %}bg-primary bg-opacity-10 border border-primary border-opacity-25{% else %}bg-dark border border-light border-opacity-10{% endif %}">
+                <div class="d-flex justify-content-between small mb-1">
+                    <strong class="text-white">{{ msg.sender.nickname|default:msg.sender.phone_number }}{% if msg.is_admin_reply %} (پشتیبانی){% endif %}</strong>
+                    <span class="text-white-50">{{ msg.created_at|jformat:"%Y/%m/%d %H:%M" }}</span>
                 </div>
+                <div class="small text-white-50" style="white-space: pre-line;">{{ msg.message }}</div>
             </div>
-
-            <!-- آمار سریع -->
-            <div class="support-card">
-                <div class="support-card-body">
-                    <h5 class="text-light mb-3 d-flex align-items-center gap-2">
-                        <i class="bi bi-bar-chart text-primary"></i>
-                        آمار تیکت
-                    </h5>
-                    <div class="row g-2">
-                        <div class="col-6">
-                            <div class="stat-box">
-                                <div class="number text-primary">{{ ticket.messages_count }}</div>
-                                <div class="label">کل پیام‌ها</div>
-                            </div>
-                        </div>
-                        <div class="col-6">
-                            <div class="stat-box">
-                                <div class="number text-warning">{{ ticket.unread_messages_count }}</div>
-                                <div class="label">خوانده نشده</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- ستون دوم: پیام‌ها -->
-        <!-- ============================================================ -->
-        <div class="col-lg-8">
-
-            <!-- پیام‌ها -->
-            <div class="support-card">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-chat-dots"></i>
-                            گفتگو
-                        </span>
-                        <span class="badge-count">{{ messages|length }} پیام</span>
-                    </div>
-
-                    <div class="messages-container">
-                        {% for msg in messages %}
-                            <div class="message-bubble {% if msg.is_admin_reply %}message-admin{% else %}message-user{% endif %}">
-                                <div class="message-header">
-                                    <div class="message-sender">
-                                        {% if msg.is_admin_reply %}
-                                            <div class="message-avatar message-avatar-admin">
-                                                <i class="bi bi-shield-check"></i>
-                                            </div>
-                                        {% else %}
-                                            <div class="message-avatar message-avatar-user">
-                                                <i class="bi bi-person"></i>
-                                            </div>
-                                        {% endif %}
-                                        <div>
-                                            <div class="message-name">
-                                                {% if msg.is_admin_reply %}
-                                                    پشتیبانی
-                                                {% else %}
-                                                    {{ msg.sender.phone_number }}
-                                                {% endif %}
-                                            </div>
-                                            <div class="message-time">
-                                                {{ msg.created_at|date:"Y/m/d H:i" }}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="message-body">
-                                    {{ msg.message|linebreaks }}
-                                </div>
-
-                                {% if msg.attachments.exists %}
-                                    <div class="message-attachments">
-                                        {% for att in msg.attachments.all %}
-                                            <a href="{{ att.file.url }}"
-                                               target="_blank"
-                                               class="file-item">
-                                                <i class="bi bi-paperclip"></i>
-                                                {{ att.file_name }}
-                                                <span class="text-muted">({{ att.file_size_display }})</span>
-                                            </a>
-                                        {% endfor %}
-                                    </div>
-                                {% endif %}
-                            </div>
-                        {% empty %}
-                            <div class="support-empty">
-                                <i class="bi bi-chat-dots"></i>
-                                <p>هنوز پیامی در این تیکت ثبت نشده است.</p>
-                            </div>
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
-
-            <!-- فرم پاسخ -->
-            {% if ticket.status != 'closed' %}
-                <div class="support-card mt-4">
-                    <div class="support-card-body">
-                        <div class="section-header">
-                            <span class="title">
-                                <i class="bi bi-pencil-square"></i>
-                                پاسخ به تیکت
-                            </span>
-                        </div>
-
-                        <form method="post"
-                              action="{% url 'support:ticket_reply' ticket.pk %}"
-                              enctype="multipart/form-data">
-                            {% csrf_token %}
-
-                            <div class="mb-3">
-                                <textarea name="message"
-                                          rows="5"
-                                          class="form-control bg-dark text-light border-light"
-                                          placeholder="متن پاسخ خود را وارد کنید..."
-                                          required></textarea>
-                            </div>
-
-                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                <small class="text-muted">
-                                    <i class="bi bi-info-circle me-1"></i>
-                                    پاسخ شما به عنوان «پشتیبانی» ارسال خواهد شد.
-                                </small>
-                                <button type="submit" class="btn btn-success rounded-pill px-4">
-                                    <i class="bi bi-send me-1"></i> ارسال پاسخ
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            {% else %}
-                <div class="support-card mt-4">
-                    <div class="support-card-body text-center py-4">
-                        <i class="bi bi-lock-fill fs-2 text-muted d-block mb-2"></i>
-                        <p class="text-muted mb-0">
-                            این تیکت بسته شده است و امکان ارسال پاسخ وجود ندارد.
-                        </p>
-                    </div>
-                </div>
-            {% endif %}
-
-        </div>
-
+        {% empty %}
+            <p class="text-white-50 text-center py-4 mb-0">پیامی ثبت نشده است.</p>
+        {% endfor %}
     </div>
+</div>
 
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-reply-fill"></i> ارسال پاسخ پشتیبانی</h2></div>
+    <form method="post" action="{% url 'support:ticket_reply' ticket.pk %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="mb-3">{{ form.message }}</div>
+        <button type="submit" class="sp-btn is-primary"><i class="bi bi-send-fill"></i> ثبت و ارسال پاسخ</button>
+    </form>
+</div>
 {% endblock %}

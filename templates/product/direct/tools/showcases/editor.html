@@ -1,0 +1,336 @@
+{% extends "product/direct/base.html" %}
+{% load static %}
+
+{% block title %}{% if editing %}ویرایش ویترین{% else %}ساخت ویترین جدید{% endif %} | وین دایرکت{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/showcases.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb breadcrumb-light mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'direct:asset_list' 'showcases' %}">ویترین‌ساز</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{% if editing %}ویرایش ویترین{% else %}ساخت ویترین جدید{% endif %}</li>
+        </ol>
+    </nav>
+
+    <header class="wd-page-header wd-reveal">
+        <div class="wd-page-header-main">
+            <span class="wd-header-icon"><i class="bi bi-collection-play"></i></span>
+            <div>
+                <h1 class="wd-page-title">{% if editing %}ویرایش ویترین{% else %}استودیوی ویترین‌ساز{% endif %}</h1>
+                <p class="wd-page-subtitle">تا {{ max_cards }} کارت اسلایدی با تصویر، عنوان، توضیح کوتاه و حداکثر {{ max_buttons }} دکمه در هر کارت طراحی کنید.</p>
+            </div>
+        </div>
+        <div class="wd-header-actions">
+            <a href="{% url 'direct:asset_list' 'showcases' %}" class="btn btn-wd-ghost">
+                <i class="bi bi-arrow-right me-1"></i> بازگشت به لیست
+            </a>
+        </div>
+    </header>
+    {% include "product/direct/partials/guide_box.html" with guide_key="showcase_editor" guide_title="راهنمای طراحی کارت‌های ویترین" guide_summary="نکات تصویر مربعی ۱:۱، دکمه‌ها و چیدمان اسلایدها" step1_title="تصویر مربعی ۱:۱ خودکار" step1_text="تصاویر شما پیش از بارگذاری به‌صورت خودکار با نسبت ۱:۱ برش می‌خورند تا در دایرکت کشیده نشوند." step2_title="تا ۱۰ کارت و ۳ دکمه در هر کارت" step2_text="برای هر کارت عنوان، توضیح کوتاه و تا ۳ دکمه لینک‌دار (سفارش/سایت) یا تعاملی تعریف کنید." step3_title="جابه‌جایی ترتیب اسلایدها" step3_text="کارت‌ها را با دستگیره کنار هر ردیف بکشید و نتیجه را زنده در پیش‌نمایش ورق بزنید." %}
+
+
+    {% if error_message %}
+    <div class="alert alert-danger d-flex align-items-center gap-2 mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>{{ error_message }}</span>
+    </div>
+    {% endif %}
+
+    {% if not connections %}
+    <div class="wd-empty-state wd-reveal">
+        <div class="wd-empty-icon"><i class="bi bi-instagram"></i></div>
+        <h3>هیچ پیج متصلی یافت نشد</h3>
+        <p>برای ساخت ویترین ابتدا باید حداقل یک پیج اینستاگرام را به وین دایرکت متصل کنید.</p>
+        <a href="{% url 'direct:connections' %}" class="btn btn-wd-primary">
+            <i class="bi bi-plug me-1"></i> اتصال پیج اینستاگرام
+        </a>
+    </div>
+    {% else %}
+    <form method="post" id="wdShowcaseForm"
+          data-upload-url="{% url 'direct:upload_media' %}"
+          data-delete-url-tpl="{% url 'direct:delete_media' 0 %}"
+          data-max-cards="{{ max_cards }}"
+          data-max-buttons="{{ max_buttons }}"
+          novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="cards_json" id="wdScCardsJson">
+        <input type="hidden" name="connection" id="wdScConnection" value="{% if single_connection %}{{ single_connection.pk }}{% else %}{{ selected_conn_id|default:'' }}{% endif %}">
+
+        <div class="wd-studio-grid">
+            <!-- Editor Column -->
+            <div class="wd-studio-main">
+                <!-- Basic Info Card -->
+                <section class="wd-panel wd-reveal">
+                    <div class="wd-panel-head">
+                        <div class="wd-panel-title">
+                            <i class="bi bi-sliders"></i>
+                            <span>تنظیمات پایه ویترین</span>
+                        </div>
+                        {% if single_connection %}
+                        <span class="wd-selected-page-pill">
+                            <i class="bi bi-instagram"></i>
+                            <span>@{{ single_connection.username }}</span>
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-12 {% if not single_connection %}col-md-7{% endif %}">
+                            <label for="wdScName" class="form-label">نام ویترین <span class="text-danger">*</span></label>
+                            <input type="text" id="wdScName" name="name" value="{{ name_val }}" class="form-control" maxlength="120" placeholder="مثلاً: کالکشن پاییزه، لیست دوره‌های آموزشی" required>
+                            <div class="form-text">این نام فقط برای مدیریت داخلی شما نمایش داده می‌شود.</div>
+                        </div>
+
+                        {% if not single_connection %}
+                        <div class="col-12 col-md-5">
+                            <label class="form-label">پیج اینستاگرام <span class="text-danger">*</span></label>
+                            <div class="wd-page-picker-trigger" id="wdScPageTriggerWrap">
+                                <div class="wd-page-picked-box d-none" id="wdScPickedBox">
+                                    <div class="wd-page-picked-info">
+                                        <span class="wd-page-avatar" id="wdScPickedAvatar"><i class="bi bi-instagram"></i></span>
+                                        <div>
+                                            <div class="wd-page-picked-name" id="wdScPickedName">—</div>
+                                            <div class="wd-page-picked-sub">پیج متصل انتخاب‌شده</div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-wd-ghost btn-sm" data-bs-toggle="modal" data-bs-target="#wdScPagePickerModal">
+                                        تغییر پیج
+                                    </button>
+                                </div>
+                                <button type="button" class="btn btn-wd-outline-picker w-100" id="wdScPickPageBtn" data-bs-toggle="modal" data-bs-target="#wdScPagePickerModal">
+                                    <i class="bi bi-instagram me-2"></i> انتخاب پیج اینستاگرام
+                                </button>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </section>
+
+                <!-- Cards Builder Section -->
+                <section class="wd-panel wd-reveal">
+                    <div class="wd-panel-head">
+                        <div class="wd-panel-title">
+                            <i class="bi bi-layers"></i>
+                            <span>کارت‌های اسلایدی ویترین</span>
+                            <span class="wd-count-chip" id="wdScCountBadge">۰ / {{ max_cards }}</span>
+                        </div>
+                        <button type="button" class="btn btn-wd-primary btn-sm" id="wdScAddCardBtn">
+                            <i class="bi bi-plus-lg me-1"></i> افزودن کارت جدید
+                        </button>
+                    </div>
+
+                    <p class="wd-panel-hint">
+                        <i class="bi bi-info-circle me-1"></i>
+                        کارت‌ها دقیقاً به همین ترتیب به صورت اسلاید افقی (Carousel) در دایرکت کاربر ارسال می‌شوند.
+                    </p>
+
+                    <div id="wdScCardsList" class="wd-sc-cards-list"></div>
+
+                    <div id="wdScEmptyCards" class="wd-sc-empty-box">
+                        <i class="bi bi-card-image"></i>
+                        <h4>هنوز کارتی اضافه نشده است</h4>
+                        <p>روی دکمه «افزودن کارت جدید» بزنید و اولین کارت محصول یا خدمت خود را بسازید.</p>
+                        <button type="button" class="btn btn-wd-primary btn-sm" id="wdScAddFirstBtn">
+                            <i class="bi bi-plus-lg me-1"></i> ساخت اولین کارت
+                        </button>
+                    </div>
+                </section>
+
+                <div class="wd-studio-submit-bar wd-reveal">
+                    <a href="{% url 'direct:asset_list' 'showcases' %}" class="btn btn-wd-ghost">انصراف</a>
+                    <button type="submit" class="btn btn-wd-primary btn-lg" id="wdScSaveBtn">
+                        <i class="bi bi-check2-circle me-1"></i>
+                        {% if editing %}ذخیره تغییرات ویترین{% else %}ساخت و ذخیره ویترین{% endif %}
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sticky Live Preview Column -->
+            <aside class="wd-studio-preview wd-reveal">
+                <div class="wd-phone-frame">
+                    <div class="wd-phone-notch"></div>
+                    <div class="wd-phone-header">
+                        <span class="wd-phone-avatar" id="wdPreviewAvatar"><i class="bi bi-instagram"></i></span>
+                        <div class="wd-phone-peer">
+                            <strong id="wdPreviewUsername">{% if single_connection %}{{ single_connection.username }}{% else %}instagram_page{% endif %}</strong>
+                            <span>پیش‌نمایش زنده دایرکت</span>
+                        </div>
+                        <i class="bi bi-camera-video wd-phone-hdr-ico"></i>
+                    </div>
+                    <div class="wd-phone-body">
+                        <div class="wd-phone-time">هم‌اکنون</div>
+                        <div class="wd-carousel-stage" id="wdPreviewCarousel">
+                            <div class="wd-carousel-empty">
+                                <i class="bi bi-images"></i>
+                                <span>با افزودن کارت‌ها، پیش‌نمایش اسلایدی اینجا نمایش داده می‌شود</span>
+                            </div>
+                        </div>
+                        <div class="wd-carousel-nav d-none" id="wdPreviewNav">
+                            <button type="button" class="wd-carousel-arrow" id="wdPreviewPrev" aria-label="کارت قبلی">
+                                <i class="bi bi-chevron-right"></i>
+                            </button>
+                            <div class="wd-carousel-dots" id="wdPreviewDots"></div>
+                            <button type="button" class="wd-carousel-arrow" id="wdPreviewNext" aria-label="کارت بعدی">
+                                <i class="bi bi-chevron-left"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="wd-phone-footer">
+                        <span class="wd-phone-input-fake">پیام بنویسید...</span>
+                        <i class="bi bi-mic"></i>
+                        <i class="bi bi-image"></i>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </form>
+    {% endif %}
+</div>
+
+<!-- JSON payloads -->
+<script id="wdScExistingCards" type="application/json">{{ existing_cards_json|safe }}</script>
+<script id="wdScConnectionsMeta" type="application/json">{{ connections_meta_json|safe }}</script>
+{% endblock %}
+
+{% block modals %}
+{% if connections and not single_connection %}
+<!-- Visual Page Picker Modal -->
+<div class="modal fade wd-modal" id="wdScPagePickerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-instagram me-2"></i>انتخاب پیج اینستاگرام</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+                <p class="wd-modal-lead">ویترین به کدام پیج متصل شود؟ روی کارت پیج مورد نظر کلیک کنید.</p>
+                <div class="wd-page-cards-grid">
+                    {% for conn in connections %}
+                    <button type="button" class="wd-page-choice-card" data-pick-conn="{{ conn.pk }}">
+                        <span class="wd-page-choice-avatar">
+                            {% if conn.profile_picture %}
+                            <img src="{{ conn.profile_picture.url }}" alt="{{ conn.username }}">
+                            {% else %}
+                            <i class="bi bi-instagram"></i>
+                            {% endif %}
+                        </span>
+                        <span class="wd-page-choice-meta">
+                            <strong>@{{ conn.username }}</strong>
+                            <small><i class="bi bi-check-circle-fill text-success me-1"></i>متصل و آماده</small>
+                        </span>
+                        <i class="bi bi-check-circle-fill wd-page-choice-check"></i>
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Redesigned Card Editor Modal -->
+<div class="modal fade wd-modal" id="wdScCardModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="wdScCardModalTitle"><i class="bi bi-card-heading me-2"></i>افزودن کارت ویترین</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger d-none mb-3" id="wdScModalError"></div>
+
+                <!-- Drag & Drop Image Uploader -->
+                <div class="wd-field-block mb-4">
+                    <label class="form-label d-flex justify-content-between align-items-center">
+                        <span>تصویر کارت <small class="text-muted fw-normal">(اختیاری — فقط PNG یا JPG، حداکثر ۸ مگابایت)</small></span>
+                    </label>
+
+                    <div class="wd-dropzone" id="wdScDropzone">
+                        <input type="file" id="wdScFileInput" class="d-none" accept=".png,.jpg,.jpeg,image/png,image/jpeg">
+                        <div class="wd-dropzone-idle" id="wdScDropIdle">
+                            <span class="wd-dropzone-icon"><i class="bi bi-cloud-arrow-up"></i></span>
+                            <div class="wd-dropzone-title">تصویر را اینجا بکشید و رها کنید یا کلیک کنید</div>
+                            <div class="wd-dropzone-sub">فقط یک تصویر با فرمت PNG یا JPG (حداکثر ۸ مگابایت) — ذخیره امن در فضای ابری وین دایرکت</div>
+                        </div>
+
+                        <div class="wd-dropzone-progress d-none" id="wdScDropProgress">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="small"><i class="bi bi-cloud-upload me-1"></i>در حال آپلود تصویر به فضای ابری...</span>
+                                <span class="small fw-semibold" id="wdScProgressPct">۰٪</span>
+                            </div>
+                            <div class="progress wd-upload-bar">
+                                <div class="progress-bar" id="wdScProgressBar" role="progressbar"></div>
+                            </div>
+                        </div>
+
+                        <div class="wd-dropzone-preview d-none" id="wdScDropPreview">
+                            <img src="" alt="پیش‌نمایش تصویر کارت" id="wdScPreviewImg">
+                            <div class="wd-dropzone-preview-bar">
+                                <span class="wd-dropzone-filename" id="wdScFileName">image.jpg</span>
+                                <button type="button" class="btn btn-wd-danger-ghost btn-sm" id="wdScRemoveImgBtn">
+                                    <i class="bi bi-trash3 me-1"></i> حذف تصویر
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Title & Subtitle with clear explanations -->
+                <div class="row g-3 mb-4">
+                    <div class="col-12">
+                        <label for="wdScCardTitle" class="form-label d-flex justify-content-between">
+                            <span>عنوان کارت (تیتر اصلی) <span class="text-danger">*</span></span>
+                            <span class="wd-char-counter" id="wdScTitleCount">0 / 80</span>
+                        </label>
+                        <input type="text" id="wdScCardTitle" class="form-control" maxlength="80" placeholder="مثلاً: کفش ورزشی نایک ایرمکس">
+                        <div class="form-text">
+                            <i class="bi bi-lightbulb me-1"></i>
+                            <strong>عنوان کارت</strong> با فونت درشت و پررنگ دقیقاً زیر عکس نمایش داده می‌شود (مثل نام محصول، پکیج یا خدمت).
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label for="wdScCardSubtitle" class="form-label d-flex justify-content-between">
+                            <span>توضیح کوتاه / زیرعنوان <small class="text-muted fw-normal">(اختیاری)</small></span>
+                            <span class="wd-char-counter" id="wdScSubCount">0 / 80</span>
+                        </label>
+                        <input type="text" id="wdScCardSubtitle" class="form-control" maxlength="80" placeholder="مثلاً: قیمت ۲,۴۵۰,۰۰۰ تومان — ارسال رایگان به سراسر کشور">
+                        <div class="form-text">
+                            <i class="bi bi-lightbulb me-1"></i>
+                            <strong>توضیح کوتاه</strong> با رنگ ملایم‌تر زیر عنوان قرار می‌گیرد؛ بهترین جا برای قیمت، تخفیف یا ویژگی کلیدی است.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Buttons Builder -->
+                <div class="wd-buttons-section">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div>
+                            <label class="form-label mb-0">دکمه‌های کارت</label>
+                            <div class="form-text mt-0">تا {{ max_buttons }} دکمه (لینک خرید، مشاهده جزئیات یا دکمه متنی) به زیر کارت اضافه کنید.</div>
+                        </div>
+                        <button type="button" class="btn btn-wd-ghost btn-sm" id="wdScAddBtnRow">
+                            <i class="bi bi-plus-lg me-1"></i> افزودن دکمه
+                        </button>
+                    </div>
+                    <div id="wdScButtonsContainer" class="wd-btn-rows"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-wd-ghost" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" class="btn btn-wd-primary" id="wdScModalSaveBtn">
+                    <i class="bi bi-check2 me-1"></i> ثبت کارت در ویترین
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'direct/js/showcases.js' %}"></script>
+{% endblock %}

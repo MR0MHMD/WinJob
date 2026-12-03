@@ -260,29 +260,40 @@
                             <tr>
                                 <th style="width:5%;">ردیف</th>
                                 <th style="width:45%;">شرح</th>
-                                <th style="width:12%;">مبلغ پایه (ریال)</th>
+                                <th style="width:13%;">مبلغ پایه (ریال)</th>
                                 <th style="width:12%;">تخفیف (ریال)</th>
-                                <th style="width:12%;">پس از تخفیف</th>
-                                <th style="width:14%;">جمع کل (ریال)</th>
+                                <th style="width:12%;">پس از تخفیف (ریال)</th>
+                                <th style="width:13%;">جمع کل (ریال)</th>
                             </tr>
                             </thead>
                             <tbody>
+                            {% for item in windirect_items %}
                             <tr>
-                                <td>۱</td>
+                                <td>{{ item.row_num }}</td>
                                 <td class="text-right">
-                                    <strong>اشتراک {{ quote.plan_name }}</strong>
-                                    <span class="sub-text">
-                                        {{ order.get_kind_display }} ·
-                                        مدت: {{ order.offer.get_duration_days_display }} ·
-                                        سقف {{ quote.capabilities.max_pages }} پیج
-                                    </span>
-                                    <span class="sub-text">
-                                        امکانات:
-                                        {% if quote.capabilities.smart_comments %}کامنت هوشمند{% endif %}
-                                        {% if quote.capabilities.smart_direct %} · دایرکت هوشمند{% endif %}
-                                        {% if quote.capabilities.showcases %} · ویترین‌ساز{% endif %}
-                                        {% if quote.capabilities.forms %} · فرم‌ساز{% endif %}
-                                    </span>
+                                    <strong>{{ item.title }}</strong>
+                                    {% if item.subtitle %}
+                                        <span class="sub-text">{{ item.subtitle }}</span>
+                                    {% endif %}
+                                    {% if item.tier == 'economy' or item.tier == 'pro' %}
+                                        <span class="sub-text">امکانات: کامنت هوشمند · دایرکت هوشمند · ویترین‌ساز · فرم‌ساز</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ item.base_rial|floatformat:0|intcomma }}</td>
+                                <td>
+                                    {% if item.discount_rial > 0 %}
+                                        <span class="discount-text">-{{ item.discount_rial|floatformat:0|intcomma }}</span>
+                                    {% else %}
+                                        ۰
+                                    {% endif %}
+                                </td>
+                                <td>{{ item.after_discount_rial|floatformat:0|intcomma }}</td>
+                                <td>{{ item.total_rial|floatformat:0|intcomma }}</td>
+                            </tr>
+                            {% endfor %}
+                            <tr class="summary-row">
+                                <td colspan="2" style="text-align: center;">
+                                    <span>جمع اقلام (قبل از مالیات):</span>
                                 </td>
                                 <td>{{ base_plan_cost_rial|floatformat:0|intcomma }}</td>
                                 <td>
@@ -293,11 +304,11 @@
                                     {% endif %}
                                 </td>
                                 <td>{{ plan_cost_rial|floatformat:0|intcomma }}</td>
-                                <td>{{ payable_amount_rial|floatformat:0|intcomma }}</td>
+                                <td>{{ plan_cost_rial|floatformat:0|intcomma }}</td>
                             </tr>
                             <tr class="summary-row">
                                 <td colspan="5" style="text-align: center; padding-left: 15px;">
-                                    <span>مالیات بر ارزش افزوده:</span>
+                                    <span>مالیات بر ارزش افزوده (۱۰٪):</span>
                                 </td>
                                 <td>{{ plan_vat_rial|floatformat:0|intcomma }}</td>
                             </tr>

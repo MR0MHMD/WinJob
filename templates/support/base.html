@@ -1,0 +1,154 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{% block title %}مرکز فرماندهی وینجاب{% endblock %} | پنل مدیریت وینجاب</title>
+    <link rel="icon" type="image/webp" sizes="32x32" href="{% static 'finder/img/icons/favicon.ico' %}">
+    <link rel="stylesheet" href="{% static 'finder/css/theme.min.css' %}">
+    <link rel="stylesheet" href="{% static 'finder/css/bootstrap-icons.css' %}">
+    <link rel="stylesheet" href="{% static 'support/css/support_v2.css' %}?v=20261209">
+    {% block extra_head %}{% endblock %}
+    {% block extra_style %}{% endblock %}
+</head>
+<body class="sp-body">
+<div class="sp-shell" id="spShell">
+    {# سایدبار اختصاصی لاین فعال (قابل باز و بسته شدن در دسکتاپ و موبایل) #}
+    <aside class="sp-sidebar" id="spSidebar">
+        <div class="sp-sidebar-head">
+            <div class="sp-line-badge">
+                <span class="sp-line-ico is-{{ support_active_line.accent|default:'brand' }}">
+                    <i class="bi {{ support_active_line.icon|default:'bi-grid-1x2-fill' }}"></i>
+                </span>
+                <div class="min-w-0">
+                    <div class="sp-line-title">{{ support_active_line.title|default:"دفتر مرکزی" }}</div>
+                    <div class="sp-line-sub">{{ support_active_line.subtitle|default:"مرکز فرماندهی وینجاب" }}</div>
+                </div>
+            </div>
+            <button type="button" class="sp-icon-btn d-lg-none" id="spSidebarClose" aria-label="بستن منو">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        <nav class="sp-sidebar-nav" aria-label="منوی لاین فعال">
+            {# سوئیچ سریع لاین‌ها فقط داخل آف‌کنواس موبایل (برای خلوت ماندن هدر موبایل) #}
+            {% if support_line_switcher|length > 1 %}
+                <div class="sp-nav-group d-lg-none">
+                    <div class="sp-nav-label">سوئیچ سریع لاین‌ها</div>
+                    <div class="sp-mobile-lines">
+                        {% for line in support_line_switcher %}
+                            <a href="{% url line.url_name %}"
+                               class="sp-mobile-line-pill {% if line.key == support_active_line.key %}active{% endif %}">
+                                <i class="bi {{ line.icon }}"></i>
+                                <span>{{ line.title }}</span>
+                            </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            {% with current_url=request.resolver_match.url_name %}
+                {% for grp in support_sidebar_groups %}
+                    <div class="sp-nav-group">
+                        <div class="sp-nav-label">{{ grp.label }}</div>
+                        <ul class="sp-nav-list">
+                            {% for item in grp.items %}
+                                <li>
+                                    <a href="{% url item.url_name %}"
+                                       class="sp-nav-link {% if item.match == current_url or item.match in current_url %}active{% endif %}">
+                                        <i class="bi {{ item.icon }}"></i>
+                                        <span>{{ item.title }}</span>
+                                    </a>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endfor %}
+            {% endwith %}
+        </nav>
+
+        {# فوتر سایدبار با عکس پروفایل واقعی کاربر #}
+        <div class="sp-sidebar-foot">
+            <div class="sp-user-chip">
+                <span class="sp-user-dot">
+                    {% if request.user.avatar %}
+                        <img src="{{ request.user.avatar.url }}" alt="{{ request.user.nickname|default:request.user.phone_number }}" class="sp-user-avatar">
+                    {% else %}
+                        <i class="bi bi-person-fill"></i>
+                    {% endif %}
+                </span>
+                <div class="min-w-0">
+                    <div class="sp-user-name">{{ request.user.nickname|default:request.user.phone_number }}</div>
+                    <div class="sp-user-role">{{ support_user_role_label }}</div>
+                </div>
+            </div>
+            <a href="{% url 'accounts:dashboard_router' %}" class="sp-icon-btn" title="بازگشت به میز کار">
+                <i class="bi bi-box-arrow-left"></i>
+            </a>
+        </div>
+    </aside>
+
+    <div class="sp-backdrop" id="spBackdrop"></div>
+
+    {# محتوای اصلی + هدر هوشمند دسکتاپ/موبایل #}
+    <div class="sp-main">
+        <header class="sp-topbar">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                {# دکمه باز و بسته کردن سایدبار در موبایل #}
+                <button type="button" class="sp-icon-btn d-lg-none" id="spSidebarToggle" aria-label="باز کردن منو">
+                    <i class="bi bi-list"></i>
+                </button>
+                {# دکمه باز و بسته کردن سایدبار در دسکتاپ #}
+                <button type="button" class="sp-icon-btn d-none d-lg-grid" id="spDesktopCollapse" title="باز/بسته کردن سایدبار" aria-label="باز/بسته کردن سایدبار">
+                    <i class="bi bi-layout-sidebar-inset-reverse"></i>
+                </button>
+
+                {# عنوان خلوت لاین فعال فقط در موبایل (بدون ۵ تب شلوغ!) #}
+                <div class="sp-mobile-title d-flex d-lg-none align-items-center gap-2 min-w-0">
+                    <i class="bi {{ support_active_line.icon|default:'bi-grid-1x2-fill' }} text-warning"></i>
+                    <span class="text-truncate fw-bold">{{ support_active_line.title|default:"دفتر مرکزی" }}</span>
+                </div>
+
+                {# تب‌های ۵ لاین فقط در دسکتاپ #}
+                <div class="sp-line-tabs d-none d-lg-flex">
+                    {% for line in support_line_switcher %}
+                        <a href="{% url line.url_name %}"
+                           class="sp-line-tab {% if line.key == support_active_line.key %}active{% endif %}">
+                            <i class="bi {{ line.icon }}"></i>
+                            <span>{{ line.title }}</span>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="sp-topbar-actions">
+                <a href="{% url 'core:home' %}" class="sp-icon-btn" title="صفحه اصلی سایت">
+                    <i class="bi bi-house-door"></i>
+                </a>
+                <a href="{% url 'accounts:logout' %}" class="sp-icon-btn" title="خروج">
+                    <i class="bi bi-box-arrow-right"></i>
+                </a>
+            </div>
+        </header>
+
+        <main class="sp-content">
+            {% if messages %}
+                <div class="mb-3">
+                    {% for message in messages %}
+                        <div class="alert alert-{{ message.tags|default:'info' }} rounded-3 py-2 px-3 mb-2">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<script src="{% static 'finder/vendor/bootstrap/dist/js/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'finder/vendor/chart/dict/chart.umd.min.js' %}"></script>
+<script src="{% static 'support/js/support_v2.js' %}?v=20261209"></script>
+{% block extra_js %}{% endblock %}
+{% block script %}{% endblock %}
+</body>
+</html>

@@ -135,11 +135,7 @@ class LoginForm(forms.Form):
 
 
 class RegistrationForm(forms.Form):
-    ROLE_CHOICES = (
-        ("advertiser", "تبلیغ دهنده"),
-        ("influencer", "ناشر"),
-        ("team_member", "تیم تولید محتوا"),
-    )
+    """فرم ثبت‌نام یکپارچه و سریع وینجاب (بدون اجبار انتخاب نقش وین ادز/وین مدیا)."""
 
     phone_number = forms.CharField(
         max_length=11,
@@ -153,53 +149,23 @@ class RegistrationForm(forms.Form):
         max_length=50,
         widget=forms.TextInput(attrs={
             'class': 'form-control form-control-light',
-            'placeholder': 'نام مستعار',
-        })
-    )
-
-    role = forms.ChoiceField(
-        choices=ROLE_CHOICES,
-        widget=forms.Select(attrs={
-            'class': 'form-select form-select-light',
-            'id': 'role-select'
+            'placeholder': 'نام یا نام مستعار شما',
         })
     )
 
     password = forms.CharField(
+        min_length=6,
         widget=forms.PasswordInput(attrs={
-            'class': 'form-control form-control-light'
+            'class': 'form-control form-control-light',
+            'placeholder': 'حداقل ۶ کاراکتر',
         })
     )
 
     password_confirm = forms.CharField(
+        min_length=6,
         widget=forms.PasswordInput(attrs={
-            'class': 'form-control form-control-light'
-        })
-    )
-
-    team_slug = forms.CharField(
-        required=False,
-        widget=forms.TextInput(attrs={
             'class': 'form-control form-control-light',
-            'placeholder': 'شناسه تیم را وارد کنید',
-            'id': 'id_team_slug'
-        })
-    )
-
-    create_new_team = forms.BooleanField(
-        required=False,
-        widget=forms.CheckboxInput(attrs={
-            'class': 'form-check-input',
-            'id': 'create-new-team'
-        })
-    )
-
-    team_name = forms.CharField(
-        required=False,
-        widget=forms.TextInput(attrs={
-            'class': 'form-control form-control-light',
-            'placeholder': 'نام تیم جدید',
-            'id': 'id_team_name'
+            'placeholder': 'تکرار رمز عبور',
         })
     )
 
@@ -207,26 +173,8 @@ class RegistrationForm(forms.Form):
         cleaned_data = super().clean()
         password = cleaned_data.get("password")
         confirm = cleaned_data.get("password_confirm")
-        role = cleaned_data.get("role")
-        team_slug = cleaned_data.get("team_slug")
-        create_new_team = cleaned_data.get("create_new_team")
-        team_name = cleaned_data.get("team_name")
-
-        if password != confirm:
+        if password and confirm and password != confirm:
             raise forms.ValidationError("رمز عبور و تایید آن یکسان نیست")
-
-        if role == "team_member":
-            if not create_new_team and not team_slug:
-                raise forms.ValidationError("لطفاً شناسه تیم را وارد کنید یا گزینه ساخت تیم جدید را انتخاب کنید")
-
-            if create_new_team and not team_name:
-                raise forms.ValidationError("لطفاً نام تیم جدید را وارد کنید")
-
-            if not create_new_team and team_slug:
-                from content_team.models import ContentTeam
-                if not ContentTeam.objects.filter(slug=team_slug, is_active=True).exists():
-                    raise forms.ValidationError("تیم مورد نظر یافت نشد")
-
         return cleaned_data
 
     def clean_phone_number(self):

@@ -1,0 +1,41 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}جزئیات قانون {{ automation.name }}{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-lightning-charge-fill"></i> {{ automation.name }}</h1>
+        <div class="small text-white-50 mt-1">پیج: <a href="{% url 'support:windirect_page_detail' automation.connection.pk %}" class="text-warning text-decoration-none">@{{ automation.connection.username }}</a> • {{ automation.get_target_type_display }} • {{ automation.get_reply_channel_display }}</div>
+    </div>
+    <a href="{% url 'support:windirect_automations' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وضعیت قانون</div><div class="mt-2"><span class="sp-badge {% if automation.is_active %}is-success{% else %}is-muted{% endif %}"><span class="sp-badge-dot"></span>{% if automation.is_active %}فعال{% else %}غیرفعال{% endif %}</span></div></div></div>
+    <div class="col-md-4"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">کلمات کلیدی</div><div class="mt-2 d-flex flex-wrap gap-1">{% for kw in automation.keywords.all %}<span class="sp-badge is-info">{{ kw.word }}</span>{% empty %}<span class="text-white-50 small">همه کامنت‌ها</span>{% endfor %}</div></div></div>
+    <div class="col-md-4"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">آیتم‌های پاسخ دایرکت</div><div class="sp-kpi-val mt-1">{{ automation.response_items.count }} آیتم</div></div></div>
+</div>
+
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-activity"></i> ۳۰ اجرای اخیر این قانون</h2></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>وضعیت</th><th>خلاصه نتیجه</th><th>زمان</th><th>لاگ کامل</th></tr></thead>
+            <tbody>
+                {% for ex in executions %}
+                    <tr>
+                        <td><span class="sp-badge {% if ex.status == 'sent' %}is-success{% elif ex.status == 'failed' %}is-danger{% else %}is-muted{% endif %}">{{ ex.get_status_display }}</span></td>
+                        <td class="small text-white-50">{{ ex.summary_text }}</td>
+                        <td class="small text-white-50">{{ ex.created_at|jformat:"%Y/%m/%d %H:%M" }}</td>
+                        <td><a href="{% url 'support:windirect_execution_detail' ex.pk %}" class="sp-btn"><i class="bi bi-code-square"></i> مشاهده JSON</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="4" class="text-center text-white-50 py-4">اجرایی ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

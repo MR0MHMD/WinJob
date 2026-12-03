@@ -15,9 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 def _check_access(user):
-    is_influencer = hasattr(user, 'influencer_profile') and user.influencer_profile.is_active
-    is_team_member = hasattr(user, 'team_member') and user.team_member.is_active
-    return is_influencer or is_team_member
+    return bool(getattr(user, 'can_withdraw_wallet', False))
 
 
 @login_required

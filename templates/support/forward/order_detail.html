@@ -1,0 +1,21 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}جزئیات سفارش وین فوروارد #{{ order.pk }}{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-receipt"></i> جزئیات سفارش وین فوروارد #{{ order.pk }}</h1>
+        <div class="small text-white-50 mt-1">خریدار: {{ order.user.nickname|default:order.user.phone_number }} ({{ order.user.phone_number }})</div>
+    </div>
+    <a href="{% url 'support:forward_finance' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به مالی وین فوروارد</a>
+</div>
+
+<div class="row g-3">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وضعیت</div><div class="mt-2"><span class="sp-badge {% if order.status == 'paid' %}is-success{% else %}is-warning{% endif %}">{{ order.get_status_display }}</span></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">مبلغ قابل پرداخت</div><div class="sp-kpi-val text-success mt-1">{{ order.total_amount|intcomma }} تومان</div><div class="sp-kpi-sub">مالیات: {{ order.vat_amount|intcomma }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">توکن / مدت</div><div class="sp-kpi-val text-warning mt-1">{{ order.tokens_amount|intcomma }} توکن</div><div class="sp-kpi-sub">{{ order.duration_days }} روز</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">پلتفرم‌ها</div><div class="small text-white mt-2">{{ platforms_pretty }}</div></div></div>
+</div>
+{% endblock %}

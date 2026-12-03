@@ -1,0 +1,458 @@
+{% extends "product/direct/base.html" %}
+{% load static humanize jformat %}
+
+{% block title %}پنل بازاریابی و همکاری در فروش وین دایرکت | WinJob{% endblock %}
+{% block description %}داشبورد اختصاصی شریک تجاری و بازاریابان وین دایرکت با نمودارهای درآمد و مدیریت تیم{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/subscriptions.css' %}?v=20261203">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell wd-aff-page"
+     id="wdAffiliateRoot"
+     data-chart-url="{% url 'direct:affiliate_chart_api' %}"
+     data-is-partner="{% if is_partner %}1{% else %}0{% endif %}">
+
+    <ol class="breadcrumb breadcrumb-light mb-3">
+        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+        <li class="breadcrumb-item active" aria-current="page">پنل بازاریابی</li>
+    </ol>
+
+    {# ===== هدر استاندارد هماهنگ با تمام صفحات وین دایرکت ===== #}
+    <header class="wd-page-header wd-reveal">
+        <div class="d-flex align-items-center gap-3">
+            <div class="wd-header-icon">
+                <i class="bi {% if is_partner %}bi-trophy-fill{% else %}bi-graph-up-arrow{% endif %}"></i>
+            </div>
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <h1 class="h4 text-white fw-bold mb-0">
+                        {% if is_partner %}پنل شریک تجاری وین دایرکت{% else %}پنل بازاریابی وین دایرکت{% endif %}
+                    </h1>
+                    <span class="wd-badge {% if is_partner %}is-warning{% else %}is-violet{% endif %}">
+                        <i class="bi bi-patch-check-fill"></i> {{ referral.get_role_display }}
+                    </span>
+                </div>
+                <p class="text-muted small mb-0">
+                    {% if is_partner %}
+                        مدیریت کد معرف اختصاصی، رصد عملکرد تیم بازاریاب‌ها و گزارش دقیق پورسانت‌های مستقیم، تیمی و تمدید مادام‌العمر
+                    {% else %}
+                        مدیریت کد معرف اختصاصی، پیگیری فروش‌های موفق و گزارش پورسانت ۳۰٪ سود خالص واریزشده به کیف پول شما
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="wd-aff-wallet-pill">
+                <span class="wd-aff-wallet-label"><i class="bi bi-wallet2"></i> کیف پول:</span>
+                <strong class="wd-aff-wallet-val">{{ wallet_balance|default:0|intcomma }} <small>تومان</small></strong>
+            </div>
+            <a href="{% url 'direct:plans' %}" class="wd-btn wd-btn-glass">
+                <i class="bi bi-tags"></i> مشاهده تعرفه‌ها
+            </a>
+        </div>
+    </header>
+
+    {# ===== کارت‌های KPI هماهنگ با طراحی وین دایرکت ===== #}
+    <div class="row g-3 mb-4 wd-reveal">
+        <div class="col-sm-6 col-xl-3">
+            <div class="wd-kpi-card wd-aff-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">کل درآمد پورسانت</div>
+                    <div class="wd-kpi-value">{{ total_income|default:0|intcomma }}</div>
+                    <div class="small text-muted">تومان · واریز آنی به کیف پول</div>
+                </div>
+                <div class="wd-aff-kpi-ico is-amber"><i class="bi bi-cash-stack"></i></div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="wd-kpi-card wd-aff-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">فروش‌های موفق</div>
+                    <div class="wd-kpi-value">{{ total_sales|default:0|intcomma }}</div>
+                    <div class="small text-muted">سفارش پرداخت‌شده منتسب</div>
+                </div>
+                <div class="wd-aff-kpi-ico is-emerald"><i class="bi bi-bag-check-fill"></i></div>
+            </div>
+        </div>
+
+        {% if is_partner %}
+            <div class="col-sm-6 col-xl-3">
+                <div class="wd-kpi-card wd-aff-kpi-card">
+                    <div>
+                        <div class="wd-kpi-label">مستقیم (۵۰٪) + تیم (۲۰٪)</div>
+                        <div class="wd-kpi-value">{{ direct_income|add:team_override_income|default:0|intcomma }}</div>
+                        <div class="small text-muted">مستقیم: {{ direct_income|default:0|intcomma }} · تیم: {{ team_override_income|default:0|intcomma }}</div>
+                    </div>
+                    <div class="wd-aff-kpi-ico is-rose"><i class="bi bi-people-fill"></i></div>
+                </div>
+            </div>
+
+            <div class="col-sm-6 col-xl-3">
+                <div class="wd-kpi-card wd-aff-kpi-card">
+                    <div>
+                        <div class="wd-kpi-label">تمدید مادام‌العمر و نسل ۱</div>
+                        <div class="wd-kpi-value">{{ renewal_network_income|default:0|intcomma }}</div>
+                        <div class="small text-muted">تومان · سهم ۲۰٪ مستمر شبکه</div>
+                    </div>
+                    <div class="wd-aff-kpi-ico is-violet"><i class="bi bi-infinity"></i></div>
+                </div>
+            </div>
+        {% else %}
+            <div class="col-sm-6 col-xl-3">
+                <div class="wd-kpi-card wd-aff-kpi-card">
+                    <div>
+                        <div class="wd-kpi-label">موجودی کیف پول</div>
+                        <div class="wd-kpi-value">{{ wallet_balance|default:0|intcomma }}</div>
+                        <div class="small text-muted">تومان · قابل برداشت یا استفاده</div>
+                    </div>
+                    <div class="wd-aff-kpi-ico is-rose"><i class="bi bi-wallet2"></i></div>
+                </div>
+            </div>
+
+            <div class="col-sm-6 col-xl-3">
+                <div class="wd-kpi-card wd-aff-kpi-card">
+                    <div>
+                        <div class="wd-kpi-label">نرخ پورسانت شما</div>
+                        <div class="wd-kpi-value">۳۰٪</div>
+                        <div class="small text-muted">از سود خالص هر فروش با کد شما</div>
+                    </div>
+                    <div class="wd-aff-kpi-ico is-violet"><i class="bi bi-percent"></i></div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    {# ===== نوار کد معرف اختصاصی ===== #}
+    <div class="wd-sub-panel wd-referral-panel mb-4 wd-reveal">
+        <div class="row g-3 align-items-center">
+            <div class="col-lg-5">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <h2 class="h6 text-white fw-bold mb-0">
+                        <i class="bi bi-megaphone-fill ms-1 text-warning"></i> کد معرف اختصاصی شما
+                    </h2>
+                    <span class="wd-badge is-connected">فعال</span>
+                </div>
+                <p class="small text-muted mb-0">
+                    هر خریدار با وارد کردن این کد <strong>۳ روز اشتراک رایگان</strong> هدیه می‌گیرد و پورسانت شما آنی به کیف پولتان واریز می‌شود.
+                </p>
+            </div>
+            <div class="col-lg-3">
+                <div class="wd-referral-code-box">
+                    <span class="wd-referral-code">{{ referral.code }}</span>
+                    <button type="button"
+                            class="wd-btn wd-btn-primary btn-sm"
+                            id="wdCopyReferralBtn"
+                            data-copy-code="{{ referral.code }}">
+                        <i class="bi bi-clipboard"></i> کپی
+                    </button>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <form method="post" action="{% url 'direct:affiliate_set_code' %}" class="d-flex gap-2">
+                    {% csrf_token %}
+                    <input type="text"
+                           name="code"
+                           class="form-control form-control-sm wd-aff-input"
+                           value="{{ referral.code }}"
+                           placeholder="کد دلخواه انگلیسی (مثلاً ALI_PRO)"
+                           required>
+                    <button type="submit" class="wd-btn wd-btn-glass btn-sm text-nowrap">
+                        <i class="bi bi-pencil-square"></i> تغییر کد
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {# ===== نمودارهای تحلیلی Chart.js (فقط روزهای دارای داده، بدون محور منفی) ===== #}
+    <div class="row g-4 mb-4">
+        <div class="{% if is_partner %}col-lg-8{% else %}col-12{% endif %} wd-reveal">
+            <div class="wd-sub-panel h-100">
+                <div class="wd-aff-panel-head">
+                    <div>
+                        <h2 class="h6 text-white fw-bold mb-1">
+                            <i class="bi bi-bar-chart-line-fill ms-1 text-warning"></i> نمودار درآمد روزانه (روزهای دارای فروش)
+                        </h2>
+                        <p class="small text-muted mb-0">فقط روزهایی که در ۳۰ روز اخیر تراکنش ثبت شده نمایش داده می‌شوند</p>
+                    </div>
+                    <span class="wd-badge is-violet">واحد: تومان</span>
+                </div>
+                <div class="wd-affiliate-chart-box">
+                    <canvas id="wdAffiliateTrendChart"></canvas>
+                    <div class="wd-chart-empty d-none" id="wdTrendEmpty">
+                        <div class="wd-chart-empty-ico"><i class="bi bi-bar-chart"></i></div>
+                        <strong>هنوز فروشی در ۳۰ روز اخیر ثبت نشده است</strong>
+                        <span>به‌محض ثبت اولین خرید با کد معرف، ستون درآمد همان روز اینجا نمایش داده می‌شود.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if is_partner %}
+            <div class="col-lg-4 wd-reveal wd-delay-1">
+                <div class="wd-sub-panel h-100">
+                    <div class="wd-aff-panel-head">
+                        <div>
+                            <h2 class="h6 text-white fw-bold mb-1">
+                                <i class="bi bi-pie-chart-fill ms-1 text-warning"></i> ترکیب منابع درآمد
+                            </h2>
+                            <p class="small text-muted mb-0">تفکیک مستقیم، تیم و تمدید</p>
+                        </div>
+                    </div>
+                    <div class="wd-affiliate-chart-box">
+                        <canvas id="wdAffiliateScenarioChart"></canvas>
+                        <div class="wd-chart-empty d-none" id="wdScenarioEmpty">
+                            <div class="wd-chart-empty-ico"><i class="bi bi-pie-chart"></i></div>
+                            <strong>داده‌ای برای تفکیک منابع نیست</strong>
+                            <span>پس از اولین فروش، سهم هر کانال اینجا ترسیم می‌شود.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    {# ===== بخش اختصاصی شریک تجاری: مدیریت تیم + مقایسه بازاریاب‌ها + جدول استاندارد ===== #}
+    {% if is_partner %}
+        <div class="row g-4 mb-4">
+            <div class="col-lg-5 wd-reveal">
+                <div class="wd-sub-panel h-100">
+                    <div class="wd-aff-panel-head">
+                        <div>
+                            <h2 class="h6 text-white fw-bold mb-1">
+                                <i class="bi bi-person-plus-fill ms-1 text-success"></i> افزودن بازاریاب زیرمجموعه
+                            </h2>
+                            <p class="small text-muted mb-0">اتصال سریع اعضای تیم با کد معرف اختصاصی</p>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <span class="wd-badge is-violet"><i class="bi bi-person-badge"></i> ۳۰٪ سود بازاریاب</span>
+                        <span class="wd-badge is-warning"><i class="bi bi-award"></i> ۲۰٪ سهم شریک تجاری</span>
+                    </div>
+                    <form method="post" action="{% url 'direct:affiliate_add_marketer' %}" class="d-flex flex-column gap-3">
+                        {% csrf_token %}
+                        <div>
+                            <label class="form-label small text-muted mb-1">شماره موبایل بازاریاب در وینجاب</label>
+                            <input type="text"
+                                   name="phone_number"
+                                   class="form-control wd-aff-input"
+                                   placeholder="مثلاً 09123456789"
+                                   required>
+                        </div>
+                        <div>
+                            <label class="form-label small text-muted mb-1">کد معرف اختصاصی بازاریاب</label>
+                            <input type="text"
+                                   name="code"
+                                   class="form-control wd-aff-input"
+                                   placeholder="مثلاً SARA_WD"
+                                   required>
+                        </div>
+                        <button type="submit" class="wd-btn wd-btn-primary justify-content-center py-2">
+                            <i class="bi bi-check2-circle"></i> اتصال بازاریاب به تیم من
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-lg-7 wd-reveal wd-delay-1">
+                <div class="wd-sub-panel h-100">
+                    <div class="wd-aff-panel-head">
+                        <div>
+                            <h2 class="h6 text-white fw-bold mb-1">
+                                <i class="bi bi-bar-chart-steps ms-1 text-warning"></i> مقایسه عملکرد بازاریاب‌های تیم
+                            </h2>
+                            <p class="small text-muted mb-0">مقایسه درآمد بازاریاب (۳۰٪) و سهم شما (۲۰٪) در ۳۰ روز اخیر</p>
+                        </div>
+                    </div>
+                    <div class="wd-affiliate-chart-box">
+                        <canvas id="wdAffiliateTeamChart"></canvas>
+                        <div class="wd-chart-empty d-none" id="wdTeamEmpty">
+                            <div class="wd-chart-empty-ico"><i class="bi bi-people"></i></div>
+                            <strong>هنوز فروشی توسط بازاریاب‌ها ثبت نشده است</strong>
+                            <span>پس از اولین فروش اعضای تیم، نمودار مقایسه عملکرد اینجا فعال می‌شود.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {# جدول هماهنگ و تمیز بازاریاب‌های تیم #}
+        <div class="wd-sub-panel mb-4 wd-reveal">
+            <div class="wd-aff-panel-head">
+                <div>
+                    <h2 class="h6 text-white fw-bold mb-1">
+                        <i class="bi bi-people-fill ms-1 text-info"></i> مدیریت بازاریاب‌های تیم شما
+                    </h2>
+                    <p class="small text-muted mb-0">مشاهده آمار فروش، پورسانت‌ها و کنترل وضعیت کد معرف هر عضو تیم</p>
+                </div>
+                <span class="wd-badge is-violet">{{ marketer_stats|length }} عضو ثبت‌شده</span>
+            </div>
+
+            {% if marketer_stats %}
+                <div class="wd-table-wrap">
+                    <table class="table table-dark table-hover align-middle mb-0 wd-table">
+                        <thead>
+                            <tr>
+                                <th>بازاریاب</th>
+                                <th>کد معرف</th>
+                                <th class="text-center">فروش‌ها</th>
+                                <th>درآمد بازاریاب (۳۰٪)</th>
+                                <th>سهم شما (۲۰٪)</th>
+                                <th>وضعیت</th>
+                                <th class="text-end">عملیات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in marketer_stats %}
+                                <tr>
+                                    <td>
+                                        <div class="wd-aff-user-cell">
+                                            <span class="wd-aff-avatar">
+                                                <i class="bi bi-person-fill"></i>
+                                            </span>
+                                            <div>
+                                                <div class="wd-aff-user-name">
+                                                    {% if row.owner.nickname %}{{ row.owner.nickname }}{% else %}بازاریاب تیم{% endif %}
+                                                </div>
+                                                <div class="wd-aff-user-phone">{{ row.owner.phone_number }}</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <button type="button"
+                                                class="wd-aff-code-chip"
+                                                data-copy-code="{{ row.ref.code }}"
+                                                title="کپی کد معرف">
+                                            <span>{{ row.ref.code }}</span>
+                                            <i class="bi bi-clipboard"></i>
+                                        </button>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="wd-aff-count-pill">{{ row.sales_count|intcomma }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="wd-aff-money is-cyan">{{ row.marketer_earned|intcomma }}</span>
+                                        <span class="wd-aff-currency">تومان</span>
+                                    </td>
+                                    <td>
+                                        <span class="wd-aff-money is-emerald">{{ row.partner_earned|intcomma }}</span>
+                                        <span class="wd-aff-currency">تومان</span>
+                                    </td>
+                                    <td>
+                                        {% if row.ref.is_active %}
+                                            <span class="wd-badge is-connected">فعال</span>
+                                        {% else %}
+                                            <span class="wd-badge is-muted">غیرفعال</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">
+                                        <form method="post" action="{% url 'direct:affiliate_toggle_marketer' row.ref.pk %}">
+                                            {% csrf_token %}
+                                            <button type="submit" class="wd-btn {% if row.ref.is_active %}wd-btn-danger-soft{% else %}wd-btn-glass{% endif %} btn-sm">
+                                                <i class="bi {% if row.ref.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
+                                                {% if row.ref.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %}
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="wd-aff-empty-table">
+                    <div class="wd-chart-empty-ico"><i class="bi bi-person-plus"></i></div>
+                    <strong>هنوز بازاریاب زیرمجموعه‌ای به تیم شما متصل نشده است</strong>
+                    <span>از فرم «افزودن بازاریاب زیرمجموعه» در بالا شماره موبایل و کد معرف اولین همکار خود را ثبت کنید.</span>
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {# ===== جدول تاریخچه پورسانت‌ها (محرمانه برای هر نقش) ===== #}
+    <div class="wd-sub-panel wd-reveal">
+        <div class="wd-aff-panel-head">
+            <div>
+                <h2 class="h6 text-white fw-bold mb-1">
+                    <i class="bi bi-receipt-cutoff ms-1 text-warning"></i> دفتر آخرین فروش‌ها و پورسانت‌ها
+                </h2>
+                <p class="small text-muted mb-0">گزارش شفاف آخرین سفارش‌های منتسب و وضعیت تسویه آنی در کیف پول</p>
+            </div>
+            <span class="wd-badge is-violet">{{ recent_commissions|length }} تراکنش اخیر</span>
+        </div>
+
+        {% if recent_commissions %}
+            <div class="wd-table-wrap">
+                <table class="table table-dark table-hover align-middle mb-0 wd-table">
+                    <thead>
+                        <tr>
+                            <th>شناسه سفارش</th>
+                            <th>نوع فروش / سناریو</th>
+                            {% if is_partner %}<th>معرف / کانال</th>{% endif %}
+                            <th>پورسانت شما</th>
+                            <th>وضعیت تسویه</th>
+                            <th class="text-end">تاریخ و ساعت</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in recent_commissions %}
+                            <tr>
+                                <td><span class="wd-aff-order-id">#{{ c.order_id }}</span></td>
+                                <td>
+                                    <span class="wd-badge {% if c.scenario == 'partner_direct' %}is-warning{% elif c.scenario == 'marketer_sub' %}is-violet{% else %}is-connected{% endif %}">
+                                        {{ c.get_scenario_display }}
+                                    </span>
+                                </td>
+                                {% if is_partner %}
+                                    <td>
+                                        {% if c.marketer_user %}
+                                            <span class="wd-aff-user-phone">{{ c.marketer_user.phone_number }}</span>
+                                        {% else %}
+                                            <span class="text-muted small">مستقیم / شبکه شما</span>
+                                        {% endif %}
+                                    </td>
+                                {% endif %}
+                                <td>
+                                    <span class="wd-aff-money is-emerald">
+                                        {% if is_partner %}
+                                            {{ c.partner_amount|intcomma }}
+                                        {% else %}
+                                            {{ c.marketer_amount|intcomma }}
+                                        {% endif %}
+                                    </span>
+                                    <span class="wd-aff-currency">تومان</span>
+                                </td>
+                                <td>
+                                    {% if c.paid_out %}
+                                        <span class="wd-badge is-connected">واریز به کیف پول</span>
+                                    {% else %}
+                                        <span class="wd-badge is-warning">ثبت‌شده</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <span class="wd-aff-date">{{ c.created_at|jformat:"%Y/%m/%d · %H:%M" }}</span>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="wd-aff-empty-table">
+                <div class="wd-chart-empty-ico"><i class="bi bi-receipt"></i></div>
+                <strong>هنوز فروشی با کد معرف ثبت نشده است</strong>
+                <span>کد معرف خود را با مخاطبان به اشتراک بگذارید تا گزارش تراکنش‌ها و واریزی‌ها اینجا نمایش داده شود.</span>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+<script src="{% static 'direct/js/subscriptions.js' %}?v=20261203" defer></script>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}اشتراک‌ها و سفارش‌های وین دایرکت{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <h1 class="sp-sec-title fs-4"><i class="bi bi-gem"></i> اشتراک‌های فعال و تاریخچه سفارش‌ها</h1>
+</div>
+
+<div class="sp-card mb-3">
+    <form method="get" class="row g-2">
+        <div class="col-md-10"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="جست‌وجوی نام یا شماره موبایل کاربر..."></div>
+        <div class="col-md-2"><button type="submit" class="sp-btn is-primary w-100">جست‌وجو</button></div>
+    </form>
+</div>
+
+<div class="sp-card mb-4">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-check-circle-fill"></i> اشتراک‌های فعال ({{ active_subs|length }} • منقضی‌شده: {{ expired_subs_count }})</h2></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>کاربر</th><th>پلن</th><th>نوع</th><th>شروع</th><th>پایان</th></tr></thead>
+            <tbody>
+                {% for s in active_subs %}
+                    <tr>
+                        <td>
+                            <div class="fw-bold text-white">{{ s.account.user.nickname|default:"—" }}</div>
+                            <div class="small text-white-50 font-monospace">{{ s.account.user.phone_number }}</div>
+                        </td>
+                        <td><span class="sp-badge is-purple">{{ s.plan_name|default:"—" }}</span></td>
+                        <td><span class="sp-badge is-info">{{ s.get_kind_display }}</span></td>
+                        <td class="text-white-50 small">{{ s.starts_at|jformat:"%Y/%m/%d" }}</td>
+                        <td class="fw-bold text-warning small">{{ s.ends_at|jformat:"%Y/%m/%d" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-white-50 py-4">اشتراک فعالی یافت نشد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-receipt"></i> تاریخچه سفارش‌های اشتراک</h2></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>#</th><th>خریدار</th><th>عملیات</th><th>مبلغ (تومان)</th><th>وضعیت</th><th>تاریخ</th><th>جزئیات</th></tr></thead>
+            <tbody>
+                {% for item in orders %}
+                    <tr>
+                        <td class="font-monospace">#{{ item.obj.pk }}</td>
+                        <td>
+                            <div class="fw-bold text-white">{{ item.obj.user.nickname|default:"—" }}</div>
+                            <div class="small text-white-50 font-monospace">{{ item.obj.user.phone_number }}</div>
+                        </td>
+                        <td><span class="sp-badge is-muted">{{ item.obj.get_kind_display }}</span></td>
+                        <td class="fw-bold text-success">{{ item.payable|intcomma }}</td>
+                        <td><span class="sp-badge {% if item.obj.status == 'paid' %}is-success{% elif item.obj.status == 'pending' %}is-warning{% else %}is-danger{% endif %}"><span class="sp-badge-dot"></span>{{ item.obj.get_status_display }}</span></td>
+                        <td class="text-white-50 small">{{ item.obj.created_at|jformat:"%Y/%m/%d %H:%M" }}</td>
+                        <td><a href="{% url 'support:windirect_order_detail' item.obj.pk %}" class="sp-btn"><i class="bi bi-eye"></i> جزئیات</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="text-center text-white-50 py-4">سفارشی یافت نشد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

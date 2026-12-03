@@ -1,309 +1,68 @@
-{% extends 'parent/support_base.html' %}
-{% load static %}
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
 
-{% block title %}مدیریت کانال‌ها{% endblock %}
-
-{% block extra_head %}
-    <link rel="stylesheet" href="{% static 'support/channels/channel_list.css' %}">
-{% endblock %}
+{% block title %}کانال‌ها و ناشران وین ادز{% endblock %}
 
 {% block content %}
+<div class="sp-sec-head">
+    <h1 class="sp-sec-title fs-4"><i class="bi bi-broadcast"></i> مدیریت کانال‌ها و ناشران ({{ total_count|intcomma }})</h1>
+    <a href="{% url 'support:ads_dashboard' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> داشبورد وین ادز</a>
+</div>
 
-    <!-- ============================================================ -->
-    <!-- هدر صفحه -->
-    <!-- ============================================================ -->
-    <div class="support-page-header">
-        <div>
-            <span class="page-subtitle">
-                <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
-                مدیریت تمام کانال‌های اینفلوئنسرهای پلتفرم
-                {% if dash_perms.is_regional_scope %}
-                    <span class="text-warning">• {{ dash_perms.scope_label }}</span>
-                {% endif %}
-            </span>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">کل کانال‌ها</div><div class="sp-kpi-val mt-1">{{ total_count|intcomma }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">در انتظار تایید</div><div class="sp-kpi-val text-warning mt-1">{{ pending_count|intcomma }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">تاییدشده</div><div class="sp-kpi-val text-success mt-1">{{ approved_count|intcomma }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">ردشده</div><div class="sp-kpi-val text-danger mt-1">{{ rejected_count|intcomma }}</div></div></div>
+</div>
+
+<div class="sp-card mb-3">
+    <form method="get" class="row g-2">
+        <div class="col-md-4"><input type="text" name="q" value="{{ current_search }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="نام کانال، آیدی یا ناشر..."></div>
+        <div class="col-md-3">
+            <select name="status" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">همه وضعیت‌ها</option>
+                {% for val, lbl in status_choices %}<option value="{{ val }}" {% if current_status == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+            </select>
         </div>
-        <div class="page-actions">
-            <span class="page-count-badge">
-                <i class="bi bi-grid-3x3-gap me-1"></i>
-                {{ total_count }} کانال
-            </span>
+        <div class="col-md-3">
+            <select name="platform" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">همه پلتفرم‌ها</option>
+                {% for pl in platforms %}<option value="{{ pl.id }}" {% if current_platform == pl.id|stringformat:'s' %}selected{% endif %}>{{ pl.name }}</option>{% endfor %}
+            </select>
         </div>
+        <div class="col-md-2"><button type="submit" class="sp-btn is-primary w-100">فیلتر</button></div>
+    </form>
+</div>
+
+<div class="sp-card">
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>کانال</th><th>ناشر</th><th>پلتفرم</th><th>فالوور</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+            <tbody>
+                {% for ch in channels %}
+                    <tr>
+                        <td>
+                            <div class="sp-entity">
+                                {% if ch.profile_image %}<img src="{{ ch.profile_image.url }}" alt="{{ ch.channel_name }}" class="sp-avatar">{% else %}<span class="sp-avatar-fallback"><i class="bi bi-broadcast"></i></span>{% endif %}
+                                <div>
+                                    <a href="{% url 'support:channel_detail' ch.pk %}" class="fw-bold text-white text-decoration-none">{{ ch.channel_name|truncatechars:28 }}</a>
+                                    <div class="small text-white-50 font-monospace">{{ ch.channel_id|default:"—" }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td><div class="small fw-bold text-white">{{ ch.influencer.user.nickname|default:"—" }}</div><div class="small text-white-50 font-monospace">{{ ch.influencer.user.phone_number }}</div></td>
+                        <td><span class="sp-badge is-info">{{ ch.platform.name }}</span></td>
+                        <td class="fw-bold">{{ ch.followers_count|default:0|intcomma }}</td>
+                        <td><span class="sp-badge {% if ch.status == 'approved' %}is-success{% elif ch.status == 'pending' %}is-warning{% else %}is-danger{% endif %}"><span class="sp-badge-dot"></span>{{ ch.get_status_display }}</span></td>
+                        <td><a href="{% url 'support:channel_detail' ch.pk %}" class="sp-btn is-primary"><i class="bi bi-eye"></i> جزئیات</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="text-center text-white-50 py-4">کانالی یافت نشد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-
-    <!-- ============================================================ -->
-    <!-- هشدار فیلتر اینفلوئنسر -->
-    <!-- ============================================================ -->
-    {% if request.GET.influencer and filtered_influencer_name %}
-        <div class="support-filter-alert">
-            <div class="filter-text">
-                <i class="bi bi-funnel-fill text-primary"></i>
-                نمایش کانال‌های اینفلوئنسر:
-                <strong>{{ filtered_influencer_name }}</strong>
-            </div>
-            <a href="{% url 'support:channel_list' %}"
-               class="btn btn-sm btn-outline-light rounded-pill">
-                <i class="bi bi-x-lg me-1"></i> حذف فیلتر
-            </a>
-        </div>
-    {% endif %}
-
-    <!-- ============================================================ -->
-    <!-- آمار کلی -->
-    <!-- ============================================================ -->
-    <div class="row g-2 mb-4">
-        <div class="col-md-2 col-6">
-            <div class="support-stat-card">
-                <div class="number">{{ total_count }}</div>
-                <div class="label">کل کانال‌ها</div>
-            </div>
-        </div>
-        <div class="col-md-2 col-6">
-            <div class="support-stat-card">
-                <div class="number text-warning">{{ pending_count }}</div>
-                <div class="label">در انتظار</div>
-            </div>
-        </div>
-        <div class="col-md-2 col-6">
-            <div class="support-stat-card">
-                <div class="number text-success">{{ approved_count }}</div>
-                <div class="label">تأیید شده</div>
-            </div>
-        </div>
-        <div class="col-md-2 col-6">
-            <div class="support-stat-card">
-                <div class="number text-danger">{{ rejected_count }}</div>
-                <div class="label">رد شده</div>
-            </div>
-        </div>
-        <div class="col-md-2 col-6">
-            <div class="support-stat-card">
-                <div class="number text-info">{{ active_count }}</div>
-                <div class="label">فعال</div>
-            </div>
-        </div>
-        <div class="col-md-2 col-6">
-            <div class="support-stat-card">
-                <div class="number text-primary">{{ approved_count|add:pending_count }}</div>
-                <div class="label">در جریان</div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- فیلترها -->
-    <!-- ============================================================ -->
-    <div class="support-card mb-4">
-        <div class="support-card-body">
-            <form method="get" class="row g-3 align-items-end">
-
-                <!-- جستجو -->
-                <div class="col-md-3">
-                    <label class="text-muted form-label mb-1" style="font-size:0.75rem;">
-                        جستجو
-                    </label>
-                    <input type="text"
-                           name="q"
-                           class="form-control form-control-sm bg-dark text-light border-light"
-                           placeholder="نام کانال، اینفلوئنسر، شماره..."
-                           value="{{ current_search }}">
-                </div>
-
-                <!-- وضعیت -->
-                <div class="col-md-2">
-                    <label class="text-muted form-label mb-1" style="font-size:0.75rem;">
-                        وضعیت
-                    </label>
-                    <select name="status"
-                            class="form-select form-select-sm bg-dark text-light border-light">
-                        <option value="">همه</option>
-                        {% for value, label in status_choices %}
-                            <option value="{{ value }}" {% if current_status == value %}selected{% endif %}>
-                                {{ label }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <!-- پلتفرم -->
-                <div class="col-md-2">
-                    <label class="text-muted form-label mb-1" style="font-size:0.75rem;">
-                        پلتفرم
-                    </label>
-                    <select name="platform"
-                            class="form-select form-select-sm bg-dark text-light border-light">
-                        <option value="">همه</option>
-                        {% for platform in platforms %}
-                            <option value="{{ platform.id }}"
-                                    {% if current_platform == platform.id|stringformat:"s" %}selected{% endif %}>
-                                {{ platform.name }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <!-- استان -->
-                <div class="col-md-2">
-                    <label class="text-muted form-label mb-1" style="font-size:0.75rem;">
-                        استان
-                    </label>
-                    <select name="province"
-                            class="form-select form-select-sm bg-dark text-light border-light">
-                        <option value="">همه</option>
-                        {% for province in provinces %}
-                            <option value="{{ province.id }}"
-                                    {% if current_province == province.id|stringformat:"s" %}selected{% endif %}>
-                                {{ province.name }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <!-- دکمه‌ها -->
-                <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary btn-sm rounded-pill w-100">
-                        <i class="bi bi-search me-1"></i> فیلتر
-                    </button>
-                </div>
-                <div class="col-md-1">
-                    <a href="{% url 'support:channel_list' %}"
-                       class="btn btn-outline-secondary btn-sm rounded-pill w-100"
-                       title="ریست">
-                        <i class="bi bi-arrow-clockwise"></i>
-                    </a>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- لیست کانال‌ها -->
-    <!-- ============================================================ -->
-    <div class="support-card">
-        <div class="support-card-body flush">
-            <div class="support-table-wrap">
-                <table class="table table-dark support-table table-channels table-fixed-scroll">
-                    <thead>
-                        <tr>
-                            <th class="col-id">ID</th>
-                            <th class="col-avatar"></th>
-                            <th class="col-channel">کانال</th>
-                            <th class="col-influencer">اینفلوئنسر</th>
-                            <th class="col-platform">پلتفرم</th>
-                            <th class="col-followers">فالوور</th>
-                            <th class="col-rating">امتیاز</th>
-                            <th class="col-bookings">سفارشات</th>
-                            <th class="col-revenue">درآمد</th>
-                            <th class="col-status">وضعیت</th>
-                            <th class="col-actions">عملیات</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for channel in channels %}
-                            <tr>
-                                <td class="col-id">
-                                    <strong>#{{ channel.id }}</strong>
-                                </td>
-                                <td class="col-avatar">
-                                    {% if channel.avatar %}
-                                        <img src="{{ channel.avatar.url }}"
-                                             class="avatar-circle"
-                                             alt="{{ channel.channel_name }}">
-                                    {% else %}
-                                        <span class="avatar-placeholder">
-                                            <i class="bi bi-person"></i>
-                                        </span>
-                                    {% endif %}
-                                </td>
-                                <td class="col-channel">
-                                    <span class="text-light">{{ channel.channel_name }}</span>
-                                    <br>
-                                    <small class="text-muted">{{ channel.channel_id }}</small>
-                                </td>
-                                <td class="col-influencer">
-                                    <span class="text-light">{{ channel.influencer.user.nickname }}</span>
-                                    <br>
-                                    <small class="text-muted">{{ channel.influencer.user.phone_number }}</small>
-                                </td>
-                                <td class="col-platform">
-                                    <img width="30"
-                                         class="rounded-circle"
-                                         src="{{ channel.platform.logo.url }}"
-                                         alt="{{ channel.platform.name }}">
-                                </td>
-                                <td class="col-followers">
-                                    <span class="text-light">{{ channel.followers_formatted }}</span>
-                                </td>
-                                <td class="col-rating">
-                                    {% if channel.avg_rating_ %}
-                                        <div class="d-flex flex-column align-items-center">
-                                            <span class="text-light" style="font-size:0.85rem; font-weight:600;">
-                                                {{ channel.avg_rating_|floatformat:1 }}
-                                            </span>
-                                            <span class="rating-stars">
-                                                {% with rating=channel.avg_rating_|floatformat:"0"|add:0 %}
-                                                    {% for i in "12345"|make_list %}
-                                                        {% if forloop.counter <= rating %}
-                                                            <i class="bi bi-star-fill"></i>
-                                                        {% else %}
-                                                            <i class="bi bi-star empty"></i>
-                                                        {% endif %}
-                                                    {% endfor %}
-                                                {% endwith %}
-                                            </span>
-                                        </div>
-                                    {% else %}
-                                        <span class="text-muted">-</span>
-                                    {% endif %}
-                                </td>
-                                <td class="col-bookings">
-                                    <span class="text-light">{{ channel.completed_bookings_count_|default:0 }}</span>
-                                </td>
-                                <td class="col-revenue">
-                                    <span class="text-info" style="font-weight:500;">
-                                        {{ channel.total_revenue_|default:0|floatformat:0 }} تومان
-                                    </span>
-                                </td>
-                                <td class="col-status">
-                                    <span class="support-status-badge
-                                        {% if channel.status == 'approved' %}bg-success
-                                        {% elif channel.status == 'pending' %}bg-warning
-                                        {% elif channel.status == 'rejected' %}bg-danger
-                                        {% else %}bg-info{% endif %}">
-                                        {{ channel.get_status_display }}
-                                    </span>
-                                    {% if not channel.is_active %}
-                                        <br>
-                                        <span class="badge bg-danger mt-1" style="font-size:0.55rem;">
-                                            غیرفعال
-                                        </span>
-                                    {% endif %}
-                                </td>
-                                <td class="col-actions">
-                                    <a href="{% url 'support:channel_detail' channel.pk %}"
-                                       class="btn btn-sm btn-primary rounded-pill btn-sm-action">
-                                        <i class="bi bi-eye me-1"></i> مشاهده
-                                    </a>
-                                </td>
-                            </tr>
-                        {% empty %}
-                            <tr>
-                                <td colspan="11">
-                                    <div class="support-empty">
-                                        <i class="bi bi-info-circle"></i>
-                                        <p>هیچ کانالی با فیلترهای انتخاب شده یافت نشد.</p>
-                                    </div>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- Pagination -->
-    <!-- ============================================================ -->
-    {% include 'partials/pagination.html' with page_obj=page_obj %}
-
+    {% include 'support/partials/pagination.html' %}
+</div>
 {% endblock %}

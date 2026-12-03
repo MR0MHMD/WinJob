@@ -1,77 +1,58 @@
 """
-سرویس محاسبه تقسیم کمیسیون
-
-این ماژول منطق تقسیم کمیسیون بین:
-- مدیرعامل
-- توسعه‌دهنده
-- مدیر نشر
-- مدیر تولید محتوا
-- مدیر استانی
-- هزینه نگهداری سایت
-
-را پیاده‌سازی می‌کند.
-
-استفاده:
-    from payment.services.commission import calculate_commission_breakdown
-
-    breakdown = calculate_commission_breakdown(
-        source_id=campaign.id,
-        source_type='campaign',
-    )
-
-    print(breakdown.ceo_amount)  # 360
+سرویس محاسبه تقسیم کمیسیون (کمپین، محتوا و تسهیم ۵ حالته + تمدید مادام‌العمر وین دایرکت)
 """
 
 from dataclasses import dataclass, field
 from typing import Literal, Optional
 
+from payment import constants
 from payment.constants import COMMISSION_SETTINGS
 from payment.models import Invoice
-
-# ==================== Enums & Constants ====================
 
 CampaignType = Literal['publish_only', 'content_only', 'mixed', 'windirect']
 SourceType = Literal['campaign', 'content_order']
 
 
-# ==================== Data Classes ====================
-
 @dataclass
 class CommissionBreakdown:
-    """
-    نتیجه محاسبه تقسیم کمیسیون
-    """
-    # اطلاعات پایه
+    """نتیجه محاسبه تقسیم کمیسیون."""
     total_commission: int
     campaign_type: CampaignType
     advertiser_province_id: Optional[int]
 
-    # سهم‌ها (به تومان)
     ceo_amount: int = 0
     developer_amount: int = 0
     publish_manager_amount: int = 0
     content_manager_amount: int = 0
     regional_manager_amount: int = 0
+    partner_amount: int = 0
+    marketer_amount: int = 0
     site_maintenance_amount: int = 0
 
-    # اطلاعات کمکی (برای debug و نمایش)
+    partner_user_id: Optional[int] = None
+    marketer_user_id: Optional[int] = None
+    scenario: str = ''
+    api_cost: int = 0
+    server_maintenance: int = 0
+    net_profit: int = 0
+
     setting_snapshot: dict = field(default_factory=dict)
 
     @property
     def sum_of_shares(self) -> int:
-        """جمع همه سهم‌ها (باید برابر total_commission باشه)"""
         return (
-                self.ceo_amount
-                + self.developer_amount
-                + self.publish_manager_amount
-                + self.content_manager_amount
-                + self.regional_manager_amount
-                + self.site_maintenance_amount
+            self.ceo_amount
+            + self.developer_amount
+            + self.publish_manager_amount
+            + self.content_manager_amount
+            + self.regional_manager_amount
+            + self.partner_amount
+            + self.marketer_amount
+            + self.site_maintenance_amount
         )
 
     @property
     def is_balanced(self) -> bool:
-        """آیا جمع سهم‌ها با کل کمیسیون برابره؟"""
         return self.sum_of_shares == self.total_commission
 
     def __str__(self):
@@ -81,27 +62,19 @@ class CommissionBreakdown:
             f"total={self.total_commission}, "
             f"ceo={self.ceo_amount}, "
             f"dev={self.developer_amount}, "
-            f"publish={self.publish_manager_amount}, "
-            f"content={self.content_manager_amount}, "
-            f"regional={self.regional_manager_amount}, "
+            f"partner={self.partner_amount}, "
+            f"marketer={self.marketer_amount}, "
             f"site={self.site_maintenance_amount}"
             f")"
         )
 
-
-# ==================== Exceptions ====================
 
 class CommissionCalculationError(Exception):
     """خطا در محاسبه کمیسیون"""
     pass
 
 
-# ==================== Helper Functions ====================
-
 def _get_invoice(source_id: int, source_type: SourceType) -> Invoice:
-    """
-    پیدا کردن فاکتور مربوط به کمپین یا سفارش محتوا
-    """
     if source_type == 'campaign':
         invoice = Invoice.objects.filter(
             campaign_id=source_id,
@@ -113,142 +86,67 @@ def _get_invoice(source_id: int, source_type: SourceType) -> Invoice:
             type=Invoice.Type.CONTENT_ORDER,
         ).first()
     else:
-        raise CommissionCalculationError(
-            f"نوع منبع نامعتبر: {source_type}"
-        )
+        raise CommissionCalculationError(f"نوع منبع نامعتبر: {source_type}")
 
     if not invoice:
-        raise CommissionCalculationError(
-            f"فاکتوری برای {source_type} با ID={source_id} پیدا نشد"
-        )
-
+        raise CommissionCalculationError(f"فاکتوری برای {source_type} با ID={source_id} پیدا نشد")
     if not invoice.is_paid:
-        raise CommissionCalculationError(
-            f"فاکتور {invoice.invoice_number} هنوز پرداخت نشده است"
-        )
-
+        raise CommissionCalculationError(f"فاکتور {invoice.invoice_number} هنوز پرداخت نشده است")
     return invoice
 
 
-def _detect_campaign_type(
-        source_id: int,
-        source_type: SourceType,
-) -> CampaignType:
-    """
-    تشخیص نوع کمپین/سفارش
-
-    Returns:
-        - 'publish_only': کمپین بدون سفارش محتوا
-        - 'content_only': سفارش محتوای مستقل
-        - 'mixed': کمپین + سفارش محتوا
-    """
+def _detect_campaign_type(source_id: int, source_type: SourceType) -> CampaignType:
     from campaigns.models import Campaign
     from content_team.models import ContentOrder
 
     if source_type == 'campaign':
         campaign = Campaign.objects.filter(pk=source_id).first()
         if not campaign:
-            raise CommissionCalculationError(
-                f"کمپین با ID={source_id} پیدا نشد"
-            )
-
-        has_content_order = campaign.content_orders.exists()
-        return 'mixed' if has_content_order else 'publish_only'
-
+            raise CommissionCalculationError(f"کمپین با ID={source_id} پیدا نشد")
+        return 'mixed' if campaign.content_orders.exists() else 'publish_only'
     elif source_type == 'content_order':
         order = ContentOrder.objects.filter(pk=source_id).first()
         if not order:
-            raise CommissionCalculationError(
-                f"سفارش محتوا با ID={source_id} پیدا نشد"
-            )
-
+            raise CommissionCalculationError(f"سفارش محتوا با ID={source_id} پیدا نشد")
         if order.campaign_id:
             raise CommissionCalculationError(
-                f"سفارش {source_id} وابسته به کمپین است. "
-                f"لطفاً از source_type='campaign' استفاده کنید"
+                f"سفارش {source_id} وابسته به کمپین است. لطفاً از source_type='campaign' استفاده کنید"
             )
-
         return 'content_only'
-
     else:
-        raise CommissionCalculationError(
-            f"نوع منبع نامعتبر: {source_type}"
-        )
+        raise CommissionCalculationError(f"نوع منبع نامعتبر: {source_type}")
 
 
-def _get_advertiser_province_id(
-        source_id: int,
-        source_type: SourceType,
-) -> Optional[int]:
-    """
-    گرفتن ID استان تبلیغ‌دهنده
-    """
+def _get_advertiser_province_id(source_id: int, source_type: SourceType) -> Optional[int]:
     from campaigns.models import Campaign
     from content_team.models import ContentOrder
 
     if source_type == 'campaign':
-        campaign = Campaign.objects.select_related(
-            'advertiser__user__province'
-        ).filter(pk=source_id).first()
-
+        campaign = Campaign.objects.select_related('advertiser__user__province').filter(pk=source_id).first()
         if campaign and campaign.advertiser.user.province_id:
             return campaign.advertiser.user.province_id
-
     elif source_type == 'content_order':
         order = ContentOrder.objects.select_related(
             'campaign__advertiser__user__province',
             'standalone_user__province',
         ).filter(pk=source_id).first()
-
         if order:
             if order.is_standalone and order.standalone_user:
                 return order.standalone_user.province_id
             elif order.campaign and order.campaign.advertiser.user.province_id:
                 return order.campaign.advertiser.user.province_id
-
     return None
 
 
-# ==================== Main Service Function ====================
-
-def calculate_commission_breakdown(
-        source_id: int,
-        source_type: SourceType,
-) -> CommissionBreakdown:
-    """
-    محاسبه تقسیم کمیسیون
-
-    Args:
-        source_id: ID کمپین یا سفارش محتوا
-        source_type: 'campaign' یا 'content_order'
-
-    Returns:
-        CommissionBreakdown با تمام سهم‌ها
-
-    Raises:
-        CommissionCalculationError: در صورت مشکل در پیدا کردن منابع
-    """
-    # ===== ۱. پیدا کردن فاکتور =====
+def calculate_commission_breakdown(source_id: int, source_type: SourceType) -> CommissionBreakdown:
     invoice = _get_invoice(source_id, source_type)
-
-    # ===== ۲. گرفتن مبلغ کمیسیون =====
     total_commission = int(invoice.commission)
-
     if total_commission <= 0:
         raise CommissionCalculationError(
-            f"مبلغ کمیسیون فاکتور {invoice.invoice_number} "
-            f"صفر یا منفی است ({total_commission})"
+            f"مبلغ کمیسیون فاکتور {invoice.invoice_number} صفر یا منفی است ({total_commission})"
         )
-
-    # ===== ۳. تشخیص نوع کمپین =====
     campaign_type = _detect_campaign_type(source_id, source_type)
-
-    # ===== ۴. گرفتن استان تبلیغ‌دهنده =====
-    advertiser_province_id = _get_advertiser_province_id(
-        source_id, source_type
-    )
-
-    # ===== ۵. محاسبه سهم‌ها =====
+    advertiser_province_id = _get_advertiser_province_id(source_id, source_type)
     return _calculate_shares(
         total_commission=total_commission,
         campaign_type=campaign_type,
@@ -257,78 +155,42 @@ def calculate_commission_breakdown(
 
 
 def _calculate_shares(
-        total_commission: int,
-        campaign_type: CampaignType,
-        advertiser_province_id: Optional[int],
-        settings: Optional[dict] = None,
+    total_commission: int,
+    campaign_type: CampaignType,
+    advertiser_province_id: Optional[int],
+    settings: Optional[dict] = None,
 ) -> CommissionBreakdown:
-    """
-    محاسبه داخلی سهم‌ها
-
-    این تابع خالص است (Pure) و به DB وابسته نیست.
-
-    Args:
-        total_commission: مبلغ کل کمیسیون
-        campaign_type: نوع کمپین
-        advertiser_province_id: ID استان تبلیغ‌دهنده (اختیاری)
-        settings: تنظیمات کمیسیون (اگه None، از constants می‌خونه)
-    """
     if settings is None:
         settings = COMMISSION_SETTINGS
 
-    # ===== ۱. سهم مدیرعامل و توسعه‌دهنده =====
     pool = settings['top_managers_pool']
     pool_for_top_managers = total_commission * pool / 100
+    ceo_amount = int(pool_for_top_managers * settings['ceo_share_from_pool'] / 100)
+    developer_amount = int(pool_for_top_managers * settings['developer_share_from_pool'] / 100)
 
-    ceo_amount = int(
-        pool_for_top_managers * settings['ceo_share_from_pool'] / 100
-    )
-    developer_amount = int(
-        pool_for_top_managers * settings['developer_share_from_pool'] / 100
-    )
-
-    # ===== ۲. سهم مدیرها =====
     publish_manager_amount = 0
     content_manager_amount = 0
-
     if campaign_type == 'publish_only':
-        publish_manager_amount = int(
-            total_commission * settings['publish_manager_share'] / 100
-        )
-
+        publish_manager_amount = int(total_commission * settings['publish_manager_share'] / 100)
     elif campaign_type == 'content_only':
-        content_manager_amount = int(
-            total_commission * settings['content_manager_share'] / 100
-        )
-
+        content_manager_amount = int(total_commission * settings['content_manager_share'] / 100)
     elif campaign_type == 'mixed':
-        publish_manager_amount = int(
-            total_commission * settings['mixed_publish_manager_share'] / 100
-        )
-        content_manager_amount = int(
-            total_commission * settings['mixed_content_manager_share'] / 100
-        )
+        publish_manager_amount = int(total_commission * settings['mixed_publish_manager_share'] / 100)
+        content_manager_amount = int(total_commission * settings['mixed_content_manager_share'] / 100)
 
-    # ===== ۳. سهم مدیر استانی =====
     regional_manager_amount = 0
-
     if advertiser_province_id:
-        regional_manager_amount = int(
-            total_commission * settings['regional_manager_share'] / 100
-        )
+        regional_manager_amount = int(total_commission * settings['regional_manager_share'] / 100)
 
-    # ===== ۴. باقی‌مونده → هزینه نگهداری سایت =====
     allocated = (
-            ceo_amount
-            + developer_amount
-            + publish_manager_amount
-            + content_manager_amount
-            + regional_manager_amount
+        ceo_amount
+        + developer_amount
+        + publish_manager_amount
+        + content_manager_amount
+        + regional_manager_amount
     )
-
     site_maintenance_amount = total_commission - allocated
 
-    # ===== ۵. ساخت خروجی =====
     breakdown = CommissionBreakdown(
         total_commission=total_commission,
         campaign_type=campaign_type,
@@ -341,28 +203,134 @@ def _calculate_shares(
         site_maintenance_amount=site_maintenance_amount,
         setting_snapshot=settings.copy(),
     )
-
-    # ===== ۶. چک نهایی =====
     if not breakdown.is_balanced:
         raise CommissionCalculationError(
-            f"خطا در محاسبه: جمع سهم‌ها ({breakdown.sum_of_shares}) "
-            f"با کل کمیسیون ({total_commission}) برابر نیست"
+            f"خطا در محاسبه: جمع سهم‌ها ({breakdown.sum_of_shares}) با کل کمیسیون ({total_commission}) برابر نیست"
         )
-
     return breakdown
 
-def calculate_subscription_breakdown(invoice):
-    """درآمد خالص اشتراک را بدون مالیات بین نگهداری و دو مدیر تقسیم می‌کند."""
+
+def calculate_subscription_breakdown(invoice: Invoice) -> CommissionBreakdown:
+    """
+    تسهیم درآمد ۵ حالته + تمدید مادام‌العمر وین دایرکت (مالیات ۱۰٪ خارج از تسهیم است):
+    - هزینه نگهداری = هزینه دقیق API + ۵٪ از سود پس از کسر هزینه API
+    - سود خالص = مبلغ خالص فاکتور - هزینه نگهداری
+    ۱) مستقیم (بدون کد معرف): ۵۰٪ مدیرعامل / ۵۰٪ توسعه‌دهنده
+    ۲) کد مشتری مستقیم: ۵۰٪ مدیرعامل / ۵۰٪ توسعه‌دهنده
+    ۳) کد شریک تجاری: ۵۰٪ شریک تجاری / ۲۵٪ مدیرعامل / ۲۵٪ توسعه‌دهنده
+    ۴) کد بازاریاب زیرمجموعه: ۳۰٪ بازاریاب / ۲۰٪ شریک تجاری / ۲۵٪ مدیرعامل / ۲۵٪ توسعه‌دهنده
+    ۵) کد مشتری جذب‌شده توسط شبکه (۱ نسل): ۲۰٪ شریک تجاری / ۴۰٪ مدیرعامل / ۴۰٪ توسعه‌دهنده
+    ۶) تمدید مادام‌العمر مشتری جذب‌شده: ۲۰٪ شریک تجاری / ۴۰٪ مدیرعامل / ۴۰٪ توسعه‌دهنده
+    """
+    from product.direct.subscriptions.models import ReferralCode, SubscriptionAccount
+
     if invoice.type != Invoice.Type.WINDIRECT or not invoice.is_paid:
         raise CommissionCalculationError('فاکتور اشتراک باید پرداخت شده باشد.')
-    quote = invoice.subscription_order.quote
-    total = int(invoice.plan_cost)
-    maintenance = total * int(quote['maintenance_percent']) // 100
-    pool = total - maintenance
-    ceo = pool * int(quote['ceo_pool_percent']) // 100
-    developer = pool - ceo
-    return CommissionBreakdown(total_commission=total, campaign_type='windirect', advertiser_province_id=None,
-        ceo_amount=ceo, developer_amount=developer, site_maintenance_amount=maintenance,
-        setting_snapshot={'source': 'windirect', 'net': total, 'excluded_vat': invoice.plan_vat,
-            'maintenance_percent': quote['maintenance_percent'], 'ceo_pool_percent': quote['ceo_pool_percent'],
-            'developer_pool_percent': quote['developer_pool_percent'], 'rounding': 'remainder_to_developer'})
+
+    order = invoice.subscription_order
+    quote = order.quote or {}
+    total_net = int(invoice.plan_cost)
+
+    # ۱) جداسازی هزینه نگهداری (هزینه API + ۵٪ از سود باقی‌مانده)
+    raw_api_cost = int(quote.get('api_cost_estimate') or 0)
+    api_cost = min(total_net, max(0, raw_api_cost))
+    after_api = max(0, total_net - api_cost)
+    server_pct = int(quote.get('server_maintenance_percent', constants.WINDIRECT_SERVER_MAINTENANCE_PERCENT))
+    server_maintenance = after_api * server_pct // 100
+    total_maintenance = api_cost + server_maintenance
+    net_profit = total_net - total_maintenance
+
+    buyer_account = SubscriptionAccount.objects.filter(user_id=order.user_id).first()
+    buyer_partner_id = buyer_account.acquired_by_partner_id if buyer_account else None
+
+    referral = None
+    if order.referral_id:
+        referral = ReferralCode.objects.select_related('owner', 'parent_partner').filter(pk=order.referral_id).first()
+
+    scenario = 'organic'
+    partner_user_id: Optional[int] = None
+    marketer_user_id: Optional[int] = None
+    partner_amount = 0
+    marketer_amount = 0
+
+    if referral is not None and referral.role == ReferralCode.Role.PARTNER:
+        # سناریو ۳: کد معرف شریک تجاری (۵۰٪ شریک / ۲۵٪ مدیرعامل / ۲۵٪ توسعه‌دهنده)
+        scenario = 'partner_direct'
+        partner_user_id = referral.owner_id
+        partner_amount = net_profit * 50 // 100
+
+    elif (
+        referral is not None
+        and referral.role == ReferralCode.Role.MARKETER
+        and referral.parent_partner_id
+    ):
+        # سناریو ۴: کد معرف بازاریاب زیرمجموعه (۳۰٪ بازاریاب / ۲۰٪ شریک / ۲۵٪ مدیرعامل / ۲۵٪ توسعه‌دهنده)
+        scenario = 'marketer_sub'
+        partner_user_id = referral.parent_partner_id
+        marketer_user_id = referral.owner_id
+        marketer_amount = net_profit * 30 // 100
+        partner_amount = net_profit * 20 // 100
+
+    elif referral is not None and referral.role == ReferralCode.Role.CUSTOMER:
+        ref_owner_account = SubscriptionAccount.objects.filter(user_id=referral.owner_id).first()
+        ref_owner_partner_id = ref_owner_account.acquired_by_partner_id if ref_owner_account else None
+        if ref_owner_partner_id:
+            # سناریو ۵: کد معرف مشتریِ جذب‌شده توسط شبکه بازاریابی (۱ نسل: ۲۰٪ شریک / ۴۰٪ / ۴۰٪)
+            scenario = 'customer_from_network'
+            partner_user_id = ref_owner_partner_id
+            partner_amount = net_profit * 20 // 100
+        elif buyer_partner_id:
+            # تمدید مادام‌العمر خریداری که قبلاً توسط شبکه جذب شده (۲۰٪ شریک / ۴۰٪ / ۴۰٪)
+            scenario = 'lifetime_renewal'
+            partner_user_id = buyer_partner_id
+            partner_amount = net_profit * 20 // 100
+        else:
+            # سناریو ۲: کد مشتری مستقیم ارگانیک (۵۰٪ / ۵۰٪)
+            scenario = 'customer_organic'
+    else:
+        if buyer_partner_id:
+            # تمدید مادام‌العمر بدون کد جدید (۲۰٪ شریک / ۴۰٪ / ۴۰٪)
+            scenario = 'lifetime_renewal'
+            partner_user_id = buyer_partner_id
+            partner_amount = net_profit * 20 // 100
+        else:
+            # سناریو ۱: بدون کد معرف (۵۰٪ / ۵۰٪)
+            scenario = 'organic'
+
+    winjob_pool = net_profit - partner_amount - marketer_amount
+    ceo_amount = winjob_pool // 2
+    developer_amount = winjob_pool - ceo_amount
+
+    return CommissionBreakdown(
+        total_commission=total_net,
+        campaign_type='windirect',
+        advertiser_province_id=None,
+        ceo_amount=ceo_amount,
+        developer_amount=developer_amount,
+        partner_amount=partner_amount,
+        marketer_amount=marketer_amount,
+        site_maintenance_amount=total_maintenance,
+        partner_user_id=partner_user_id,
+        marketer_user_id=marketer_user_id,
+        scenario=scenario,
+        api_cost=api_cost,
+        server_maintenance=server_maintenance,
+        net_profit=net_profit,
+        setting_snapshot={
+            'source': 'windirect_v2',
+            'scenario': scenario,
+            'net': total_net,
+            'excluded_vat': invoice.plan_vat,
+            'api_cost': api_cost,
+            'server_maintenance': server_maintenance,
+            'server_maintenance_percent': server_pct,
+            'net_profit': net_profit,
+            'partner_user_id': partner_user_id,
+            'partner_amount': partner_amount,
+            'marketer_user_id': marketer_user_id,
+            'marketer_amount': marketer_amount,
+            'ceo_amount': ceo_amount,
+            'developer_amount': developer_amount,
+            'rounding': 'remainder_to_developer',
+        },
+    )

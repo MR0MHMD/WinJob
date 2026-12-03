@@ -16,16 +16,26 @@ class WithdrawalService:
     @classmethod
     def _determine_withdrawal_type(cls, user):
         """
-        تعیین نوع تسویه بر اساس نقش کاربر
+        تعیین نوع تسویه بر اساس نقش‌های مجاز برداشت وجه:
+        ناشران، اعضای تیم تولید محتوا، شرکای تجاری و بازاریابان وین دایرکت، فروشندگان وین مارکت و نقش‌های مدیریتی.
         """
+        if getattr(user, 'has_support_access', False):
+            return WithdrawalRequest.Type.MANAGEMENT
+
+        if getattr(user, 'is_windirect_affiliate', False):
+            return WithdrawalRequest.Type.AFFILIATE
+
         if hasattr(user, 'influencer_profile') and user.influencer_profile.is_active:
             return WithdrawalRequest.Type.INFLUENCER
 
         if hasattr(user, 'team_member') and user.team_member.is_active:
             return WithdrawalRequest.Type.CONTENT_TEAM
 
+        if getattr(user, 'can_supply', False):
+            return WithdrawalRequest.Type.SUPPLIER
+
         raise ValidationError(
-            _('شما دسترسی به تسویه حساب ندارید. لطفاً ابتدا پروفایل خود را تکمیل کنید.')
+            _('درخواست تسویه فقط برای ناشران، تیم‌های تولید محتوا، بازاریابان، فروشندگان و مدیران فعال است.')
         )
 
     @classmethod
@@ -78,11 +88,14 @@ class WithdrawalService:
             )
 
             # تعیین نوع تراکنش
-            trx_type = (
-                Transaction.Type.INFLUENCER_WITHDRAWAL
-                if withdrawal_type == WithdrawalRequest.Type.INFLUENCER
-                else Transaction.Type.CONTENT_TEAM_WITHDRAWAL
-            )
+            trx_type_map = {
+                WithdrawalRequest.Type.INFLUENCER: Transaction.Type.INFLUENCER_WITHDRAWAL,
+                WithdrawalRequest.Type.CONTENT_TEAM: Transaction.Type.CONTENT_TEAM_WITHDRAWAL,
+                WithdrawalRequest.Type.SUPPLIER: Transaction.Type.SUPPLIER_WITHDRAWAL,
+                WithdrawalRequest.Type.AFFILIATE: Transaction.Type.SUPPLIER_WITHDRAWAL,
+                WithdrawalRequest.Type.MANAGEMENT: Transaction.Type.SUPPLIER_WITHDRAWAL,
+            }
+            trx_type = trx_type_map.get(withdrawal_type, Transaction.Type.SUPPLIER_WITHDRAWAL)
 
             # ایجاد تراکنش
             trx = Transaction.objects.create(

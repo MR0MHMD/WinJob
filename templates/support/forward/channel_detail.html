@@ -1,0 +1,46 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}جزئیات کانال {{ channel.title }}{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div class="d-flex align-items-center gap-3">
+        {% if channel.avatar %}<img src="{{ channel.avatar.url }}" alt="{{ channel.title }}" class="sp-avatar-lg">{% else %}<span class="sp-avatar-fallback"><i class="bi bi-broadcast"></i></span>{% endif %}
+        <div>
+            <h1 class="sp-sec-title fs-4">{{ channel.title }}</h1>
+            <div class="small text-white-50 mt-1">{{ channel.platform.name }} • {{ channel.username|default:channel.chat_id }} • مالک: {{ channel.user.nickname|default:channel.user.phone_number }}</div>
+        </div>
+    </div>
+    <a href="{% url 'support:forward_channels' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به کانال‌ها</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">دسترسی ادمین ربات</div><div class="mt-2"><span class="sp-badge {% if channel.bot_is_admin %}is-success{% else %}is-danger{% endif %}"><span class="sp-badge-dot"></span>{% if channel.bot_is_admin %}ادمین است{% else %}بی‌ادمین{% endif %}</span></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وضعیت کانال</div><div class="mt-2"><span class="sp-badge {% if channel.is_active %}is-success{% else %}is-muted{% endif %}">{% if channel.is_active %}فعال{% else %}غیرفعال{% endif %}</span></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">حالت واترمارک</div><div class="sp-kpi-val mt-1">{{ channel.get_watermark_mode_display }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">شناسه کانال</div><div class="small font-monospace text-white mt-2">{{ channel.chat_id }}</div></div></div>
+</div>
+
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-clock-history"></i> ۳۰ ارسال اخیر به این کانال</h2></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>جاب</th><th>وضعیت</th><th>تلاش</th><th>متن خطا / شناسه</th><th>جزئیات جاب</th></tr></thead>
+            <tbody>
+                {% for t in recent_targets %}
+                    <tr>
+                        <td class="font-monospace">#{{ t.job_id }}</td>
+                        <td><span class="sp-badge {% if t.status == 'success' %}is-success{% elif t.status == 'failed' %}is-danger{% else %}is-warning{% endif %}">{{ t.get_status_display }}</span></td>
+                        <td>{{ t.retry_count }}</td>
+                        <td class="small {% if t.error_message %}text-danger{% else %}text-white-50 font-monospace{% endif %}">{{ t.error_message|default:t.platform_message_id|default:"—"|truncatechars:70 }}</td>
+                        <td><a href="{% url 'support:forward_job_detail' t.job_id %}" class="sp-btn"><i class="bi bi-eye"></i></a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-white-50 py-4">ارسالی برای این کانال ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

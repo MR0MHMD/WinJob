@@ -1,0 +1,370 @@
+{% extends "product/direct/base.html" %}
+{% load static %}
+
+{% block title %}گزارش اجراهای پاسخ هوشمند | وین دایرکت{% endblock %}
+{% block description %}گزارش یکپارچه اجرای پاسخ هوشمند روی کامنت پست، ریپلای استوری و پیام دایرکت{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/logs.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell"
+     data-wd-view-container
+     data-wd-ajax-container
+     data-default-view="table"
+     data-storage-key="wd_logs_view">
+
+    <ol class="breadcrumb breadcrumb-light mb-3">
+        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+        <li class="breadcrumb-item active" aria-current="page">گزارش اجراها</li>
+    </ol>
+
+
+    <header class="wd-page-header wd-reveal">
+        <div class="d-flex align-items-center gap-3">
+            <div class="wd-header-icon"><i class="bi bi-activity"></i></div>
+            <div>
+                <h1 class="h4 text-white fw-bold mb-1">گزارش یکپارچه اجراهای پاسخ هوشمند</h1>
+                <p class="text-muted small mb-0">
+                    تمامی پاسخ‌های ارسال‌شده روی کامنت پست، ریپلای استوری و پیام دایرکت با فیلتر لحظه‌ای
+                </p>
+            </div>
+        </div>
+        <div class="wd-header-actions">
+            <a href="{% url 'direct:rules' %}" class="wd-btn wd-btn-glass">
+                <i class="bi bi-lightning-charge-fill text-warning"></i> پاسخ‌های هوشمند
+            </a>
+        </div>
+    </header>
+    {% include "product/direct/partials/guide_box.html" with guide_key="logs" guide_title="راهنمای گزارش اجراها" guide_summary="مفهوم وضعیت‌های ارسال و پیگیری رویدادها" step1_title="ارسال شده" step1_text="پاسخ هوشمند با موفقیت برای مخاطب ارسال شده و در دایرکت یا کامنت ثبت گردیده است." step2_title="در انتظار اقدام کاربر" step2_text="پیام فالو اجباری یا دکمه «دریافت محتوا» فرستاده شده و منتظر کلیک مخاطب است." step3_title="ناموفق" step3_text="در صورت خطای موقت اینستاگرام یا منقضی شدن نشست، علت دقیق در جزئیات همان ردیف ثبت می‌شود." %}
+
+
+    {# ۴ کارت KPI با آیکون بوت‌استرپی #}
+    <div class="row g-3 mb-4 wd-reveal wd-delay-1">
+        <div class="col-6 col-lg-3">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">کل رویدادها</div>
+                    <div class="wd-kpi-value">{{ total_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-violet"><i class="bi bi-layers-fill"></i></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">ارسال موفق</div>
+                    <div class="wd-kpi-value text-success">{{ sent_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-emerald"><i class="bi bi-check-circle-fill"></i></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">در انتظار اقدام کاربر</div>
+                    <div class="wd-kpi-value text-warning">{{ pending_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-amber"><i class="bi bi-hourglass-split"></i></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">ناموفق</div>
+                    <div class="wd-kpi-value text-danger">{{ failed_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-danger"><i class="bi bi-exclamation-octagon-fill"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="wd-ajax-region" data-wd-ajax-zone="logs">
+        <div class="wd-toolbar wd-reveal wd-delay-1">
+            <div class="wd-toolbar-top">
+                <div class="wd-filter-pills">
+                <a href="?trigger=&status={{ selected_status }}&connection={{ selected_connection }}&q={{ q|urlencode }}&view={{ view_mode }}"
+                   data-wd-ajax-link
+                   class="wd-filter-pill {% if not selected_trigger %}is-active{% endif %}">
+                    همه ({{ total_count }})
+                </a>
+                <a href="?trigger=post&status={{ selected_status }}&connection={{ selected_connection }}&q={{ q|urlencode }}&view={{ view_mode }}"
+                   data-wd-ajax-link
+                   class="wd-filter-pill {% if selected_trigger == 'post' %}is-active{% endif %}">
+                    <i class="bi bi-grid-1x2-fill"></i> کامنت پست ({{ post_count }})
+                </a>
+                <a href="?trigger=story&status={{ selected_status }}&connection={{ selected_connection }}&q={{ q|urlencode }}&view={{ view_mode }}"
+                   data-wd-ajax-link
+                   class="wd-filter-pill {% if selected_trigger == 'story' %}is-active{% endif %}">
+                    <i class="bi bi-play-circle-fill"></i> ریپلای استوری ({{ story_count }})
+                </a>
+                <a href="?trigger=direct&status={{ selected_status }}&connection={{ selected_connection }}&q={{ q|urlencode }}&view={{ view_mode }}"
+                   data-wd-ajax-link
+                   class="wd-filter-pill {% if selected_trigger == 'direct' %}is-active{% endif %}">
+                    <i class="bi bi-chat-dots-fill"></i> پیام دایرکت ({{ direct_count }})
+                </a>
+                </div>
+                <div class="wd-view-toggle" role="group" aria-label="تغییر نمای نمایش">
+                    <button type="button" class="wd-view-toggle-btn {% if view_mode == 'table' %}is-active{% endif %}" data-wd-view-btn="table">
+                        <i class="bi bi-table"></i> جدولی
+                    </button>
+                    <button type="button" class="wd-view-toggle-btn {% if view_mode == 'grid' %}is-active{% endif %}" data-wd-view-btn="grid">
+                        <i class="bi bi-grid-fill"></i> کارتی
+                    </button>
+                </div>
+            </div>
+
+            <form method="get" class="row g-2 align-items-center" data-wd-ajax-form>
+                <input type="hidden" name="trigger" value="{{ selected_trigger }}">
+                <input type="hidden" name="view" value="{{ view_mode }}">
+                <div class="col-md-4">
+                    <input type="search" name="q" value="{{ q }}" class="form-control"
+                           placeholder="جستجو در متن پیام، نام قانون یا کاربر...">
+                </div>
+                <div class="col-6 col-md-3">
+                    <select name="connection" class="form-select">
+                        <option value="">همه پیج‌ها</option>
+                        {% for conn in connections %}
+                            <option value="{{ conn.pk }}" {% if selected_connection == conn.pk|stringformat:"s" %}selected{% endif %}>
+                                @{{ conn.username }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <select name="status" class="form-select">
+                        <option value="">همه وضعیت‌ها</option>
+                        <option value="sent" {% if selected_status == 'sent' %}selected{% endif %}>ارسال شده</option>
+                        <option value="follow_required" {% if selected_status == 'follow_required' %}selected{% endif %}>در انتظار اقدام کاربر</option>
+                        <option value="failed" {% if selected_status == 'failed' %}selected{% endif %}>ناموفق</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="wd-btn wd-btn-primary w-100 justify-content-center">اعمال</button>
+                    {% if has_filters %}
+                        <a href="{% url 'direct:logs' %}?view={{ view_mode }}" data-wd-ajax-link class="wd-btn wd-btn-danger-soft px-3" title="حذف فیلترها">
+                            <i class="bi bi-x-lg"></i>
+                        </a>
+                    {% endif %}
+                </div>
+            </form>
+
+            {% if active_filters %}
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-2 border-top border-secondary border-opacity-25">
+                    <span class="small text-muted">فیلترهای فعال:</span>
+                    {% for f in active_filters %}
+                        <span class="wd-badge is-violet"><i class="bi bi-{{ f.icon }}"></i> {{ f.label }}</span>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+
+        {% if logs_page.object_list %}
+            <div data-wd-pane="table" class="{% if view_mode != 'table' %}d-none{% endif %}">
+                <div class="wd-table-wrap">
+                    <table class="table wd-table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>محرک</th>
+                                <th>قانون و پیج</th>
+                                <th>کاربر و پیام ورودی</th>
+                                <th>پاسخ ارسال‌شده</th>
+                                <th>وضعیت</th>
+                                <th>زمان</th>
+                                <th class="text-center">جزئیات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in logs_page %}
+                                <tr class="{% if row.status == 'sent' %}wd-row-success{% elif row.status == 'failed' %}wd-row-danger{% else %}wd-row-warning{% endif %}">
+                                    <td>
+                                        <span class="wd-badge {% if row.trigger == 'story' %}is-warning{% elif row.trigger == 'direct' %}is-rose{% else %}is-violet{% endif %}">
+                                            <i class="bi bi-{{ row.trigger_icon }}"></i> {{ row.trigger_label }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold text-white small">{{ row.rule_name }}</div>
+                                        <div class="text-muted small">@{{ row.page_username }}</div>
+                                    </td>
+                                    <td>
+                                        <div class="small text-light fw-semibold">{{ row.customer }}</div>
+                                        <div class="text-muted small wd-log-table-msg">{{ row.incoming_text|default:"—" }}</div>
+                                    </td>
+                                    <td>
+                                        <div class="small text-muted wd-log-table-msg">{{ row.reply_summary }}</div>
+                                    </td>
+                                    <td>
+                                        <span class="wd-badge {% if row.status == 'sent' %}is-connected{% elif row.status == 'failed' %}is-danger{% else %}is-warning{% endif %}">
+                                            {{ row.status_label }}
+                                        </span>
+                                    </td>
+                                    <td class="text-muted small text-nowrap">{{ row.time_str }}</td>
+                                    <td class="text-center">
+                                        <button type="button"
+                                                class="wd-btn wd-btn-glass py-1 px-2"
+                                                data-wd-log-detail
+                                                data-rule="{{ row.rule_name }}"
+                                                data-trigger="{{ row.trigger_label }}"
+                                                data-page="{{ row.page_username }}"
+                                                data-time="{{ row.time_str }}"
+                                                data-customer="{{ row.customer }}"
+                                                data-status="{{ row.status_label }}"
+                                                data-incoming="{{ row.incoming_text }}"
+                                                data-reply="{{ row.reply_summary }}"
+                                                data-json="{{ row.detail_json }}">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div data-wd-pane="grid" class="{% if view_mode != 'grid' %}d-none{% endif %}">
+                <div class="row g-3">
+                    {% for row in logs_page %}
+                        <div class="col-md-6 col-xl-4">
+                            <div class="wd-entity-card wd-log-card {% if row.status == 'sent' %}is-success-tone{% elif row.status == 'failed' %}is-danger-tone{% else %}is-warning-tone{% endif %}">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                    <span class="wd-badge {% if row.trigger == 'story' %}is-warning{% elif row.trigger == 'direct' %}is-rose{% else %}is-violet{% endif %}">
+                                        <i class="bi bi-{{ row.trigger_icon }}"></i> {{ row.trigger_label }}
+                                    </span>
+                                    <span class="wd-badge {% if row.status == 'sent' %}is-connected{% elif row.status == 'failed' %}is-danger{% else %}is-warning{% endif %}">
+                                        {{ row.status_label }}
+                                    </span>
+                                </div>
+
+                                <div>
+                                    <div class="fw-bold text-white">{{ row.rule_name }}</div>
+                                    <div class="small text-muted">@{{ row.page_username }} · {{ row.customer }}</div>
+                                </div>
+
+                                <div class="wd-log-quote">{{ row.incoming_text|truncatechars:110|default:"—" }}</div>
+                                <div class="wd-log-reply">{{ row.reply_summary|truncatechars:100 }}</div>
+
+                                <div class="d-flex align-items-center justify-content-between mt-auto pt-2 border-top border-secondary border-opacity-25">
+                                    <span class="small text-muted"><i class="bi bi-clock ms-1"></i>{{ row.time_str }}</span>
+                                    <button type="button"
+                                            class="wd-btn wd-btn-glass py-1 px-3"
+                                            data-wd-log-detail
+                                            data-rule="{{ row.rule_name }}"
+                                            data-trigger="{{ row.trigger_label }}"
+                                            data-page="{{ row.page_username }}"
+                                            data-time="{{ row.time_str }}"
+                                            data-customer="{{ row.customer }}"
+                                            data-status="{{ row.status_label }}"
+                                            data-incoming="{{ row.incoming_text }}"
+                                            data-reply="{{ row.reply_summary }}"
+                                            data-json="{{ row.detail_json }}">
+                                        <i class="bi bi-eye"></i> مشاهده جزئیات
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if logs_page.has_other_pages %}
+                <nav class="mt-4 d-flex justify-content-center" aria-label="صفحه‌بندی گزارش‌ها">
+                    <ul class="pagination mb-0">
+                        {% if logs_page.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link bg-dark border-secondary text-white"
+                                   data-wd-ajax-link
+                                   href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ logs_page.previous_page_number }}">قبلی</a>
+                            </li>
+                        {% endif %}
+                        <li class="page-item active">
+                            <span class="page-link">{{ logs_page.number }} از {{ logs_page.paginator.num_pages }}</span>
+                        </li>
+                        {% if logs_page.has_next %}
+                            <li class="page-item">
+                                <a class="page-link bg-dark border-secondary text-white"
+                                   data-wd-ajax-link
+                                   href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ logs_page.next_page_number }}">بعدی</a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            {% endif %}
+        {% else %}
+            <div class="wd-empty-state">
+                <div class="wd-empty-icon"><i class="bi bi-inbox"></i></div>
+                <h2 class="h6 text-white fw-bold mb-1">هنوز گزارشی ثبت نشده است</h2>
+                <p class="small text-muted mb-3">
+                    {% if has_filters %}
+                        با فیلترهای انتخاب‌شده موردی پیدا نشد. فیلترها را تغییر دهید.
+                    {% else %}
+                        به محض دریافت کامنت، ریپلای استوری یا پیام دایرکت روی پیج‌های متصل، گزارش آن اینجا ثبت می‌شود.
+                    {% endif %}
+                </p>
+                {% if has_filters %}
+                    <a href="{% url 'direct:logs' %}?view={{ view_mode }}" data-wd-ajax-link class="wd-btn wd-btn-glass">نمایش همه گزارش‌ها</a>
+                {% else %}
+                    <a href="{% url 'direct:rule_create' %}" class="wd-btn wd-btn-primary">ساخت اولین پاسخ هوشمند</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div class="modal fade wd-modal" id="wdLogDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header border-secondary border-opacity-25">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="wd-kpi-icon is-rose"><i class="bi bi-activity"></i></div>
+                    <div>
+                        <h5 class="modal-title fw-bold text-white mb-0" id="wdLogModalRule">جزئیات اجرا</h5>
+                        <div class="small text-muted" id="wdLogModalTime"></div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body d-flex flex-column gap-3">
+                <div class="wd-log-meta-grid">
+                    <div class="wd-log-meta-box">
+                        <div class="small text-muted">نوع محرک</div>
+                        <div class="fw-bold text-white small mt-1" id="wdLogModalTrigger"></div>
+                    </div>
+                    <div class="wd-log-meta-box">
+                        <div class="small text-muted">پیج و مخاطب</div>
+                        <div class="fw-bold text-white small mt-1"><span id="wdLogModalPage"></span> · <span id="wdLogModalCustomer"></span></div>
+                    </div>
+                    <div class="wd-log-meta-box">
+                        <div class="small text-muted">وضعیت ارسال</div>
+                        <div class="fw-bold text-warning small mt-1" id="wdLogModalStatus"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="small text-muted mb-1"><i class="bi bi-chat-left-quote ms-1"></i> پیام / کامنت ورودی مخاطب</div>
+                    <div class="wd-log-quote" id="wdLogModalIncoming"></div>
+                </div>
+
+                <div>
+                    <div class="small text-muted mb-1"><i class="bi bi-send-check ms-1"></i> خلاصه پاسخ ارسال‌شده</div>
+                    <div class="wd-log-reply" id="wdLogModalReply"></div>
+                </div>
+
+                <details class="mt-1">
+                    <summary class="small text-muted">مشاهده جزئیات فنی (JSON)</summary>
+                    <pre class="wd-log-json mt-2 mb-0" id="wdLogModalJson"></pre>
+                </details>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'direct/js/view_switcher.js' %}" defer></script>
+<script src="{% static 'direct/js/logs.js' %}" defer></script>
+{% endblock %}

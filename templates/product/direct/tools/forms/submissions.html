@@ -1,0 +1,364 @@
+{% extends "product/direct/base.html" %}
+{% load static jformat %}
+
+{% block title %}پاسخ‌نامه‌های {{ obj.name }} | وین دایرکت{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/forms.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb breadcrumb-light mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'direct:asset_list' 'forms' %}">فرم‌های هوشمند</a></li>
+            <li class="breadcrumb-item active" aria-current="page">پاسخ‌نامه‌های {{ obj.name }}</li>
+        </ol>
+    </nav>
+
+    <header class="wd-page-header wd-reveal">
+        <div class="wd-page-header-main">
+            <span class="wd-header-icon"><i class="bi bi-table"></i></span>
+            <div>
+                <h1 class="wd-page-title">پاسخ‌نامه‌های «{{ obj.name }}»</h1>
+                <p class="wd-page-subtitle">پیج متصل: <span class="wd-fm-page-tag">@{{ obj.connection.username }}</span> — پایگاه‌داده یکپارچه پاسخ‌ها با جستجو، مدیریت ستون‌ها و خروجی اکسل</p>
+            </div>
+        </div>
+        <div class="wd-header-actions">
+            <a href="{% url 'direct:asset_edit' 'forms' obj.pk %}" class="btn btn-wd-ghost">
+                <i class="bi bi-pencil-square me-1"></i> ویرایش فرم
+            </a>
+            {% if filtered_count > 0 %}
+            <a href="{% url 'direct:export_submissions' obj.pk %}{% if export_querystring %}?{{ export_querystring }}{% endif %}" class="btn btn-wd-primary">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i> دانلود خروجی اکسل
+            </a>
+            {% else %}
+            <button type="button" class="btn btn-wd-primary" disabled title="رکوردی برای خروجی وجود ندارد">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i> دانلود خروجی اکسل
+            </button>
+            {% endif %}
+        </div>
+    </header>
+    {% include "product/direct/partials/guide_box.html" with guide_key="forms_submissions" guide_title="راهنمای جدول دیتابیسی پاسخ‌نامه‌ها" guide_summary="جستجو، مدیریت ستون‌ها، کپی سریع و اکسل" step1_title="جستجو در تمام فیلدها" step1_text="باکس جستجو هم‌زمان نام، شماره تماس، شناسه کاربر و متن تمام پاسخ‌ها را فیلتر می‌کند." step2_title="مدیریت ستون‌ها و کپی تک‌کلیک" step2_text="از دکمه «ستون‌ها» فیلدهای دلخواه را مخفی/نمایش دهید و شماره‌ها را با یک کلیک کپی کنید." step3_title="اکسل هماهنگ با فیلتر" step3_text="دکمه دانلود اکسل دقیقاً مطابق فیلتر فعال شما یک فایل دو‌شیتی با شیت «خلاصه و آمار» می‌سازد." %}
+
+
+    <!-- KPI Strip -->
+    <section class="wd-kpi-grid wd-kpi-grid-4 wd-reveal">
+        <div class="wd-kpi-card">
+            <div class="wd-kpi-head">
+                <span class="wd-kpi-icon is-violet"><i class="bi bi-inboxes"></i></span>
+                <span class="wd-kpi-label">کل پاسخ‌نامه‌ها</span>
+            </div>
+            <div class="wd-kpi-value">{{ total_count }}</div>
+        </div>
+        <div class="wd-kpi-card">
+            <div class="wd-kpi-head">
+                <span class="wd-kpi-icon is-emerald"><i class="bi bi-check2-all"></i></span>
+                <span class="wd-kpi-label">تکمیل‌شده</span>
+            </div>
+            <div class="wd-kpi-value">{{ completed_count }}</div>
+        </div>
+        <div class="wd-kpi-card">
+            <div class="wd-kpi-head">
+                <span class="wd-kpi-icon is-amber"><i class="bi bi-hourglass-split"></i></span>
+                <span class="wd-kpi-label">در حال تکمیل</span>
+            </div>
+            <div class="wd-kpi-value">{{ in_progress_count }}</div>
+        </div>
+        <div class="wd-kpi-card">
+            <div class="wd-kpi-head">
+                <span class="wd-kpi-icon is-danger"><i class="bi bi-x-octagon"></i></span>
+                <span class="wd-kpi-label">لغوشده</span>
+            </div>
+            <div class="wd-kpi-value">{{ cancelled_count }}</div>
+        </div>
+    </section>
+
+    <!-- Unified Database Toolbar -->
+    <form method="get" class="wd-db-toolbar wd-reveal" id="wdDbFilterForm">
+        {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+
+        <div class="wd-db-toolbar-row">
+            <div class="wd-toolbar-search">
+                <i class="bi bi-search"></i>
+                <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="جستجو در تمام پاسخ‌ها، شماره تماس، نام یا شناسه کاربر...">
+            </div>
+
+            <div class="wd-db-toolbar-actions">
+                <select name="sort" class="form-select wd-filter-select" id="wdDbSortSelect" aria-label="مرتب‌سازی">
+                    <option value="newest" {% if sort == 'newest' %}selected{% endif %}>جدیدترین ثبت</option>
+                    <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>قدیمی‌ترین ثبت</option>
+                    <option value="completed" {% if sort == 'completed' %}selected{% endif %}>آخرین تکمیل‌شده</option>
+                </select>
+
+                <select name="per_page" class="form-select wd-db-perpage-select" id="wdDbPerPageSelect" aria-label="تعداد در صفحه">
+                    {% for n in per_page_choices %}
+                    <option value="{{ n }}" {% if per_page == n %}selected{% endif %}>{{ n }} ردیف</option>
+                    {% endfor %}
+                </select>
+
+                <!-- Column Visibility Dropdown -->
+                <div class="dropdown wd-db-col-dropdown">
+                    <button type="button" class="btn btn-wd-ghost dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                        <i class="bi bi-layout-three-columns me-1"></i> ستون‌ها
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end wd-db-col-menu" id="wdDbColMenu" data-form-id="{{ obj.pk }}">
+                        <div class="wd-db-col-menu-head">
+                            <span>نمایش ستون‌ها</span>
+                            <button type="button" class="wd-db-col-reset" id="wdDbColResetBtn">نمایش همه</button>
+                        </div>
+                        <div class="wd-db-col-menu-list">
+                            <label class="wd-db-col-item">
+                                <input type="checkbox" class="form-check-input" data-col-toggle="status" checked>
+                                <span>وضعیت</span>
+                            </label>
+                            <label class="wd-db-col-item">
+                                <input type="checkbox" class="form-check-input" data-col-toggle="created_at" checked>
+                                <span>تاریخ شروع</span>
+                            </label>
+                            <label class="wd-db-col-item">
+                                <input type="checkbox" class="form-check-input" data-col-toggle="completed_at" checked>
+                                <span>تاریخ تکمیل</span>
+                            </label>
+                            {% for col in table_columns %}
+                            <label class="wd-db-col-item">
+                                <input type="checkbox" class="form-check-input" data-col-toggle="{{ col.col_key }}" checked>
+                                <span>{{ col.label }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-wd-primary">
+                    <i class="bi bi-funnel me-1"></i> اعمال
+                </button>
+            </div>
+        </div>
+
+        <div class="wd-db-toolbar-row is-pills-row">
+            <div class="wd-filter-pills">
+                <a href="{% url 'direct:submissions' obj.pk %}{% if q %}?q={{ q|urlencode }}{% endif %}" class="wd-filter-pill {% if not status %}is-active{% endif %}">
+                    همه ({{ total_count }})
+                </a>
+                {% for val, label in statuses %}
+                <a href="{% url 'direct:submissions' obj.pk %}?status={{ val }}{% if q %}&q={{ q|urlencode }}{% endif %}&sort={{ sort }}&per_page={{ per_page }}" class="wd-filter-pill {% if status == val %}is-active{% endif %}">
+                    {{ label }}
+                </a>
+                {% endfor %}
+            </div>
+
+            {% if has_filters %}
+            <a href="{% url 'direct:submissions' obj.pk %}" class="wd-filter-reset">
+                <i class="bi bi-x-circle me-1"></i> پاک کردن فیلترها
+            </a>
+            {% endif %}
+        </div>
+    </form>
+
+    <!-- Bulk Selection Action Bar -->
+    <form method="post" action="{% url 'direct:submissions_bulk_delete' obj.pk %}" id="wdDbBulkForm" class="wd-db-bulk-bar d-none" data-wd-confirm="آیا از حذف رکوردهای انتخاب‌شده مطمئن هستید؟ این عملیات قابل بازگشت نیست.">
+        {% csrf_token %}
+        <div class="wd-db-bulk-info">
+            <i class="bi bi-check2-square"></i>
+            <span><strong id="wdDbSelectedCount">0</strong> رکورد انتخاب شده</span>
+        </div>
+        <div class="wd-db-bulk-actions">
+            <button type="button" class="btn btn-wd-ghost btn-sm" id="wdDbClearSelBtn">لغو انتخاب</button>
+            <button type="submit" class="btn btn-wd-danger-ghost btn-sm">
+                <i class="bi bi-trash3 me-1"></i> حذف انتخاب‌شده‌ها
+            </button>
+        </div>
+    </form>
+
+    {% if page_obj.object_list %}
+    <div class="wd-db-table-shell wd-reveal" id="wdDbTableShell">
+        <div class="wd-db-mobile-hint">
+            <i class="bi bi-arrows-expand-vertical"></i>
+            <span>برای مشاهده همه فیلدها، جدول را به چپ و راست بکشید</span>
+        </div>
+
+        <div class="wd-db-table-scroll">
+            <table class="wd-db-table" id="wdDbTable">
+                <thead>
+                    <tr>
+                        <th class="wd-db-col-sticky-start">
+                            <div class="wd-db-head-user">
+                                <input type="checkbox" class="form-check-input wd-db-check" id="wdDbSelectAll" aria-label="انتخاب همه">
+                                <span># / مخاطب</span>
+                            </div>
+                        </th>
+                        <th data-col-key="status">وضعیت</th>
+                        <th data-col-key="created_at">تاریخ شروع</th>
+                        <th data-col-key="completed_at">تاریخ تکمیل</th>
+                        {% for col in table_columns %}
+                        <th data-col-key="{{ col.col_key }}" title="{{ col.label }}">
+                            <div class="wd-db-th-inner">
+                                <i class="bi {{ col.icon }}"></i>
+                                <span>{{ col.label }}</span>
+                            </div>
+                        </th>
+                        {% endfor %}
+                        <th class="wd-db-col-sticky-end text-center">عملیات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sub in page_obj %}
+                    <tr class="{% if sub.status == 'completed' %}wd-row-success{% elif sub.status == 'active' %}wd-row-warning{% else %}wd-row-danger{% endif %}" data-sub-row="{{ sub.pk }}">
+                        <td class="wd-db-col-sticky-start">
+                            <div class="wd-db-user-cell">
+                                <input type="checkbox" class="form-check-input wd-db-check wd-db-row-check" value="{{ sub.pk }}" aria-label="انتخاب رکورد {{ sub.pk }}">
+                                <span class="wd-db-row-num">{{ sub.row_number }}</span>
+                                <div class="wd-db-user-meta">
+                                    <div class="wd-db-user-name">{% if sub.sender_username %}@{{ sub.sender_username }}{% else %}{{ sub.sender_id }}{% endif %}</div>
+                                    <div class="wd-db-user-id">#{{ sub.pk }}{% if sub.sender_username %} · {{ sub.sender_id }}{% endif %}</div>
+                                </div>
+                            </div>
+                        </td>
+
+                        <td data-col-key="status">
+                            <span class="wd-badge {% if sub.status == 'completed' %}is-connected{% elif sub.status == 'active' %}is-warning{% else %}is-danger{% endif %}">
+                                {{ sub.get_status_display }}
+                            </span>
+                        </td>
+
+                        <td data-col-key="created_at">
+                            <span class="wd-sub-date">{{ sub.created_at|jformat:"%Y/%m/%d - %H:%M" }}</span>
+                        </td>
+
+                        <td data-col-key="completed_at">
+                            {% if sub.completed_at %}
+                            <span class="wd-sub-date">{{ sub.completed_at|jformat:"%Y/%m/%d - %H:%M" }}</span>
+                            {% else %}
+                            <span class="wd-db-empty-val">—</span>
+                            {% endif %}
+                        </td>
+
+                        {% for cell in sub.cells %}
+                        <td data-col-key="{{ cell.col_key }}">
+                            {% if cell.value %}
+                            <div class="wd-db-cell-wrap {% if cell.kind == 'phone' or cell.kind == 'email' %}is-ltr{% endif %}">
+                                <span class="wd-db-cell-text" title="{{ cell.value }}">{{ cell.value }}</span>
+                                {% if cell.copyable %}
+                                <button type="button" class="wd-db-copy-btn" data-wd-copy="{{ cell.value }}" title="کپی کردن">
+                                    <i class="bi bi-copy"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                            {% else %}
+                            <span class="wd-db-empty-val">—</span>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+
+                        <td class="wd-db-col-sticky-end">
+                            <div class="wd-db-row-actions">
+                                <button type="button" class="btn btn-wd-ghost btn-sm"
+                                        data-wd-sub-open
+                                        data-sender="{% if sub.sender_username %}@{{ sub.sender_username }}{% else %}{{ sub.sender_id }}{% endif %}"
+                                        data-sender-id="{{ sub.sender_id }}"
+                                        data-status="{{ sub.get_status_display }}"
+                                        data-status-code="{{ sub.status }}"
+                                        data-date="{{ sub.created_at|jformat:"%Y/%m/%d - %H:%M" }}"
+                                        data-qa="{{ sub.qa_json }}"
+                                        title="مشاهده جزئیات کامل">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                                <form method="post" action="{% url 'direct:submission_delete' sub.pk %}" class="d-inline" data-wd-confirm="آیا از حذف این رکورد مطمئن هستید؟">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-wd-danger-ghost btn-sm" title="حذف رکورد">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="wd-db-table-footer">
+            <span class="wd-db-footer-info">
+                نمایش {{ page_obj.start_index }} تا {{ page_obj.end_index }} از {{ filtered_count }} رکورد
+                {% if table_columns %} · {{ table_columns|length }} ستون فیلد{% endif %}
+            </span>
+
+            {% if page_obj.has_other_pages %}
+            <nav aria-label="صفحه‌بندی">
+                <ul class="pagination pagination-dark pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">قبلی</a>
+                    </li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">صفحه {{ page_obj.number }} از {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">بعدی</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="wd-empty-state wd-reveal">
+        <div class="wd-empty-icon"><i class="bi bi-inboxes"></i></div>
+        {% if has_filters %}
+        <h3>نتیجه‌ای با این فیلتر یافت نشد</h3>
+        <p>عبارت جستجو یا وضعیت فیلتر را تغییر دهید تا رکوردهای ثبت‌شده نمایش داده شوند.</p>
+        <a href="{% url 'direct:submissions' obj.pk %}" class="btn btn-wd-primary">
+            <i class="bi bi-arrow-counterclockwise me-1"></i> نمایش همه رکوردها
+        </a>
+        {% else %}
+        <h3>هنوز پاسخ‌نامه‌ای ثبت نشده است</h3>
+        <p>به محض اینکه مخاطبان از طریق پاسخ هوشمند این فرم را تکمیل کنند، پاسخ‌ها به صورت جدولی اینجا ثبت می‌شوند.</p>
+        <a href="{% url 'direct:rules' %}" class="btn btn-wd-primary">
+            <i class="bi bi-lightning-charge me-1"></i> اتصال فرم به پاسخ هوشمند
+        </a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block modals %}
+<!-- Large Responsive Submission Detail Modal -->
+<div class="modal fade wd-modal" id="wdSubDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-file-earmark-text me-2"></i>جزئیات کامل پاسخ‌نامه</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+                <div class="wd-sub-modal-meta">
+                    <div class="wd-sub-meta-item">
+                        <span class="wd-sub-meta-lbl">کاربر</span>
+                        <strong id="wdSubModalSender">—</strong>
+                    </div>
+                    <div class="wd-sub-meta-item">
+                        <span class="wd-sub-meta-lbl">وضعیت</span>
+                        <span id="wdSubModalStatus" class="wd-badge is-violet">—</span>
+                    </div>
+                    <div class="wd-sub-meta-item">
+                        <span class="wd-sub-meta-lbl">زمان ثبت</span>
+                        <strong id="wdSubModalDate">—</strong>
+                    </div>
+                </div>
+                <div id="wdSubModalQaList" class="wd-sub-qa-list"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-wd-ghost" data-bs-dismiss="modal">بستن</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'direct/js/forms.js' %}"></script>
+{% endblock %}

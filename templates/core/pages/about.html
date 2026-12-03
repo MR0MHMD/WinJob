@@ -1,685 +1,74 @@
 {% extends 'parent/base.html' %}
-{% load static %}
+{% load static humanize %}
 
-{% block title %}درباره ما | سامانه وینجاب{% endblock %}
+{% block title %}درباره وینجاب | سوپرپلتفرم هوشمند و ۳۶۰ درجه رشد انواع کسب‌وکارها{% endblock %}
+{% block description %}با داستان، ماموریت، ارزش‌ها، تیم مدیریتی و فنی و اکوسیستم ۵ محصوله وینجاب (وین فوروارد، وین دایرکت، وین ادز، وین مدیا و وین مارکت) آشنا شوید.{% endblock %}
 
 {% block extra_style %}
-<style>
-    /* ========== Hero ========== */
-    .about-hero {
-        position: relative;
-        padding: 7rem 0 5rem;
-        background: linear-gradient(160deg, #1a1625 0%, #0f0c14 55%, #15101f 100%);
-        overflow: hidden;
-    }
-    .about-hero::before {
-        content: '';
-        position: absolute;
-        top: -35%;
-        right: -18%;
-        width: 640px;
-        height: 640px;
-        background: radial-gradient(circle, rgba(253,86,49,0.12) 0%, transparent 68%);
-        border-radius: 50%;
-        pointer-events: none;
-        animation: floatOrb 12s ease-in-out infinite;
-    }
-    .about-hero::after {
-        content: '';
-        position: absolute;
-        bottom: -40%;
-        left: -12%;
-        width: 560px;
-        height: 560px;
-        background: radial-gradient(circle, rgba(93,60,242,0.12) 0%, transparent 68%);
-        border-radius: 50%;
-        pointer-events: none;
-        animation: floatOrb 14s ease-in-out infinite reverse;
-    }
-    @keyframes floatOrb {
-        0%, 100% { transform: translate(0, 0) scale(1); }
-        50% { transform: translate(-20px, 15px) scale(1.05); }
-    }
-    .about-hero .container { position: relative; z-index: 1; }
-    .about-hero .hero-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        background: rgba(253,86,49,0.12);
-        border: 1px solid rgba(253,86,49,0.25);
-        color: #fd5631;
-        font-size: 0.85rem;
-        font-weight: 600;
-        padding: 0.45rem 1.1rem;
-        border-radius: 999px;
-        margin-bottom: 1.25rem;
-    }
-    .about-hero h1 {
-        font-size: clamp(2.2rem, 5vw, 3.6rem);
-        font-weight: 800;
-        line-height: 1.25;
-        margin-bottom: 1.25rem;
-        color: #d24e4e;
-    }
-    .about-hero h1 .grad {
-        background: linear-gradient(135deg, #fd5631, #5d3cf2);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-    }
-    .about-hero .lead {
-        color: rgba(255,255,255,0.75);
-        font-size: 1.15rem;
-        max-width: 620px;
-        margin: 0 auto 1.75rem;
-        line-height: 1.8;
-    }
-    .about-hero .hero-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-        justify-content: center;
-    }
-    .about-hero .btn-glow {
-        background: linear-gradient(135deg, #fd5631, #e04a28);
-        border: none;
-        color: #fff;
-        font-weight: 600;
-        padding: 0.7rem 1.6rem;
-        border-radius: 999px;
-        box-shadow: 0 8px 24px rgba(253,86,49,0.35);
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-    .about-hero .btn-glow:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 12px 28px rgba(253,86,49,0.45);
-        color: #fff;
-    }
-    .about-hero .btn-ghost {
-        background: transparent;
-        border: 1px solid rgba(255,255,255,0.2);
-        color: rgba(255,255,255,0.85);
-        font-weight: 600;
-        padding: 0.7rem 1.6rem;
-        border-radius: 999px;
-        transition: all 0.2s;
-    }
-    .about-hero .btn-ghost:hover {
-        background: rgba(255,255,255,0.06);
-        border-color: rgba(255,255,255,0.35);
-        color: #fff;
-    }
-    .hero-float-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.6rem;
-        justify-content: center;
-        margin-top: 2.5rem;
-    }
-    .hero-chip {
-        background: rgba(255,255,255,0.04);
-        border: 1px solid rgba(255,255,255,0.08);
-        border-radius: 999px;
-        padding: 0.4rem 0.95rem;
-        font-size: 0.8rem;
-        color: rgba(255,255,255,0.65);
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        backdrop-filter: blur(6px);
-    }
-    .hero-chip i { color: #fd5631; font-size: 0.85rem; }
-
-    /* ========== Stats ========== */
-    .stats-section {
-        position: relative;
-        margin-top: -2.5rem;
-        z-index: 2;
-        padding-bottom: 1rem;
-    }
-    .stats-panel {
-        background: rgba(31, 27, 45, 0.85);
-        border: 1px solid rgba(255,255,255,0.08);
-        border-radius: 1.5rem;
-        padding: 1.75rem 1rem;
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        box-shadow: 0 20px 50px rgba(0,0,0,0.35);
-    }
-    .stat-item {
-        text-align: center;
-        padding: 0.75rem 0.5rem;
-        position: relative;
-    }
-    .stat-item:not(:last-child)::after {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 20%;
-        height: 60%;
-        width: 1px;
-        background: rgba(255,255,255,0.08);
-    }
-    @media (max-width: 767.98px) {
-        .stat-item:nth-child(2)::after { display: none; }
-    }
-    .stat-item .stat-icon {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        background: linear-gradient(135deg, rgba(253,86,49,0.15), rgba(93,60,242,0.15));
-        color: #fd5631;
-        font-size: 1.15rem;
-        margin-bottom: 0.65rem;
-    }
-    .stat-item .stat-number {
-        font-size: 2rem;
-        font-weight: 800;
-        background: linear-gradient(135deg, #fd5631, #5d3cf2);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-        font-variant-numeric: tabular-nums;
-        line-height: 1.2;
-    }
-    .stat-item .stat-label {
-        color: rgba(255,255,255,0.55);
-        font-size: 0.88rem;
-        margin-top: 0.25rem;
-    }
-
-    /* ========== Shared ========== */
-    .section-pad { padding: 4.5rem 0; }
-    .section-label {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        background: rgba(253,86,49,0.1);
-        border: 1px solid rgba(253,86,49,0.2);
-        color: #fd5631;
-        font-size: 0.8rem;
-        font-weight: 600;
-        padding: 0.35rem 0.9rem;
-        border-radius: 999px;
-        margin-bottom: 0.85rem;
-    }
-    .section-heading {
-        font-size: clamp(1.6rem, 3vw, 2.1rem);
-        font-weight: 800;
-        color: #fff;
-        margin-bottom: 0.75rem;
-    }
-    .section-desc {
-        color: rgba(255,255,255,0.6);
-        max-width: 560px;
-        line-height: 1.7;
-        margin-bottom: 0;
-    }
-
-    /* ========== Mission / Vision ========== */
-    .mv-card {
-        position: relative;
-        background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.07);
-        border-radius: 1.4rem;
-        padding: 2.25rem 2rem;
-        height: 100%;
-        overflow: hidden;
-        transition: border-color 0.3s, transform 0.3s, box-shadow 0.3s;
-    }
-    .mv-card:hover {
-        border-color: rgba(253,86,49,0.28);
-        transform: translateY(-5px);
-        box-shadow: 0 16px 40px rgba(0,0,0,0.28);
-    }
-    .mv-card .mv-glow {
-        position: absolute;
-        top: -40%;
-        right: -20%;
-        width: 200px;
-        height: 200px;
-        border-radius: 50%;
-        pointer-events: none;
-        opacity: 0.5;
-    }
-    .mv-card.mission .mv-glow {
-        background: radial-gradient(circle, rgba(253,86,49,0.2), transparent 70%);
-    }
-    .mv-card.vision .mv-glow {
-        background: radial-gradient(circle, rgba(93,60,242,0.25), transparent 70%);
-    }
-    .mv-card .mv-icon {
-        width: 56px;
-        height: 56px;
-        border-radius: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.5rem;
-        margin-bottom: 1.25rem;
-    }
-    .mv-card.mission .mv-icon {
-        background: linear-gradient(135deg, rgba(253,86,49,0.2), rgba(253,86,49,0.05));
-        color: #fd5631;
-    }
-    .mv-card.vision .mv-icon {
-        background: linear-gradient(135deg, rgba(93,60,242,0.25), rgba(93,60,242,0.05));
-        color: #8b6cf5;
-    }
-    .mv-card h3 {
-        color: #fff;
-        font-weight: 700;
-        font-size: 1.25rem;
-        margin-bottom: 0.85rem;
-    }
-    .mv-card p {
-        color: rgba(255,255,255,0.68);
-        line-height: 1.85;
-        font-size: 0.97rem;
-        margin: 0;
-    }
-
-    /* ========== Timeline ========== */
-    .timeline {
-        position: relative;
-        padding: 1rem 0;
-    }
-    .timeline::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        right: 24px;
-        width: 2px;
-        background: linear-gradient(180deg, rgba(253,86,49,0.5), rgba(93,60,242,0.5));
-        border-radius: 2px;
-    }
-    @media (min-width: 768px) {
-        .timeline::before {
-            right: 50%;
-            transform: translateX(50%);
-        }
-    }
-    .timeline-item {
-        position: relative;
-        padding-right: 60px;
-        padding-bottom: 2.5rem;
-    }
-    @media (min-width: 768px) {
-        .timeline-item {
-            width: 50%;
-            padding-right: 0;
-        }
-        .timeline-item:nth-child(odd) {
-            margin-left: auto;
-            padding-right: 3rem;
-            text-align: right;
-        }
-        .timeline-item:nth-child(even) {
-            margin-right: auto;
-            padding-left: 3rem;
-            text-align: left;
-        }
-        .timeline-item:nth-child(odd) .timeline-dot {
-            right: -8px;
-            left: auto;
-        }
-        .timeline-item:nth-child(even) .timeline-dot {
-            left: -8px;
-            right: auto;
-        }
-    }
-    .timeline-dot {
-        position: absolute;
-        top: 6px;
-        right: 16px;
-        width: 18px;
-        height: 18px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #fd5631, #5d3cf2);
-        border: 3px solid #0f0c14;
-        box-shadow: 0 0 0 4px rgba(253,86,49,0.2);
-        z-index: 1;
-    }
-    .timeline-card {
-        background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.07);
-        border-radius: 1.15rem;
-        padding: 1.4rem 1.5rem;
-        transition: border-color 0.25s, box-shadow 0.25s;
-    }
-    .timeline-card:hover {
-        border-color: rgba(253,86,49,0.25);
-        box-shadow: 0 10px 28px rgba(0,0,0,0.22);
-    }
-    .timeline-card .year {
-        display: inline-block;
-        font-size: 0.8rem;
-        font-weight: 700;
-        color: #fd5631;
-        background: rgba(253,86,49,0.12);
-        padding: 0.2rem 0.7rem;
-        border-radius: 999px;
-        margin-bottom: 0.65rem;
-    }
-    .timeline-card h4 {
-        color: #fff;
-        font-weight: 700;
-        font-size: 1.05rem;
-        margin-bottom: 0.4rem;
-    }
-    .timeline-card p {
-        color: rgba(255,255,255,0.6);
-        font-size: 0.92rem;
-        line-height: 1.7;
-        margin: 0;
-    }
-
-    /* ========== Values ========== */
-    .value-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 1.15rem;
-    }
-    @media (max-width: 575.98px) {
-        .value-grid { grid-template-columns: 1fr; }
-    }
-    .value-card {
-        background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.06);
-        border-radius: 1.2rem;
-        padding: 1.5rem 1.35rem;
-        transition: all 0.3s ease;
-        height: 100%;
-    }
-    .value-card:hover {
-        border-color: rgba(253,86,49,0.25);
-        transform: translateY(-4px);
-        box-shadow: 0 12px 30px rgba(0,0,0,0.25);
-        background: rgba(255,255,255,0.05);
-    }
-    .value-card .v-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.25rem;
-        background: linear-gradient(135deg, rgba(253,86,49,0.15), rgba(93,60,242,0.12));
-        color: #fd5631;
-        margin-bottom: 1rem;
-    }
-    .value-card h5 {
-        color: #fff;
-        font-weight: 700;
-        font-size: 1.05rem;
-        margin-bottom: 0.45rem;
-    }
-    .value-card p {
-        color: rgba(255,255,255,0.6);
-        font-size: 0.9rem;
-        line-height: 1.7;
-        margin: 0;
-    }
-
-    /* ========== Ecosystem ========== */
-    .eco-card {
-        background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.07);
-        border-radius: 1.35rem;
-        padding: 2rem 1.6rem;
-        text-align: center;
-        height: 100%;
-        transition: all 0.3s ease;
-        position: relative;
-        overflow: hidden;
-    }
-    .eco-card::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(160deg, rgba(253,86,49,0.06), transparent 50%);
-        opacity: 0;
-        transition: opacity 0.3s;
-    }
-    .eco-card:hover::before { opacity: 1; }
-    .eco-card:hover {
-        border-color: rgba(253,86,49,0.3);
-        transform: translateY(-6px);
-        box-shadow: 0 16px 36px rgba(0,0,0,0.28);
-    }
-    .eco-card .eco-icon {
-        width: 64px;
-        height: 64px;
-        border-radius: 20px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.7rem;
-        margin-bottom: 1.15rem;
-        position: relative;
-        z-index: 1;
-    }
-    .eco-card.adv .eco-icon {
-        background: linear-gradient(135deg, rgba(253,86,49,0.2), rgba(253,86,49,0.05));
-        color: #fd5631;
-    }
-    .eco-card.inf .eco-icon {
-        background: linear-gradient(135deg, rgba(93,60,242,0.25), rgba(93,60,242,0.05));
-        color: #8b6cf5;
-    }
-    .eco-card.team .eco-icon {
-        background: linear-gradient(135deg, rgba(7,201,139,0.2), rgba(7,201,139,0.05));
-        color: #07c98b;
-    }
-    .eco-card h4 {
-        color: #fff;
-        font-weight: 700;
-        font-size: 1.15rem;
-        margin-bottom: 0.6rem;
-        position: relative;
-        z-index: 1;
-    }
-    .eco-card p {
-        color: rgba(255,255,255,0.6);
-        font-size: 0.92rem;
-        line-height: 1.75;
-        margin: 0;
-        position: relative;
-        z-index: 1;
-    }
-
-    /* ========== Team ========== */
-    .team-card {
-        background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.07);
-        border-radius: 1.35rem;
-        padding: 2rem 1.5rem 1.75rem;
-        text-align: center;
-        height: 100%;
-        transition: all 0.3s ease;
-    }
-    .team-card:hover {
-        transform: translateY(-6px);
-        border-color: rgba(253,86,49,0.28);
-        box-shadow: 0 16px 36px rgba(0,0,0,0.28);
-    }
-    .team-card .avatar-wrap {
-        position: relative;
-        width: 100px;
-        height: 100px;
-        margin: 0 auto 1.15rem;
-    }
-    .team-card .avatar-wrap::before {
-        content: '';
-        position: absolute;
-        inset: -4px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #fd5631, #5d3cf2);
-        opacity: 0.5;
-        transition: opacity 0.3s;
-    }
-    .team-card:hover .avatar-wrap::before { opacity: 1; }
-    .team-card .avatar {
-        width: 100px;
-        height: 100px;
-        border-radius: 50%;
-        object-fit: cover;
-        position: relative;
-        border: 3px solid #0f0c14;
-    }
-    .team-card .name {
-        color: #fff;
-        font-weight: 700;
-        font-size: 1.1rem;
-        margin-bottom: 0.2rem;
-    }
-    .team-card .role {
-        color: #fd5631;
-        font-size: 0.85rem;
-        font-weight: 600;
-        margin-bottom: 0.65rem;
-    }
-    .team-card .bio {
-        color: rgba(255,255,255,0.58);
-        font-size: 0.88rem;
-        line-height: 1.65;
-        margin: 0;
-    }
-
-    /* ========== CTA ========== */
-    .about-cta {
-        background: linear-gradient(135deg, rgba(253,86,49,0.12), rgba(93,60,242,0.12));
-        border: 1px solid rgba(255,255,255,0.08);
-        border-radius: 1.5rem;
-        padding: 3rem 2rem;
-        text-align: center;
-        position: relative;
-        overflow: hidden;
-    }
-    .about-cta::before {
-        content: '';
-        position: absolute;
-        top: -50%;
-        right: -20%;
-        width: 300px;
-        height: 300px;
-        background: radial-gradient(circle, rgba(253,86,49,0.15), transparent 70%);
-        pointer-events: none;
-    }
-    .about-cta h3 {
-        color: #fff;
-        font-weight: 800;
-        font-size: 1.75rem;
-        margin-bottom: 0.75rem;
-        position: relative;
-    }
-    .about-cta p {
-        color: rgba(255,255,255,0.65);
-        max-width: 520px;
-        margin: 0 auto 1.5rem;
-        line-height: 1.7;
-        position: relative;
-    }
-    .about-cta .cta-btns {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-        justify-content: center;
-        position: relative;
-    }
-
-    /* ========== Reveal ========== */
-    .reveal {
-        opacity: 0;
-        transform: translateY(28px);
-        transition: opacity 0.7s ease, transform 0.7s ease;
-    }
-    .reveal.visible {
-        opacity: 1;
-        transform: translateY(0);
-    }
-    .reveal-delay-1 { transition-delay: 0.1s; }
-    .reveal-delay-2 { transition-delay: 0.2s; }
-    .reveal-delay-3 { transition-delay: 0.3s; }
-    
-    .page-wrapper{
-        padding: 0 !important;
-    }
-</style>
+<link rel="stylesheet" href="{% static 'core/css/public_pages.css' %}?v=20261205">
 {% endblock %}
 
 {% block content %}
-
-<section class="about-hero">
-    <div class="container text-center">
-        <div class="row justify-content-center">
-            <div class="col-lg-9">
-                <div class="hero-badge">
-                    <i class="bi bi-stars"></i>
-                    درباره وینجاب
-                </div>
-                <h1>
-                    جایی که برندها، ناشران<br>
-                    و <span class="grad">خلاقیت</span> به هم می‌رسند
-                </h1>
-                <p class="lead">
-                    وینجاب پلتفرم هوشمند تبلیغات اینفلوئنسری است؛ پلی امن و داده‌محور بین صاحبان کسب‌وکار،
-                    اینفلوئنسرها و تیم‌های تولید محتوا تا هر کمپین به نتیجه‌ای واقعی و قابل اندازه‌گیری برسد.
-                </p>
-                <div class="hero-actions">
-                    <a href="{% url 'accounts:register' %}?role=advertiser" class="btn btn-glow">
-                        <i class="bi bi-megaphone me-1"></i> شروع به‌عنوان تبلیغ‌دهنده
-                    </a>
-                    <a href="{% url 'core:terms' %}" class="btn btn-ghost">
-                        <i class="bi bi-shield-check me-1"></i> قوانین و مقررات
-                    </a>
-                </div>
-                <div class="hero-float-chips">
-                    <span class="hero-chip"><i class="bi bi-lightning-charge-fill"></i> کمپین چندمرحله‌ای</span>
-                    <span class="hero-chip"><i class="bi bi-wallet2"></i> کیف پول و تسویه شفاف</span>
-                    <span class="hero-chip"><i class="bi bi-graph-up"></i> ردیابی لحظه‌ای</span>
-                    <span class="hero-chip"><i class="bi bi-people-fill"></i> تیم محتوا + ناشر</span>
-                </div>
-            </div>
+{# ۱. هیرو #}
+<section class="wj-pub-hero text-center">
+    <div class="container">
+        <span class="wj-pub-badge"><i class="bi bi-stars"></i> درباره سوپرپلتفرم وینجاب</span>
+        <h1>جایی که <span class="wj-pub-grad">اتوماسیون، انتشار، تبلیغات و فروش</span> به هم می‌رسند</h1>
+        <p class="wj-pub-lead">
+            وینجاب یک سوپرپلتفرم هوشمند و ۳۶۰ درجه برای رشد انواع کسب‌وکارهاست؛ اکوسیستمی یکپارچه که
+            صاحبان برند، پیج‌های فروشگاهی، ناشران، تیم‌های تولید محتوا و تامین‌کنندگان را زیر یک سقف واحد
+            با یک حساب کاربری و یک کیف پول شفاف کنار هم قرار می‌دهد.
+        </p>
+        <div class="wj-pub-actions">
+            {% if request.user.is_authenticated %}
+                <a href="{% url 'accounts:dashboard_router' %}" class="wj-btn-primary">
+                    <i class="bi bi-grid-1x2-fill"></i> ورود به میز کار وینجاب
+                </a>
+            {% else %}
+                <a href="{% url 'accounts:register' %}" class="wj-btn-primary">
+                    <i class="bi bi-rocket-takeoff-fill"></i> شروع رایگان در وینجاب
+                </a>
+            {% endif %}
+            <a href="{% url 'core:terms' %}" class="wj-btn-ghost">
+                <i class="bi bi-shield-check"></i> قوانین و مقررات
+            </a>
+        </div>
+        <div class="wj-pub-chips">
+            <span class="wj-pub-chip"><i class="bi bi-rocket-takeoff-fill"></i> انتشار هم‌زمان در ۵ پیام‌رسان</span>
+            <span class="wj-pub-chip"><i class="bi bi-chat-dots-fill"></i> اتوماسیون دایرکت اینستاگرام</span>
+            <span class="wj-pub-chip"><i class="bi bi-wallet2"></i> کیف پول و تسویه شفاف</span>
+            <span class="wj-pub-chip"><i class="bi bi-people-fill"></i> تبلیغات + تولید محتوا + فروشگاه</span>
         </div>
     </div>
 </section>
 
-<section class="stats-section">
+{# ۲. نوار آمارهای زنده از دیتابیس با انیمیشن شمارش #}
+<section class="wj-pub-stats">
     <div class="container">
-        <div class="stats-panel">
-            <div class="row g-0">
+        <div class="wj-pub-stats-box">
+            <div class="row g-2">
                 <div class="col-6 col-md-3">
-                    <div class="stat-item">
-                        <div class="stat-icon"><i class="bi bi-megaphone-fill"></i></div>
-                        <div class="stat-number" data-count="{{ successful_campaigns|default:0 }}">۰</div>
-                        <div class="stat-label">کمپین موفق</div>
+                    <div class="wj-pub-stat">
+                        <div class="wj-pub-stat-val js-about-counter" data-count="{{ total_users|default:0 }}">۰</div>
+                        <div class="wj-pub-stat-lbl">کاربر فعال در اکوسیستم</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="stat-item">
-                        <div class="stat-icon"><i class="bi bi-broadcast"></i></div>
-                        <div class="stat-number" data-count="{{ active_approved_channels|default:0 }}">۰</div>
-                        <div class="stat-label">کانال و پیج</div>
+                    <div class="wj-pub-stat">
+                        <div class="wj-pub-stat-val js-about-counter" data-count="{{ winforward_channels|default:0 }}">۰</div>
+                        <div class="wj-pub-stat-lbl">کانال متصل در وین فوروارد</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="stat-item">
-                        <div class="stat-icon"><i class="bi bi-people-fill"></i></div>
-                        <div class="stat-number" data-count="{{ active_content_teams|default:0 }}">۰</div>
-                        <div class="stat-label">تیم تولید محتوا</div>
+                    <div class="wj-pub-stat">
+                        <div class="wj-pub-stat-val js-about-counter" data-count="{{ windirect_pages|default:0 }}">۰</div>
+                        <div class="wj-pub-stat-lbl">پیج هوشمند در وین دایرکت</div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="stat-item">
-                        <div class="stat-icon"><i class="bi bi-cursor-fill"></i></div>
-                        <div class="stat-number" data-count="{{ total_clicks|default:0 }}">۰</div>
-                        <div class="stat-label">تعامل ثبت‌شده</div>
+                    <div class="wj-pub-stat">
+                        <div class="wj-pub-stat-val js-about-counter" data-count="{{ active_approved_channels|default:0 }}">۰</div>
+                        <div class="wj-pub-stat-lbl">رسانه تاییدشده در وین ادز</div>
                     </div>
                 </div>
             </div>
@@ -687,81 +76,33 @@
     </div>
 </section>
 
-<section class="section-pad">
+{# ۳. ماموریت و چشم‌انداز #}
+<section class="wj-pub-section">
     <div class="container">
-        <div class="text-center mb-5 reveal">
-            <span class="section-label"><i class="bi bi-compass"></i> مسیر ما</span>
-            <h2 class="section-heading">ماموریت و چشم‌انداز</h2>
-            <p class="section-desc mx-auto">
-                با شفافیت، داده و عدالت، اکوسیستم تبلیغات اینفلوئنسری را برای همه طرف‌ها بهتر می‌کنیم.
-            </p>
+        <div class="text-center mb-4 wj-reveal">
+            <span class="wj-pub-sec-label"><i class="bi bi-compass"></i> مسیر ما</span>
+            <h2 class="wj-pub-sec-title">ماموریت و چشم‌انداز وینجاب</h2>
+            <p class="wj-pub-sec-sub mx-auto">با شفافیت، داده و اتوماسیون واقعی، مسیر رشد دیجیتال را برای کسب‌وکارهای ایرانی ساده و مقیاس‌پذیر می‌کنیم.</p>
         </div>
         <div class="row g-4">
-            <div class="col-md-6 reveal reveal-delay-1">
-                <div class="mv-card mission">
-                    <div class="mv-glow"></div>
-                    <div class="mv-icon"><i class="bi bi-rocket-takeoff-fill"></i></div>
-                    <h3>ماموریت ما</h3>
+            <div class="col-md-6 wj-reveal">
+                <div class="wj-pub-card">
+                    <div class="wj-pub-ico is-brand"><i class="bi bi-rocket-takeoff-fill"></i></div>
+                    <h4>ماموریت ما</h4>
                     <p>
-                        توانمندسازی برندها برای استفاده واقعی از پتانسیل بازاریابی اینفلوئنسری؛
-                        با شفافیت کامل، داده‌محوری و عدالت. ما پلی امن و کارآمد بین صاحبان کسب‌وکار
-                        و تولیدکنندگان محتوا می‌سازیم تا هر دو طرف به بهترین نتیجه برسند.
+                        حذف کارهای تکراری، ابزارهای پراکنده و هزینه‌های پنهان بازاریابی دیجیتال برای کسب‌وکارهای فارسی‌زبان؛
+                        ما پلی امن، خودکار و داده‌محور میان صاحبان کسب‌وکار، رسانه‌ها و تیم‌های متخصص می‌سازیم تا
+                        هر ریال هزینه و هر دقیقه زمان به رشد واقعی و قابل اندازه‌گیری تبدیل شود.
                     </p>
                 </div>
             </div>
-            <div class="col-md-6 reveal reveal-delay-2">
-                <div class="mv-card vision">
-                    <div class="mv-glow"></div>
-                    <div class="mv-icon"><i class="bi bi-eye-fill"></i></div>
-                    <h3>چشم‌انداز ما</h3>
+            <div class="col-md-6 wj-reveal">
+                <div class="wj-pub-card">
+                    <div class="wj-pub-ico is-media"><i class="bi bi-eye-fill"></i></div>
+                    <h4>چشم‌انداز ما</h4>
                     <p>
-                        تبدیل شدن به معتبرترین و مقیاس‌پذیرترین پلتفرم مدیریت کمپین تبلیغاتی در منطقه؛
-                        با نوآوری مستمر، شفافیت کامل و خلق ارزش واقعی برای همه بازیگران
-                        اکوسیستم بازاریابی محتوایی.
-                    </p>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<section class="section-pad" style="padding-top: 0;">
-    <div class="container">
-        <div class="text-center mb-5 reveal">
-            <span class="section-label"><i class="bi bi-diagram-3"></i> اکوسیستم</span>
-            <h2 class="section-heading">سه ضلع یک همکاری موفق</h2>
-            <p class="section-desc mx-auto">
-                وینجاب هر سه نقش را در یک جریان یکپارچه کنار هم قرار می‌دهد.
-            </p>
-        </div>
-        <div class="row g-4">
-            <div class="col-md-4 reveal reveal-delay-1">
-                <div class="eco-card adv">
-                    <div class="eco-icon"><i class="bi bi-briefcase-fill"></i></div>
-                    <h4>تبلیغ‌دهنده</h4>
-                    <p>
-                        کمپین بساز، ناشر و تیم محتوا انتخاب کن، پرداخت امن انجام بده
-                        و نتیجه را با آمار واقعی ببین.
-                    </p>
-                </div>
-            </div>
-            <div class="col-md-4 reveal reveal-delay-2">
-                <div class="eco-card inf">
-                    <div class="eco-icon"><i class="bi bi-broadcast-pin"></i></div>
-                    <h4>ناشر / اینفلوئنسر</h4>
-                    <p>
-                        کانال‌ات را ثبت کن، سفارش‌های مناسب بگیر، محتوا را منتشر کن
-                        و درآمد شفاف به کیف پولت واریز شود.
-                    </p>
-                </div>
-            </div>
-            <div class="col-md-4 reveal reveal-delay-3">
-                <div class="eco-card team">
-                    <div class="eco-icon"><i class="bi bi-palette-fill"></i></div>
-                    <h4>تیم تولید محتوا</h4>
-                    <p>
-                        پلن سرویس تعریف کن، سفارش بپذیر، محتوا تحویل بده
-                        و با امتیاز و اعتبار در اکوسیستم رشد کن.
+                        تبدیل شدن به استاندارد اول اتوماسیون فروش، انتشار چندپلتفرمی و تبلیغات داده‌محور در منطقه؛
+                        با تکیه بر هوش مصنوعی کاربردی، شفافیت کامل مالی و خلق ارزش عادلانه برای تمام بازیگران اکوسیستم دیجیتال.
                     </p>
                 </div>
             </div>
@@ -769,137 +110,202 @@
     </div>
 </section>
 
-<section class="section-pad" style="padding-top: 1rem;">
+{# ۴. اکوسیستم ۵ محصوله وینجاب #}
+<section class="wj-pub-section pt-0">
     <div class="container">
-        <div class="row align-items-end mb-4">
-            <div class="col-lg-7 reveal">
-                <span class="section-label"><i class="bi bi-heart"></i> ارزش‌ها</span>
-                <h2 class="section-heading">چرا وینجاب؟</h2>
-                <p class="section-desc">
-                    اصولی که هر تصمیم محصول و هر همکاری روی آن‌ها بنا شده است.
-                </p>
+        <div class="text-center mb-4 wj-reveal">
+            <span class="wj-pub-sec-label"><i class="bi bi-diagram-3-fill"></i> اکوسیستم ۳۶۰ درجه</span>
+            <h2 class="wj-pub-sec-title">پنج موتور قدرتمند در یک میز کار</h2>
+            <p class="wj-pub-sec-sub mx-auto">هر محصول وینجاب یک بخش کلیدی از زنجیره جذب، تعامل، تولید محتوا و فروش را پوشش می‌دهد.</p>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-6 col-lg-4 wj-reveal">
+                <div class="wj-pub-card">
+                    <div class="wj-pub-ico is-forward"><i class="bi bi-rocket-takeoff-fill"></i></div>
+                    <h4>وین فوروارد (WinForward)</h4>
+                    <p>انتشار هم‌زمان و زمان‌بندی‌شده محتوا در ۵ پیام‌رسان (تلگرام، ایتا، بله، روبیکا و سروش) با هاب‌های تیمی و قالب امضا.</p>
+                    <a href="{% url 'core:winforward_landing' %}" class="btn btn-link text-decoration-none px-0 mt-3 text-warning">آشنایی با وین فوروارد <i class="bi bi-arrow-left-short"></i></a>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4 wj-reveal">
+                <div class="wj-pub-card">
+                    <div class="wj-pub-ico is-direct"><i class="bi bi-chat-dots-fill"></i></div>
+                    <h4>وین دایرکت (WinDirect)</h4>
+                    <p>پاسخ هوشمند ۲۴ ساعته به کامنت و دایرکت اینستاگرام، ویترین‌ساز فروشگاهی، فرم‌ساز و تبدیل تعامل به سفارش واقعی.</p>
+                    <a href="{% url 'core:windirect_landing' %}" class="btn btn-link text-decoration-none px-0 mt-3 text-warning">آشنایی با وین دایرکت <i class="bi bi-arrow-left-short"></i></a>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-4 wj-reveal">
+                <div class="wj-pub-card">
+                    <div class="wj-pub-ico is-ads"><i class="bi bi-megaphone-fill"></i></div>
+                    <h4>وین ادز (WinAds)</h4>
+                    <p>شبکه شفاف تبلیغات در پیج‌ها و کانال‌های تاییدشده، اجرای کمپین چندمرحله‌ای، ردیابی کلیک و تسویه امانی مطمئن.</p>
+                    <a href="{% url 'core:winads_landing' %}" class="btn btn-link text-decoration-none px-0 mt-3 text-warning">ورود به وین ادز <i class="bi bi-arrow-left-short"></i></a>
+                </div>
+            </div>
+            <div class="col-md-6 wj-reveal">
+                <div class="wj-pub-card">
+                    <div class="wj-pub-ico is-media"><i class="bi bi-camera-reels-fill"></i></div>
+                    <h4>وین مدیا (WinMedia)</h4>
+                    <p>همکاری با تیم‌های متخصص تولید محتوای ویدیویی، ریلز، گرافیک و سناریونویسی با پلن‌های شفاف و تحویل تضمین‌شده.</p>
+                    <a href="{% url 'core:content_production_landing' %}" class="btn btn-link text-decoration-none px-0 mt-3 text-warning">ورود به وین مدیا <i class="bi bi-arrow-left-short"></i></a>
+                </div>
+            </div>
+            <div class="col-md-6 wj-reveal">
+                <div class="wj-pub-card">
+                    <div class="wj-pub-ico is-market"><i class="bi bi-shop-window"></i></div>
+                    <h4>وین مارکت (WinMarket)</h4>
+                    <p>فروشگاه آنلاین و کمپین‌های فروش ویژه برای عرضه مستقیم محصولات منتخب و اتصال تامین‌کنندگان معتبر به مشتریان.</p>
+                    <a href="{% url 'market:landing' %}" class="btn btn-link text-decoration-none px-0 mt-3 text-warning">مشاهده وین مارکت <i class="bi bi-arrow-left-short"></i></a>
+                </div>
             </div>
         </div>
-        <div class="value-grid">
-            <div class="value-card reveal reveal-delay-1">
-                <div class="v-icon"><i class="bi bi-shield-check"></i></div>
+    </div>
+</section>
+
+{# ۵. ارزش‌ها — چرا وینجاب؟ #}
+<section class="wj-pub-section pt-0">
+    <div class="container">
+        <div class="mb-4 wj-reveal">
+            <span class="wj-pub-sec-label"><i class="bi bi-heart-fill"></i> ارزش‌های ما</span>
+            <h2 class="wj-pub-sec-title">چرا وینجاب؟</h2>
+            <p class="wj-pub-sec-sub">اصولی که هر تصمیم محصول و هر همکاری در وینجاب روی آن‌ها بنا شده است.</p>
+        </div>
+        <div class="wj-value-grid">
+            <div class="wj-pub-card wj-reveal">
+                <div class="wj-pub-ico is-brand"><i class="bi bi-shield-check"></i></div>
                 <h5>شفافیت کامل</h5>
-                <p>از ثبت سفارش تا گزارش نهایی، همه چیز قابل پیگیری و روشن است. هیچ هزینه پنهانی وجود ندارد.</p>
+                <p>از ثبت سفارش و فاکتور رسمی تا گزارش عملکرد نهایی، همه‌چیز روشن و قابل پیگیری است؛ بدون هزینه‌های پنهان.</p>
             </div>
-            <div class="value-card reveal reveal-delay-2">
-                <div class="v-icon"><i class="bi bi-graph-up-arrow"></i></div>
-                <h5>داده‌محوری</h5>
-                <p>تصمیم‌ها بر اساس آمار واقعی کمپین، کلیک و عملکرد گرفته می‌شود؛ نه حدس و گمان.</p>
+            <div class="wj-pub-card wj-reveal">
+                <div class="wj-pub-ico is-forward"><i class="bi bi-graph-up-arrow"></i></div>
+                <h5>داده‌محوری واقعی</h5>
+                <p>تصمیم‌ها بر اساس آمار واقعی اجراها، کلیک‌ها و نرخ تبدیل گرفته می‌شود؛ نه حدس و گمان.</p>
             </div>
-            <div class="value-card reveal">
-                <div class="v-icon"><i class="bi bi-people"></i></div>
-                <h5>ارزش برای همه</h5>
-                <p>طراحی‌شده تا برند، ناشر و تیم محتوا به‌صورت عادلانه از همکاری سود ببرند.</p>
+            <div class="wj-pub-card wj-reveal">
+                <div class="wj-pub-ico is-market"><i class="bi bi-people-fill"></i></div>
+                <h5>ارزش عادلانه برای همه</h5>
+                <p>طراحی‌شده تا برند، ناشر، تیم محتوا، فروشنده و بازاریاب همگی به‌صورت منصفانه از رشد اکوسیستم سود ببرند.</p>
             </div>
-            <div class="value-card reveal reveal-delay-1">
-                <div class="v-icon"><i class="bi bi-lightbulb"></i></div>
+            <div class="wj-pub-card wj-reveal">
+                <div class="wj-pub-ico is-ads"><i class="bi bi-lightbulb-fill"></i></div>
                 <h5>نوآوری مستمر</h5>
-                <p>با ابزارهای روز، ردیابی هوشمند و جریان کاری چندمرحله‌ای، تجربه‌ای مدرن می‌سازیم.</p>
+                <p>با اتوماسیون هوشمند، هوش مصنوعی کاربردی و معماری مدرن، هر روز تجربه‌ای سریع‌تر و کامل‌تر می‌سازیم.</p>
             </div>
         </div>
     </div>
 </section>
 
-<section class="section-pad" style="padding-top: 1rem;">
+{# ۶. داستان و مسیر رشد وینجاب (Timeline) #}
+<section class="wj-pub-section pt-0">
     <div class="container">
-        <div class="text-center mb-5 reveal">
-            <span class="section-label"><i class="bi bi-clock-history"></i> مسیر رشد</span>
-            <h2 class="section-heading">داستان وینجاب</h2>
-            <p class="section-desc mx-auto">
-                از ایده تا پلتفرمی که امروز هزاران تعامل را مدیریت می‌کند.
-            </p>
+        <div class="text-center mb-4 wj-reveal">
+            <span class="wj-pub-sec-label"><i class="bi bi-clock-history"></i> مسیر رشد</span>
+            <h2 class="wj-pub-sec-title">داستان وینجاب</h2>
+            <p class="wj-pub-sec-sub mx-auto">از یک ایده برای حل مشکل تبلیغات، تا تبدیل شدن به سوپرپلتفرم ۳۶۰ درجه رشد کسب‌وکارها.</p>
         </div>
-        <div class="timeline">
-            <div class="timeline-item reveal">
-                <div class="timeline-dot"></div>
-                <div class="timeline-card">
-                    <span class="year">شروع</span>
-                    <h4>ایده و نیاز بازار</h4>
-                    <p>شناخت شکاف بین برندها و اینفلوئنسرها؛ نبود شفافیت، تسویه دشوار و گزارش‌های غیرقابل اعتماد.</p>
+        <div class="wj-timeline">
+            <div class="wj-timeline-item wj-reveal">
+                <div class="wj-timeline-dot"></div>
+                <div class="wj-timeline-card">
+                    <span class="wj-timeline-year">گام اول — شروع</span>
+                    <h4>شناخت شکاف واقعی بازار</h4>
+                    <p>شروع کار با حل مشکل نبود شفافیت، تسویه دشوار و گزارش‌های غیرقابل اعتماد میان برندها و رسانه‌ها.</p>
                 </div>
             </div>
-            <div class="timeline-item reveal reveal-delay-1">
-                <div class="timeline-dot"></div>
-                <div class="timeline-card">
-                    <span class="year">ساخت</span>
-                    <h4>تولد پلتفرم</h4>
-                    <p>طراحی جریان کمپین چندمرحله‌ای، کیف پول، OTP و اتصال به درگاه‌های پرداخت ایرانی.</p>
+            <div class="wj-timeline-item wj-reveal">
+                <div class="wj-timeline-dot"></div>
+                <div class="wj-timeline-card">
+                    <span class="wj-timeline-year">گام دوم — زیرساخت</span>
+                    <h4>تولد وین ادز و وین مدیا</h4>
+                    <p>طراحی جریان کمپین چندمرحله‌ای، کیف پول یکپارچه، اتصال به درگاه‌های رسمی و ورود تیم‌های تولید محتوا.</p>
                 </div>
             </div>
-            <div class="timeline-item reveal reveal-delay-2">
-                <div class="timeline-dot"></div>
-                <div class="timeline-card">
-                    <span class="year">رشد</span>
-                    <h4>اکوسیستم سه‌نقشه</h4>
-                    <p>اضافه شدن تیم‌های تولید محتوا، گیمیفیکیشن، ردیابی لینک و پنل پشتیبانی یکپارچه.</p>
+            <div class="wj-timeline-item wj-reveal">
+                <div class="wj-timeline-dot"></div>
+                <div class="wj-timeline-card">
+                    <span class="wj-timeline-year">گام سوم — جهش اتوماسیون</span>
+                    <h4>راه‌اندازی وین فوروارد، وین دایرکت و وین مارکت</h4>
+                    <p>گسترش وینجاب به اتوماسیون فروش اینستاگرام، انتشار هم‌زمان در ۵ پیام‌رسان و فروشگاه آنلاین یکپارچه.</p>
                 </div>
             </div>
-            <div class="timeline-item reveal">
-                <div class="timeline-dot"></div>
-                <div class="timeline-card">
-                    <span class="year">امروز</span>
-                    <h4>مقیاس و اعتماد</h4>
-                    <p>تمرکز روی کیفیت همکاری‌ها، آمار دقیق‌تر و تجربه بهتر برای همه کاربران در سراسر ایران.</p>
+            <div class="wj-timeline-item wj-reveal">
+                <div class="wj-timeline-dot"></div>
+                <div class="wj-timeline-card">
+                    <span class="wj-timeline-year">امروز — سوپرپلتفرم ۳۶۰°</span>
+                    <h4>یک میز کار هوشمند برای تمام نیازهای رشد</h4>
+                    <p>تمرکز روی کیفیت، سرعت، هوش مصنوعی کاربردی و ساخت تجربه‌ای بی‌رقیب برای کسب‌وکارها در سراسر ایران.</p>
                 </div>
             </div>
         </div>
     </div>
 </section>
 
-<section class="section-pad" style="padding-top: 1rem;">
+{# ۷. تیم وینجاب — افراد پشت صحنه #}
+<section class="wj-pub-section pt-0">
     <div class="container">
-        <div class="text-center mb-5 reveal">
-            <span class="section-label"><i class="bi bi-people-fill"></i> تیم وینجاب</span>
-            <h2 class="section-heading">افراد پشت صحنه</h2>
-            <p class="section-desc mx-auto">
-                متخصصانی که با عشق به محصول و کاربر، وینجاب را هر روز بهتر می‌کنند.
-            </p>
+        <div class="text-center mb-4 wj-reveal">
+            <span class="wj-pub-sec-label"><i class="bi bi-people-fill"></i> تیم وینجاب</span>
+            <h2 class="wj-pub-sec-title">افراد پشت صحنه</h2>
+            <p class="wj-pub-sec-sub mx-auto">متخصصانی که با عشق به محصول و کاربر، وینجاب را هر روز بهتر می‌کنند.</p>
         </div>
         <div class="row g-4 justify-content-center">
-            <div class="col-sm-6 col-md-4 col-lg-3 reveal reveal-delay-1">
-                <div class="team-card">
-                    <div class="avatar-wrap">
+            <div class="col-sm-6 col-md-5 col-lg-4 wj-reveal">
+                <div class="wj-team-card">
+                    <div class="wj-team-avatar-wrap">
                         <img src="{% static 'core/images/about/members/takbitgoo.webp' %}"
-                             alt="مدیرعامل"
-                             class="avatar"
+                             alt="مدیرعامل و بنیان‌گذار وینجاب"
+                             class="wj-team-avatar"
                              onerror="this.src='{% static 'finder/img/logo/logo.webp' %}'">
                     </div>
-                    <div class="name">تیم مدیریت</div>
-                    <div class="role">مدیرعامل و بنیان‌گذار</div>
-                    <p class="bio">رهبری محصول و استراتژی با تمرکز بر رشد پایدار اکوسیستم تبلیغات اینفلوئنسری.</p>
+                    <div class="wj-team-name">مهندس محمدرضا تکبیرگو</div>
+                    <div class="wj-team-role">مدیرعامل و بنیان‌گذار</div>
+                    <p class="wj-team-bio">رهبری محصول، چشم‌انداز و استراتژی با تمرکز بر رشد پایدار سوپرپلتفرم ۳۶۰ درجه وینجاب و خلق ارزش واقعی برای کسب‌وکارها.</p>
                 </div>
             </div>
-            <div class="col-sm-6 col-md-4 col-lg-3 reveal reveal-delay-2">
-                <div class="team-card">
-                    <div class="avatar-wrap">
+            <div class="col-sm-6 col-md-5 col-lg-4 wj-reveal">
+                <div class="wj-team-card">
+                    <div class="wj-team-avatar-wrap">
                         <img src="{% static 'core/images/about/members/sheikhali.webp' %}"
                              alt="محمد شیخعلی"
-                             class="avatar"
+                             class="wj-team-avatar"
                              onerror="this.src='{% static 'finder/img/logo/logo.webp' %}'">
                     </div>
-                    <div class="name">محمد شیخعلی</div>
-                    <div class="role">توسعه‌دهنده ارشد</div>
-                    <p class="bio">عاشق معماری تمیز، جنگو و ساخت سیستم‌های مقیاس‌پذیر برای تجربه کاربری روان.</p>
+                    <div class="wj-team-name">مهندس محمد شیخعلی</div>
+                    <div class="wj-team-role">توسعه‌دهنده ارشد</div>
+                    <p class="wj-team-bio">عاشق معماری تمیز، جنگو و ساخت سیستم‌های مقیاس‌پذیر برای تجربه کاربری روان و پرسرعت در تمام سرویس‌های وینجاب.</p>
                 </div>
             </div>
         </div>
     </div>
 </section>
 
+{# ۸. دعوت به اقدام نهایی #}
+<section class="wj-pub-section pt-0">
+    <div class="container">
+        <div class="wj-pub-cta wj-reveal">
+            <h4>آماده تجربه رشد ۳۶۰ درجه با وینجاب هستید؟</h4>
+            <p>در کمتر از ۱ دقیقه وارد میز کار شوید و از وین فوروارد، وین دایرکت و سایر سرویس‌ها استفاده کنید.</p>
+            <div class="wj-pub-actions">
+                <a href="{% if request.user.is_authenticated %}{% url 'accounts:dashboard_router' %}{% else %}{% url 'accounts:register' %}{% endif %}" class="wj-btn-primary">
+                    <i class="bi bi-grid-1x2-fill"></i> ورود به میز کار وینجاب
+                </a>
+                <a href="{% url 'core:contact' %}" class="wj-btn-ghost">
+                    <i class="bi bi-telephone"></i> تماس با ما
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
 {% endblock %}
 
 {% block script %}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const counters = document.querySelectorAll('.stat-number');
+    const counters = document.querySelectorAll('.js-about-counter');
     const animateCounter = (el) => {
         const target = parseInt(el.getAttribute('data-count'), 10) || 0;
-        const duration = 1600;
+        const duration = 1400;
         const start = performance.now();
         const tick = (now) => {
             const p = Math.min((now - start) / duration, 1);
@@ -910,26 +316,33 @@ document.addEventListener('DOMContentLoaded', function () {
         };
         requestAnimationFrame(tick);
     };
-    const counterObs = new IntersectionObserver((entries) => {
-        entries.forEach(e => {
-            if (e.isIntersecting) {
-                animateCounter(e.target);
-                counterObs.unobserve(e.target);
-            }
-        });
-    }, { threshold: 0.35 });
-    counters.forEach(c => counterObs.observe(c));
 
-    const reveals = document.querySelectorAll('.reveal');
-    const revealObs = new IntersectionObserver((entries) => {
-        entries.forEach(e => {
-            if (e.isIntersecting) {
-                e.target.classList.add('visible');
-                revealObs.unobserve(e.target);
-            }
+    if ('IntersectionObserver' in window) {
+        const counterObs = new IntersectionObserver((entries) => {
+            entries.forEach(e => {
+                if (e.isIntersecting) {
+                    animateCounter(e.target);
+                    counterObs.unobserve(e.target);
+                }
+            });
+        }, { threshold: 0.25 });
+        counters.forEach(c => counterObs.observe(c));
+
+        const revealObs = new IntersectionObserver((entries) => {
+            entries.forEach(e => {
+                if (e.isIntersecting) {
+                    e.target.classList.add('visible');
+                    revealObs.unobserve(e.target);
+                }
+            });
+        }, { threshold: 0.1 });
+        document.querySelectorAll('.wj-reveal').forEach(el => revealObs.observe(el));
+    } else {
+        counters.forEach(c => {
+            c.textContent = (parseInt(c.getAttribute('data-count'), 10) || 0).toLocaleString('fa-IR');
         });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-    reveals.forEach(el => revealObs.observe(el));
+        document.querySelectorAll('.wj-reveal').forEach(el => el.classList.add('visible'));
+    }
 });
 </script>
 {% endblock %}

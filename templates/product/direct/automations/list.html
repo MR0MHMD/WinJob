@@ -1,0 +1,337 @@
+{% extends "product/direct/base.html" %}
+{% load static %}
+
+{% block title %}پاسخ‌های هوشمند | وین دایرکت{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/automations.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb breadcrumb-light mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+            <li class="breadcrumb-item active" aria-current="page">پاسخ‌های هوشمند</li>
+        </ol>
+    </nav>
+
+    <header class="wd-page-header wd-reveal">
+        <div class="wd-page-header-main">
+            <span class="wd-header-icon"><i class="bi bi-lightning-charge"></i></span>
+            <div>
+                <h1 class="wd-page-title">پاسخ‌های هوشمند</h1>
+                <p class="wd-page-subtitle">قوانین پاسخ خودکار به کامنت پست و ریلز، ریپلای استوری و پیام دایرکت (همراه با ویترین و فرم هوشمند) را اینجا مدیریت کنید.</p>
+            </div>
+        </div>
+        <div class="wd-header-actions">
+            <a href="{% url 'direct:logs' %}" class="btn btn-wd-ghost">
+                <i class="bi bi-activity me-1"></i> گزارش اجراها
+            </a>
+            <a href="{% url 'direct:rule_create' %}" class="btn btn-wd-primary">
+                <i class="bi bi-plus-lg me-1"></i> ساخت پاسخ هوشمند جدید
+            </a>
+        </div>
+    </header>
+    {% include "product/direct/partials/guide_box.html" with guide_key="automations_list" guide_title="راهنمای مدیریت پاسخ‌های هوشمند" guide_summary="تفاوت محرک‌ها و نحوه کنترل قوانین فعال" step1_title="سه نوع محرک مستقل" step1_text="می‌توانید برای کامنت پست/ریلز، ریپلای استوری و پیام مستقیم دایرکت قوانین جداگانه تعریف کنید." step2_title="توقف یا فعال‌سازی آنی" step2_text="با سوییچ هر کارت یا ردیف، قانون را بدون حذف کردن به‌صورت موقت متوقف یا فعال کنید." step3_title="فیلتر و جستجوی سریع" step3_text="قوانین را بر اساس پیج، نوع محرک یا وضعیت فیلتر کنید تا مدیریت پیج‌های شلوغ ساده باشد." %}
+
+
+
+    <!-- KPI Strip (aligned with connections) -->
+    <section class="row g-3 mb-4 wd-reveal wd-delay-1">
+        <div class="col-6 col-lg-3">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">کل پاسخ‌های هوشمند</div>
+                    <div class="wd-kpi-value">{{ total_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-violet"><i class="bi bi-lightning-charge-fill"></i></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">کامنت پست و ریلز</div>
+                    <div class="wd-kpi-value">{{ comment_triggers_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-rose"><i class="bi bi-grid-1x2-fill"></i></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">ریپلای استوری</div>
+                    <div class="wd-kpi-value">{{ story_triggers_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-amber"><i class="bi bi-play-circle-fill"></i></div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="wd-kpi-card">
+                <div>
+                    <div class="wd-kpi-label">پیام دایرکت</div>
+                    <div class="wd-kpi-value">{{ direct_triggers_count }}</div>
+                </div>
+                <div class="wd-kpi-icon is-emerald"><i class="bi bi-chat-dots-fill"></i></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Two-row Toolbar matching Connected Pages -->
+    <div class="wd-toolbar wd-reveal wd-delay-1">
+        <div class="wd-toolbar-top">
+            <div class="wd-filter-pills">
+                <a href="{% url 'direct:rules' %}?view={{ view_mode }}" class="wd-filter-pill {% if not selected_status and not selected_target %}is-active{% endif %}">
+                    همه ({{ total_count }})
+                </a>
+                <a href="{% url 'direct:rules' %}?status=active&view={{ view_mode }}" class="wd-filter-pill {% if selected_status == 'active' %}is-active{% endif %}">
+                    فعال ({{ active_count }})
+                </a>
+                <a href="{% url 'direct:rules' %}?target=post&view={{ view_mode }}" class="wd-filter-pill {% if selected_target == 'post' %}is-active{% endif %}">
+                    <i class="bi bi-grid-1x2"></i> پست ({{ comment_triggers_count }})
+                </a>
+                <a href="{% url 'direct:rules' %}?target=story&view={{ view_mode }}" class="wd-filter-pill {% if selected_target == 'story' %}is-active{% endif %}">
+                    <i class="bi bi-play-circle"></i> استوری ({{ story_triggers_count }})
+                </a>
+                <a href="{% url 'direct:rules' %}?target=direct&view={{ view_mode }}" class="wd-filter-pill {% if selected_target == 'direct' %}is-active{% endif %}">
+                    <i class="bi bi-chat-dots"></i> دایرکت ({{ direct_triggers_count }})
+                </a>
+            </div>
+
+            <div class="wd-view-toggle" role="group" aria-label="تغییر نمای نمایش">
+                <button type="button" class="wd-view-toggle-btn {% if view_mode == 'grid' %}is-active{% endif %}" data-wd-view="grid">
+                    <i class="bi bi-grid-fill"></i> کارتی
+                </button>
+                <button type="button" class="wd-view-toggle-btn {% if view_mode == 'table' %}is-active{% endif %}" data-wd-view="table">
+                    <i class="bi bi-table"></i> جدولی
+                </button>
+            </div>
+        </div>
+
+        <form method="get" class="wd-toolbar-bottom" id="wdRulesFilterForm">
+            <div class="wd-toolbar-search">
+                <i class="bi bi-search"></i>
+                <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="جستجو بر اساس نام قانون، کلیدواژه یا پیج...">
+            </div>
+            <select name="target" class="form-select wd-filter-select" aria-label="نوع محرک">
+                <option value="">همه محرک‌ها</option>
+                <option value="post" {% if selected_target == "post" %}selected{% endif %}>پست و ریلز</option>
+                <option value="story" {% if selected_target == "story" %}selected{% endif %}>ریپلای استوری</option>
+                <option value="direct" {% if selected_target == "direct" %}selected{% endif %}>پیام دایرکت</option>
+            </select>
+            <select name="channel" class="form-select wd-filter-select" aria-label="کانال پاسخ">
+                <option value="">همه کانال‌ها</option>
+                <option value="direct" {% if selected_channel == "direct" %}selected{% endif %}>پاسخ در دایرکت</option>
+                <option value="comment" {% if selected_channel == "comment" %}selected{% endif %}>پاسخ در کامنت</option>
+                <option value="both" {% if selected_channel == "both" %}selected{% endif %}>کامنت و دایرکت هم‌زمان</option>
+            </select>
+            {% if connections|length > 1 %}
+            <select name="connection" class="form-select wd-filter-select" aria-label="پیج">
+                <option value="">همه پیج‌ها</option>
+                {% for conn in connections %}
+                <option value="{{ conn.pk }}" {% if selected_connection == conn.pk|stringformat:"s" %}selected{% endif %}>@{{ conn.username }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+            <select name="status" class="form-select wd-filter-select" aria-label="وضعیت">
+                <option value="">همه وضعیت‌ها</option>
+                <option value="active" {% if selected_status == "active" %}selected{% endif %}>فعال</option>
+                <option value="inactive" {% if selected_status == "inactive" %}selected{% endif %}>غیرفعال</option>
+            </select>
+            <input type="hidden" name="view" id="wdRulesViewInput" value="{{ view_mode }}">
+            <button type="submit" class="btn btn-wd-primary btn-sm">
+                <i class="bi bi-search me-1"></i> جستجو
+            </button>
+            {% if has_filters %}
+            <a href="{% url 'direct:rules' %}?view={{ view_mode }}" class="btn btn-wd-danger-ghost btn-sm" title="پاک‌کردن فیلترها">
+                <i class="bi bi-x-lg"></i>
+            </a>
+            {% endif %}
+        </form>
+    </div>
+
+    {% if rules.object_list %}
+    <!-- Grid View (Dynamic Tone Cards matching Connected Pages) -->
+    <div class="wd-rules-grid wd-reveal {% if view_mode != 'grid' %}d-none{% endif %}" data-wd-view-pane="grid">
+        {% for rule in rules %}
+        <article class="wd-entity-card {% if rule.is_active %}is-active-tone{% else %}is-muted-tone{% endif %}">
+            <div class="wd-rule-card-head">
+                <span class="wd-rule-trigger-icon is-{{ rule.target_type }}">
+                    {% if rule.target_type == 'post' %}<i class="bi bi-grid-1x2-fill"></i>
+                    {% elif rule.target_type == 'story' %}<i class="bi bi-play-circle-fill"></i>
+                    {% else %}<i class="bi bi-chat-dots-fill"></i>{% endif %}
+                </span>
+                <div class="wd-rule-head-meta">
+                    <h2 class="wd-rule-title">{{ rule.name }}</h2>
+                    <span class="wd-rule-page"><i class="bi bi-instagram me-1"></i>@{{ rule.connection.username }}</span>
+                </div>
+                <span class="wd-badge {% if rule.is_active %}is-connected{% else %}is-muted{% endif %}">
+                    {% if rule.is_active %}<span class="wd-pulse-dot"></span> فعال{% else %}غیرفعال{% endif %}
+                </span>
+            </div>
+
+            <div class="wd-rule-badges">
+                <span class="wd-badge is-violet">
+                    {% if rule.target_type == 'post' %}پست و ریلز{% elif rule.target_type == 'story' %}ریپلای استوری{% elif rule.target_type == 'direct' %}پیام دایرکت{% else %}{{ rule.get_target_type_display }}{% endif %}
+                </span>
+                <span class="wd-badge {% if rule.reply_channel == 'both' %}is-rose{% elif rule.reply_channel == 'comment' %}is-warning{% else %}is-blue{% endif %}">
+                    {% if rule.reply_channel == 'both' %}<i class="bi bi-layers me-1"></i>کامنت + دایرکت
+                    {% elif rule.reply_channel == 'comment' %}<i class="bi bi-chat-left-text me-1"></i>پاسخ در کامنت
+                    {% else %}<i class="bi bi-send me-1"></i>پاسخ در دایرکت{% endif %}
+                </span>
+                {% if rule.require_follow %}
+                <span class="wd-badge is-warning"><i class="bi bi-person-plus me-1"></i>فالو اجباری</span>
+                {% endif %}
+            </div>
+
+            <div class="wd-entity-inner-box">
+                <div class="d-flex justify-content-between small mb-2">
+                    <span class="text-muted">تعداد پیام: <strong class="text-white">{{ rule.items_count|default:rule.comment_replies.count }}</strong></span>
+                    <span class="text-muted">کل اجراها: <strong class="text-white">{{ rule.execution_count }}</strong></span>
+                </div>
+                <div class="wd-rule-keywords">
+                    {% for kw in rule.keywords.all|slice:":5" %}
+                    <span class="wd-kw-chip">{{ kw.value }}</span>
+                    {% endfor %}
+                    {% if rule.keywords.all|length > 5 %}
+                    <span class="wd-kw-chip is-more">+{{ rule.keywords.all|length|add:"-5" }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="wd-rule-footer">
+                <a href="{% url 'direct:rule_edit' rule.pk %}" class="btn btn-wd-ghost btn-sm flex-grow-1">
+                    <i class="bi bi-pencil-square me-1"></i> ویرایش
+                </a>
+                <form method="post" action="{% url 'direct:rule_toggle' rule.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-wd-ghost btn-sm" title="{% if rule.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %}">
+                        <i class="bi {% if rule.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
+                    </button>
+                </form>
+                <form method="post" action="{% url 'direct:rule_delete' rule.pk %}" data-wd-confirm="آیا از حذف پاسخ هوشمند «{{ rule.name }}» مطمئن هستید؟">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-wd-danger-ghost btn-sm" title="حذف">
+                        <i class="bi bi-trash3"></i>
+                    </button>
+                </form>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    <!-- Table View (Dynamic Row Indicator matching Connected Pages) -->
+    <div class="wd-table-wrap wd-reveal {% if view_mode != 'table' %}d-none{% endif %}" data-wd-view-pane="table">
+        <table class="wd-table">
+            <thead>
+                <tr>
+                    <th>نام پاسخ هوشمند</th>
+                    <th>پیج</th>
+                    <th>محرک / کانال</th>
+                    <th>کلیدواژه‌ها</th>
+                    <th>اجراها</th>
+                    <th>وضعیت</th>
+                    <th class="text-end">عملیات</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rule in rules %}
+                <tr class="{% if rule.is_active %}wd-row-active{% else %}wd-row-muted{% endif %}">
+                    <td>
+                        <div class="fw-semibold text-white">{{ rule.name }}</div>
+                        {% if rule.require_follow %}
+                        <div class="wd-table-sub text-warning"><i class="bi bi-person-plus me-1"></i>فالو اجباری فعال</div>
+                        {% endif %}
+                    </td>
+                    <td><span class="wd-rule-page"><i class="bi bi-instagram me-1"></i>@{{ rule.connection.username }}</span></td>
+                    <td>
+                        <div class="d-flex flex-wrap gap-1">
+                            <span class="wd-badge is-violet">
+                                {% if rule.target_type == 'post' %}پست و ریلز{% elif rule.target_type == 'story' %}ریپلای استوری{% elif rule.target_type == 'direct' %}پیام دایرکت{% else %}{{ rule.get_target_type_display }}{% endif %}
+                            </span>
+                            <span class="wd-badge {% if rule.reply_channel == 'both' %}is-rose{% elif rule.reply_channel == 'comment' %}is-warning{% else %}is-blue{% endif %}">
+                                {% if rule.reply_channel == 'both' %}کامنت + دایرکت
+                                {% elif rule.reply_channel == 'comment' %}کامنت
+                                {% else %}دایرکت{% endif %}
+                            </span>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="wd-rule-keywords mb-0">
+                            {% for kw in rule.keywords.all|slice:":3" %}
+                            <span class="wd-kw-chip">{{ kw.value }}</span>
+                            {% endfor %}
+                        </div>
+                    </td>
+                    <td><span class="fw-semibold">{{ rule.execution_count }}</span></td>
+                    <td>
+                        <span class="wd-badge {% if rule.is_active %}is-connected{% else %}is-muted{% endif %}">
+                            {% if rule.is_active %}<span class="wd-pulse-dot"></span> فعال{% else %}غیرفعال{% endif %}
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        <div class="wd-table-actions">
+                            <a href="{% url 'direct:rule_edit' rule.pk %}" class="btn btn-wd-ghost btn-sm">
+                                <i class="bi bi-pencil-square me-1"></i> ویرایش
+                            </a>
+                            <form method="post" action="{% url 'direct:rule_toggle' rule.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-wd-ghost btn-sm" title="تغییر وضعیت">
+                                    <i class="bi {% if rule.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'direct:rule_delete' rule.pk %}" data-wd-confirm="آیا از حذف پاسخ هوشمند «{{ rule.name }}» مطمئن هستید؟">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-wd-danger-ghost btn-sm" title="حذف">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if rules.has_other_pages %}
+    <nav class="mt-4 d-flex justify-content-center" aria-label="صفحه‌بندی">
+        <ul class="pagination pagination-dark mb-0">
+            {% if rules.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ rules.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">قبلی</a>
+            </li>
+            {% endif %}
+            <li class="page-item disabled"><span class="page-link">صفحه {{ rules.number }} از {{ rules.paginator.num_pages }}</span></li>
+            {% if rules.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ rules.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">بعدی</a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <div class="wd-empty-state wd-reveal">
+        <div class="wd-empty-icon"><i class="bi bi-lightning-charge"></i></div>
+        <h3>{% if has_filters %}پاسخ هوشمندی با این فیلتر پیدا نشد{% else %}هنوز پاسخ هوشمندی نساخته‌اید{% endif %}</h3>
+        <p>{% if has_filters %}فیلترها را پاک کنید یا تغییر دهید.{% else %}اولین پاسخ هوشمند خود را برای کامنت پست، ریپلای استوری یا پیام دایرکت بسازید.{% endif %}</p>
+        {% if has_filters %}
+        <a href="{% url 'direct:rules' %}" class="btn btn-wd-ghost">
+            <i class="bi bi-arrow-counterclockwise me-1"></i> نمایش همه پاسخ‌های هوشمند
+        </a>
+        {% else %}
+        <a href="{% url 'direct:rule_create' %}" class="btn btn-wd-primary">
+            <i class="bi bi-plus-lg me-1"></i> ساخت اولین پاسخ هوشمند
+        </a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'direct/js/automation_editor.js' %}"></script>
+{% endblock %}

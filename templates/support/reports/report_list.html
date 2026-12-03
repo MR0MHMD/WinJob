@@ -1,123 +1,35 @@
-{% extends 'parent/support_base.html' %}
-{% load static %}
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
 
-{% block title %}گزارشات کمپین{% endblock %}
-
-{% block extra_head %}
-    <link rel="stylesheet" href="{% static 'support/reports/report_list.css' %}">
-{% endblock %}
+{% block title %}گزارش‌های اجرای وین ادز{% endblock %}
 
 {% block content %}
+<div class="sp-sec-head">
+    <h1 class="sp-sec-title fs-4"><i class="bi bi-file-earmark-bar-graph-fill"></i> گزارش‌های اجرای کمپین‌ها</h1>
+    <a href="{% url 'support:ads_dashboard' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> داشبورد وین ادز</a>
+</div>
 
-    <!-- ============================================================ -->
-    <!-- هدر صفحه -->
-    <!-- ============================================================ -->
-    <div class="support-page-header">
-        <div>
-            <span class="page-subtitle">
-                <i class="bi bi-file-earmark-check-fill text-primary"></i>
-                گزارشات ناشران در انتظار بررسی
-                {% if dash_perms.is_regional_scope %}
-                    <span class="text-warning">• {{ dash_perms.scope_label }}</span>
-                {% endif %}
-            </span>
-        </div>
-        <div class="page-actions">
-            <span class="page-count-badge">
-                <i class="bi bi-file-earmark-check me-1"></i>
-                {{ page_obj.paginator.count }} گزارش
-            </span>
-        </div>
+<div class="sp-card">
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>#</th><th>کمپین</th><th>کانال</th><th>بازدید</th><th>وضعیت</th><th>تاریخ</th><th>جزئیات</th></tr></thead>
+            <tbody>
+                {% for r in reports %}
+                    <tr>
+                        <td class="font-monospace">#{{ r.pk }}</td>
+                        <td class="fw-bold text-white">{{ r.booking.campaign.name|truncatechars:28 }}</td>
+                        <td class="text-warning">{{ r.booking.channel.channel_name|truncatechars:24 }}</td>
+                        <td class="fw-bold">{{ r.views|default:0|intcomma }}</td>
+                        <td><span class="sp-badge {% if r.status == 'approved' %}is-success{% elif r.status == 'pending' %}is-warning{% else %}is-danger{% endif %}">{{ r.get_status_display }}</span></td>
+                        <td class="small text-white-50">{{ r.created_at|jformat:"%Y/%m/%d" }}</td>
+                        <td><a href="{% url 'support:report_detail' r.pk %}" class="sp-btn is-primary"><i class="bi bi-eye"></i> بررسی</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="text-center text-white-50 py-4">گزارشی ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-
-    <!-- ============================================================ -->
-    <!-- لیست گزارشات -->
-    <!-- ============================================================ -->
-    <div class="support-card">
-        <div class="support-card-body flush">
-            <div class="support-table-wrap">
-                <table class="table table-dark support-table table-reports table-fixed-scroll">
-                    <thead>
-                        <tr>
-                            <th class="col-id">ID</th>
-                            <th class="col-campaign">کمپین</th>
-                            <th class="col-influencer">اینفلوئنسر</th>
-                            <th class="col-channel">کانال</th>
-                            <th class="col-link">لینک پست</th>
-                            <th class="col-status">وضعیت</th>
-                            <th class="col-date">تاریخ ارسال</th>
-                            <th class="col-actions">عملیات</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for report in reports %}
-                            <tr>
-                                <td class="col-id">
-                                    <strong>#{{ report.id }}</strong>
-                                </td>
-                                <td class="col-campaign">
-                                    <span class="text-light">
-                                        {{ report.campaign_influencer.campaign.name|truncatechars:30 }}
-                                    </span>
-                                </td>
-                                <td class="col-influencer">
-                                    <span class="text-light">
-                                        {{ report.campaign_influencer.channel.influencer.user.nickname }}
-                                    </span>
-                                </td>
-                                <td class="col-channel">
-                                    <span class="text-light">
-                                        {{ report.campaign_influencer.channel.channel_name }}
-                                    </span>
-                                </td>
-                                <td class="col-link">
-                                    <a href="{{ report.post_link }}"
-                                       target="_blank"
-                                       rel="noopener noreferrer"
-                                       class="text-primary">
-                                        <i class="bi bi-box-arrow-up-left me-1"></i> لینک
-                                    </a>
-                                </td>
-                                <td class="col-status">
-                                    <span class="support-status-badge
-                                        {% if report.status == 'pending' %}bg-warning
-                                        {% elif report.status == 'approved' %}bg-success
-                                        {% elif report.status == 'rejected' %}bg-danger
-                                        {% else %}bg-info{% endif %}">
-                                        {{ report.get_status_display }}
-                                    </span>
-                                </td>
-                                <td class="col-date">
-                                    <span class="text-light">
-                                        {{ report.created_at|date:"Y/m/d H:i" }}
-                                    </span>
-                                </td>
-                                <td class="col-actions">
-                                    <a href="{% url 'support:report_detail' report.pk %}"
-                                       class="btn btn-sm btn-primary rounded-pill btn-sm-action">
-                                        <i class="bi bi-eye me-1"></i> بررسی
-                                    </a>
-                                </td>
-                            </tr>
-                        {% empty %}
-                            <tr>
-                                <td colspan="8">
-                                    <div class="support-empty">
-                                        <i class="bi bi-check-circle"></i>
-                                        <p>هیچ گزارشی برای بررسی وجود ندارد.</p>
-                                    </div>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- Pagination -->
-    <!-- ============================================================ -->
-    {% include 'partials/pagination.html' with page_obj=page_obj %}
-
+    {% include 'support/partials/pagination.html' %}
+</div>
 {% endblock %}

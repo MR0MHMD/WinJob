@@ -44,14 +44,20 @@ class Command(BaseCommand):
             except Exception:
                 failed += 1
                 self.stderr.write(f"تلاش #{attempt.pk} هنوز تعیین تکلیف نشده است.")
-        for invoice in Invoice.objects.filter(
-            type="windirect", is_paid=True, commission_paid_at__isnull=True
-        ):
-            try:
-                payout_commission(invoice)
-            except PayoutError as error:
-                failed += 1
-                self.stderr.write(f"تسهیم فاکتور #{invoice.pk}: {error}")
+        from django.conf import settings as dj_settings
+        from payment.constants import WINDIRECT_COMMISSION_PAYOUT_ENABLED
+
+        if getattr(dj_settings, "WINDIRECT_COMMISSION_PAYOUT_ENABLED", WINDIRECT_COMMISSION_PAYOUT_ENABLED):
+            for invoice in Invoice.objects.filter(
+                type="windirect", is_paid=True, commission_paid_at__isnull=True
+            ):
+                try:
+                    payout_commission(invoice)
+                except PayoutError as error:
+                    failed += 1
+                    self.stderr.write(f"تسهیم فاکتور #{invoice.pk}: {error}")
+        else:
+            self.stdout.write("تسهیم خودکار وین دایرکت غیرفعال است؛ واریز پورسانت رد شد.")
         self.stdout.write(
             f"{completed} تلاش تعیین تکلیف شد؛ {failed} مورد نیاز به بررسی دارد."
         )

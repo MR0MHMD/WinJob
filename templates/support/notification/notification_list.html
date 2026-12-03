@@ -1,229 +1,53 @@
-{% extends 'parent/support_base.html' %}
-{% load static %}
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
 
-{% block title %}مدیریت نوتیفیکیشن‌ها{% endblock %}
-
-{% block extra_head %}
-    <link rel="stylesheet" href="{% static 'support/notification/notification_list.css' %}">
-{% endblock %}
+{% block title %}اعلان‌های سیستم{% endblock %}
 
 {% block content %}
+<div class="sp-sec-head">
+    <h1 class="sp-sec-title fs-4"><i class="bi bi-bell-fill"></i> اعلان‌های سیستم ({{ total_count|intcomma }})</h1>
+    <a href="{% url 'support:dashboard' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> دفتر مرکزی</a>
+</div>
 
-    <!-- ============================================================ -->
-    <!-- هدر صفحه -->
-    <!-- ============================================================ -->
-    <div class="support-page-header">
-        <div>
-            <span class="page-subtitle">
-                <i class="bi bi-bell-fill text-primary"></i>
-                مدیریت نوتیفیکیشن‌های کاربران
-                {% if dash_perms.is_regional_scope %}
-                    <span class="text-warning">• {{ dash_perms.scope_label }}</span>
-                {% endif %}
-            </span>
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">کل اعلان‌ها</div><div class="sp-kpi-val mt-1">{{ total_count|intcomma }}</div></div></div>
+    <div class="col-md-4"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">خوانده‌نشده</div><div class="sp-kpi-val text-warning mt-1">{{ unread_count|intcomma }}</div></div></div>
+    <div class="col-md-4"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">خوانده‌شده</div><div class="sp-kpi-val text-success mt-1">{{ read_count|intcomma }}</div></div></div>
+</div>
+
+<div class="sp-card mb-3">
+    <form method="get" class="row g-2">
+        <div class="col-md-6"><input type="text" name="q" value="{{ current_search }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="جست‌وجوی عنوان اعلان یا کاربر..."></div>
+        <div class="col-md-4">
+            <select name="is_read" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">همه وضعیت‌ها</option>
+                <option value="0" {% if current_is_read == '0' %}selected{% endif %}>خوانده‌نشده</option>
+                <option value="1" {% if current_is_read == '1' %}selected{% endif %}>خوانده‌شده</option>
+            </select>
         </div>
-        <div class="page-actions">
-            <span class="page-count-badge">
-                <i class="bi bi-bell me-1"></i>
-                {{ total_count }} نوتیفیکیشن
-            </span>
-        </div>
+        <div class="col-md-2"><button type="submit" class="sp-btn is-primary w-100">فیلتر</button></div>
+    </form>
+</div>
+
+<div class="sp-card">
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>کاربر</th><th>عنوان</th><th>نوع</th><th>وضعیت</th><th>زمان</th></tr></thead>
+            <tbody>
+                {% for n in notifications %}
+                    <tr>
+                        <td class="fw-bold text-white">{{ n.user.nickname|default:n.user.phone_number }}</td>
+                        <td>{{ n.title|truncatechars:48 }}</td>
+                        <td><span class="sp-badge is-info">{{ n.get_type_display }}</span></td>
+                        <td><span class="sp-badge {% if n.is_read %}is-muted{% else %}is-warning{% endif %}">{% if n.is_read %}خوانده‌شده{% else %}جدید{% endif %}</span></td>
+                        <td class="small text-white-50">{{ n.created_at|jformat:"%Y/%m/%d %H:%M" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-white-50 py-4">اعلانی یافت نشد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-
-    <!-- ============================================================ -->
-    <!-- هشدار فیلتر کاربر -->
-    <!-- ============================================================ -->
-    {% if current_user and filtered_user_name %}
-        <div class="support-filter-alert">
-            <div class="filter-text">
-                <i class="bi bi-funnel-fill text-primary"></i>
-                نمایش نوتیفیکیشن‌های کاربر:
-                <strong>{{ filtered_user_name }}</strong>
-            </div>
-            <a href="{% url 'support:notification_list' %}"
-               class="btn btn-sm btn-outline-light rounded-pill">
-                <i class="bi bi-x-lg me-1"></i> حذف فیلتر
-            </a>
-        </div>
-    {% endif %}
-
-    <!-- ============================================================ -->
-    <!-- آمار کلی -->
-    <!-- ============================================================ -->
-    <div class="row g-2 mb-4">
-        <div class="col-md-4 col-6">
-            <div class="support-stat-card">
-                <div class="number">{{ total_count }}</div>
-                <div class="label">کل نوتیفیکیشن‌ها</div>
-            </div>
-        </div>
-        <div class="col-md-4 col-6">
-            <div class="support-stat-card">
-                <div class="number text-danger">{{ unread_count }}</div>
-                <div class="label">خوانده نشده</div>
-            </div>
-        </div>
-        <div class="col-md-4 col-6">
-            <div class="support-stat-card">
-                <div class="number text-success">{{ read_count }}</div>
-                <div class="label">خوانده شده</div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- فیلترها -->
-    <!-- ============================================================ -->
-    <div class="support-card mb-4">
-        <div class="support-card-body">
-            <form method="get" class="row g-3 align-items-end">
-
-                <!-- جستجو -->
-                <div class="col-md-3">
-                    <label class="text-muted form-label mb-1" style="font-size:0.75rem;">
-                        جستجو
-                    </label>
-                    <input type="text"
-                           name="q"
-                           class="form-control form-control-sm bg-dark text-light border-light"
-                           placeholder="عنوان، متن، شماره..."
-                           value="{{ current_search }}">
-                </div>
-
-                <!-- وضعیت خوانده شده -->
-                <div class="col-md-2">
-                    <label class="text-muted form-label mb-1" style="font-size:0.75rem;">
-                        وضعیت
-                    </label>
-                    <select name="is_read"
-                            class="form-select form-select-sm bg-dark text-light border-light">
-                        <option value="">همه</option>
-                        <option value="read" {% if current_is_read == 'read' %}selected{% endif %}>
-                            خوانده شده
-                        </option>
-                        <option value="unread" {% if current_is_read == 'unread' %}selected{% endif %}>
-                            خوانده نشده
-                        </option>
-                    </select>
-                </div>
-
-                <!-- نوع -->
-                <div class="col-md-2">
-                    <label class="text-muted form-label mb-1" style="font-size:0.75rem;">
-                        نوع
-                    </label>
-                    <select name="type"
-                            class="form-select form-select-sm bg-dark text-light border-light">
-                        <option value="">همه</option>
-                        {% for value, label in type_choices %}
-                            <option value="{{ value }}" {% if current_type == value %}selected{% endif %}>
-                                {{ label }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <!-- بازه زمانی -->
-                <div class="col-md-2">
-                    <label class="text-muted form-label mb-1" style="font-size:0.75rem;">
-                        بازه زمانی
-                    </label>
-                    <select name="date_filter"
-                            class="form-select form-select-sm bg-dark text-light border-light">
-                        <option value="">همه</option>
-                        <option value="today" {% if current_date_filter == 'today' %}selected{% endif %}>
-                            امروز
-                        </option>
-                        <option value="week" {% if current_date_filter == 'week' %}selected{% endif %}>
-                            ۷ روز
-                        </option>
-                        <option value="month" {% if current_date_filter == 'month' %}selected{% endif %}>
-                            ۳۰ روز
-                        </option>
-                    </select>
-                </div>
-
-                <!-- دکمه اعمال -->
-                <div class="col-md-1">
-                    <button type="submit" class="btn btn-primary btn-sm rounded-pill w-100">
-                        <i class="bi bi-search"></i>
-                    </button>
-                </div>
-
-                <!-- دکمه ریست -->
-                <div class="col-md-2">
-                    <a href="{% url 'support:notification_list' %}{% if current_user %}?user={{ current_user }}{% endif %}"
-                       class="btn btn-outline-secondary btn-sm rounded-pill w-100">
-                        <i class="bi bi-arrow-clockwise me-1"></i> ریست
-                    </a>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- لیست نوتیفیکیشن‌ها -->
-    <!-- ============================================================ -->
-    <div class="support-card">
-        <div class="support-card-body flush">
-
-            {% for notification in notifications %}
-                <div class="notification-item">
-                    <!-- آیکون -->
-                    <div class="notification-icon {% if not notification.is_read %}unread{% else %}read{% endif %}">
-                        <i class="{% with icon=notification.get_icon_data %}{{ icon.0 }}{% endwith %}"></i>
-                    </div>
-
-                    <!-- محتوا -->
-                    <div class="notification-content">
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="title {% if not notification.is_read %}unread{% endif %}">
-                                {{ notification.title }}
-                            </span>
-                            {% if not notification.is_read %}
-                                <span class="unread-badge">جدید</span>
-                            {% else %}
-                                <span class="read-badge">خوانده شده</span>
-                            {% endif %}
-                        </div>
-                        <div class="message">
-                            {{ notification.message|truncatechars:120 }}
-                        </div>
-                        <div class="meta">
-                            <span>
-                                <i class="bi bi-calendar3"></i>
-                                {{ notification.created_at|date:"Y/m/d H:i" }}
-                            </span>
-                            <span class="meta-dot">•</span>
-                            <span>
-                                <i class="bi bi-person"></i>
-                                {{ notification.user.phone_number }}
-                            </span>
-                            <span class="meta-dot">•</span>
-                            <span class="text-muted">
-                                {{ notification.get_type_display }}
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- ID (کنار) -->
-                    <div class="notification-id">
-                        <strong>#{{ notification.id }}</strong>
-                    </div>
-                </div>
-            {% empty %}
-                <div class="support-empty">
-                    <i class="bi bi-bell-slash"></i>
-                    <p>هیچ نوتیفیکیشنی با فیلترهای انتخاب شده یافت نشد.</p>
-                </div>
-            {% endfor %}
-
-        </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- Pagination -->
-    <!-- ============================================================ -->
-    {% include 'partials/pagination.html' with page_obj=page_obj %}
-
+    {% include 'support/partials/pagination.html' %}
+</div>
 {% endblock %}

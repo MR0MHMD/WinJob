@@ -1,0 +1,70 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}داشبورد مدیریت وین ادز{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-megaphone-fill"></i> مرکز فرماندهی لاین وین ادز</h1>
+        <p class="text-white-50 small mb-0 mt-1">مدیریت کمپین‌های تبلیغاتی، تایید ناشران و بررسی گزارش‌های عملکرد</p>
+    </div>
+    {% if is_top_manager %}
+        <a href="{% url 'support:ads_finance' %}" class="sp-btn is-primary"><i class="bi bi-cash-stack"></i> داشبورد مالی وین ادز</a>
+    {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-gold"><i class="bi bi-megaphone"></i></span><div><div class="sp-kpi-lbl">کمپین در انتظار / کل</div><div class="sp-kpi-val">{{ pending_campaigns }} / {{ total_campaigns|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-emerald"><i class="bi bi-broadcast"></i></span><div><div class="sp-kpi-lbl">کانال‌های تاییدشده</div><div class="sp-kpi-val">{{ active_channels|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-orange"><i class="bi bi-hourglass-split"></i></span><div><div class="sp-kpi-lbl">کانال منتظر تایید</div><div class="sp-kpi-val">{{ pending_channels|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-sky"><i class="bi bi-file-earmark-bar-graph"></i></span><div><div class="sp-kpi-lbl">گزارش منتظر تایید</div><div class="sp-kpi-val">{{ pending_reports|intcomma }}</div></div></div></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-megaphone"></i> آخرین کمپین‌ها</h2><a href="{% url 'support:campaign_list' %}" class="text-warning small text-decoration-none">همه کمپین‌ها</a></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>نام کمپین</th><th>پلتفرم</th><th>وضعیت</th><th>تاریخ</th><th>جزئیات</th></tr></thead>
+                    <tbody>
+                        {% for c in recent_campaigns %}
+                            <tr>
+                                <td class="fw-bold text-white">{{ c.name|truncatechars:32 }}</td>
+                                <td><span class="sp-badge is-info">{{ c.platform.name|default:"—" }}</span></td>
+                                <td><span class="sp-badge is-warning">{{ c.get_status_display }}</span></td>
+                                <td class="small text-white-50">{{ c.created_at|jformat:"%Y/%m/%d" }}</td>
+                                <td><a href="{% url 'support:campaign_detail' c.pk %}" class="sp-btn"><i class="bi bi-eye"></i></a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5" class="text-center text-white-50 py-4">کمپینی ثبت نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-broadcast"></i> کانال‌های منتظر تایید</h2><a href="{% url 'support:channel_list' %}" class="text-warning small text-decoration-none">همه کانال‌ها</a></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>کانال</th><th>پلتفرم</th><th>جزئیات</th></tr></thead>
+                    <tbody>
+                        {% for ch in recent_channels %}
+                            <tr>
+                                <td class="fw-bold text-white">{{ ch.channel_name|truncatechars:26 }}</td>
+                                <td><span class="sp-badge is-info">{{ ch.platform.name }}</span></td>
+                                <td><a href="{% url 'support:channel_detail' ch.pk %}" class="sp-btn"><i class="bi bi-eye"></i></a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="3" class="text-center text-white-50 py-4">کانال منتظر تاییدی وجود ندارد.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

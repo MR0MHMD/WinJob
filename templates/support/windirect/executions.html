@@ -1,0 +1,67 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}عیب‌یابی اجراها و خطاهای وین دایرکت{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <h1 class="sp-sec-title fs-4"><i class="bi bi-activity"></i> لاگ اجراها و عیب‌یابی خطاها ({{ total_count|intcomma }})</h1>
+</div>
+
+{% if top_errors_24h %}
+<div class="sp-card mb-3">
+    <div class="sp-sec-head mb-2"><h2 class="sp-sec-title"><i class="bi bi-bug-fill"></i> پرتکرارترین خطاهای ۲۴ ساعت اخیر</h2></div>
+    <div class="row g-2">
+        {% for msg, cnt in top_errors_24h %}
+            <div class="col-md-6"><div class="sp-metric-pill d-flex justify-content-between align-items-center"><span class="text-danger">{{ msg }}</span><strong>{{ cnt|intcomma }} بار</strong></div></div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<div class="sp-card mb-3">
+    <form method="get" class="row g-2">
+        <div class="col-md-6"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="جست‌وجوی پیج، نام قانون یا کامنت‌گذار..."></div>
+        <div class="col-md-4">
+            <select name="status" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">همه وضعیت‌ها</option>
+                {% for val, lbl in status_choices %}<option value="{{ val }}" {% if status_f == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2"><button type="submit" class="sp-btn is-primary w-100">فیلتر</button></div>
+    </form>
+</div>
+
+<div class="sp-card">
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead>
+                <tr><th>پیج</th><th>قانون</th><th>وضعیت</th><th>خلاصه پاسخ / خطا</th><th>زمان</th><th>جزئیات</th></tr>
+            </thead>
+            <tbody>
+                {% for ex in executions %}
+                    <tr>
+                        <td>
+                            <div class="sp-entity">
+                                {% if ex.automation.connection.profile_picture %}
+                                    <img src="{{ ex.automation.connection.profile_picture }}" alt="@{{ ex.automation.connection.username }}" class="sp-avatar" onerror="this.style.display='none'">
+                                {% else %}
+                                    <span class="sp-avatar-fallback"><i class="bi bi-instagram"></i></span>
+                                {% endif %}
+                                <a href="{% url 'support:windirect_page_detail' ex.automation.connection.pk %}" class="fw-bold text-white text-decoration-none">@{{ ex.automation.connection.username }}</a>
+                            </div>
+                        </td>
+                        <td><a href="{% url 'support:windirect_automation_detail' ex.automation.pk %}" class="text-white-50 text-decoration-none">{{ ex.automation.name|truncatechars:30 }}</a></td>
+                        <td><span class="sp-badge {% if ex.status == 'sent' %}is-success{% elif ex.status == 'failed' %}is-danger{% elif ex.status == 'follow_required' %}is-warning{% else %}is-muted{% endif %}"><span class="sp-badge-dot"></span>{{ ex.get_status_display }}</span></td>
+                        <td class="small text-white-50">{{ ex.summary_text|truncatechars:65 }}</td>
+                        <td class="text-white-50 small">{{ ex.created_at|jformat:"%Y/%m/%d %H:%M" }}</td>
+                        <td><a href="{% url 'support:windirect_execution_detail' ex.pk %}" class="sp-btn"><i class="bi bi-code-square"></i> لاگ</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="text-center text-white-50 py-4">اجرایی ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

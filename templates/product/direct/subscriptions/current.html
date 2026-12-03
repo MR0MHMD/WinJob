@@ -1,0 +1,246 @@
+{% extends "product/direct/base.html" %}
+{% load static humanize %}
+
+{% block title %}اشتراک من | وین دایرکت{% endblock %}
+{% block description %}مدیریت اشتراک فعال، شمارش معکوس، نمودار روزهای باقی‌مانده و تاریخچه سفارش‌های وین دایرکت{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/subscriptions.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell">
+    <ol class="breadcrumb breadcrumb-light mb-3">
+        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+        <li class="breadcrumb-item active" aria-current="page">اشتراک من</li>
+    </ol>
+
+
+    <header class="wd-page-header wd-reveal">
+        <div class="d-flex align-items-center gap-3">
+            <div class="wd-header-icon"><i class="bi bi-gem"></i></div>
+            <div>
+                <h1 class="h4 text-white fw-bold mb-1">مدیریت اشتراک وین دایرکت</h1>
+                <p class="text-muted small mb-0">
+                    وضعیت اعتبار دوره فعال، شمارش معکوس، سقف پیج‌های متصل، کد معرف و فاکتورهای پرداخت
+                </p>
+            </div>
+        </div>
+        <a href="{% url 'direct:plans' %}" class="wd-btn wd-btn-primary">
+            <i class="bi bi-stars"></i> مشاهده و ارتقای پلن‌ها
+        </a>
+    </header>
+    {% include "product/direct/partials/guide_box.html" with guide_key="subscription_current" guide_title="راهنمای مدیریت اشتراک فعال" guide_summary="پیگیری روزهای باقی‌مانده، سقف پیج و سفارش‌ها" step1_title="وضعیت و امکانات پلن" step1_text="تعداد پیج‌های مجاز و امکانات فعال حساب شما در کارت اصلی نمایش داده می‌شود." step2_title="تمدید یا ارتقا در هر زمان" step2_text="پیش از پایان اشتراک می‌توانید از صفحه پلن‌ها اشتراک خود را تمدید یا به سطح بالاتر ارتقا دهید." %}
+
+
+    <div class="row g-4 mb-4">
+        {# کارت اشتراک فعال با نمودار دوناتی + شمارش معکوس + نوار سقف پیج #}
+        <div class="col-lg-8 wd-reveal">
+            <div class="wd-sub-panel wd-sub-active-panel">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-shield-check text-warning fs-5"></i>
+                        <h2 class="h6 text-white fw-bold mb-0">وضعیت اشتراک فعلی</h2>
+                    </div>
+                    {% if active %}
+                        <span class="wd-badge is-connected"><span class="wd-pulse-dot"></span> فعال · {{ active.get_kind_display }}</span>
+                    {% else %}
+                        <span class="wd-badge is-warning">بدون اشتراک فعال</span>
+                    {% endif %}
+                </div>
+
+                {% if active %}
+                    <div class="row align-items-center g-4">
+                        <div class="col-md-4 text-center">
+                            <div class="wd-donut-box">
+                                <canvas id="wdSubDonutCanvas"
+                                        data-remaining="{{ total_days_remaining }}"
+                                        data-elapsed="{{ days_elapsed }}"></canvas>
+                                <div class="wd-donut-center">
+                                    <span class="fs-3 fw-bold text-white">{{ total_days_remaining }}</span>
+                                    <span class="small text-muted">روز باقی‌مانده</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-8">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                                <div>
+                                    <div class="h4 text-white fw-bold mb-1">{{ active.plan_name }}</div>
+                                    <div class="small text-muted">
+                                        مدت دوره: {{ days_total }} روز · پایان اعتبار: <strong class="text-light">{{ active.ends_at|date:"Y/m/d" }}</strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {# شمارش معکوس زنده تا پایان اشتراک #}
+                            <div id="wdSubCountdown" data-ends-iso="{{ active_ends_iso }}" class="wd-countdown-grid mb-3">
+                                <div class="wd-countdown-cell">
+                                    <div class="wd-countdown-num" id="wdCdDays">{{ total_days_remaining }}</div>
+                                    <div class="wd-countdown-lbl">روز</div>
+                                </div>
+                                <div class="wd-countdown-cell">
+                                    <div class="wd-countdown-num" id="wdCdHours">00</div>
+                                    <div class="wd-countdown-lbl">ساعت</div>
+                                </div>
+                                <div class="wd-countdown-cell">
+                                    <div class="wd-countdown-num" id="wdCdMins">00</div>
+                                    <div class="wd-countdown-lbl">دقیقه</div>
+                                </div>
+                                <div class="wd-countdown-cell">
+                                    <div class="wd-countdown-num" id="wdCdSecs">00</div>
+                                    <div class="wd-countdown-lbl">ثانیه</div>
+                                </div>
+                            </div>
+
+                            {# نوار پیشرفت سقف پیج‌های متصل #}
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span class="text-muted"><i class="bi bi-instagram ms-1 text-warning"></i>سقف پیج‌های متصل</span>
+                                    <strong class="text-white">{{ connected_pages_count }} از {{ allowed_pages }} پیج</strong>
+                                </div>
+                                <div class="wd-pages-progress-track">
+                                    <div class="wd-pages-progress-fill" data-wd-progress-pct="{{ pages_pct }}"></div>
+                                </div>
+                            </div>
+
+                            {# بج‌های قابلیت‌های فعال #}
+                            <div class="d-flex flex-wrap gap-2">
+                                {% if active.capabilities.smart_comments or active.capabilities.smart_direct %}
+                                    <span class="wd-badge is-rose"><i class="bi bi-lightning-charge-fill"></i> پاسخ هوشمند (پست، استوری، دایرکت)</span>
+                                {% endif %}
+                                {% if active.capabilities.showcases %}
+                                    <span class="wd-badge is-violet"><i class="bi bi-grid-1x2-fill"></i> ویترین‌ساز</span>
+                                {% endif %}
+                                {% if active.capabilities.forms %}
+                                    <span class="wd-badge is-connected"><i class="bi bi-ui-checks"></i> فرم‌ساز هوشمند</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="bi bi-gem fs-1 text-warning d-block mb-2"></i>
+                        <p class="text-muted small mb-3">هنوز اشتراک فعالی ندارید. می‌توانید از دوره تست رایگان ۷ روزه یا پلن‌های رسمی استفاده کنید.</p>
+                        <a href="{% url 'direct:plans' %}" class="wd-btn wd-btn-primary">انتخاب و فعال‌سازی پلن</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {# کارت کد معرف و هدایا #}
+        <div class="col-lg-4 wd-reveal wd-delay-1">
+            <div class="wd-sub-panel wd-referral-panel d-flex flex-column justify-content-between gap-3">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <div class="wd-kpi-icon is-amber"><i class="bi bi-gift-fill"></i></div>
+                        <div>
+                            <h2 class="h6 text-white fw-bold mb-0">دعوت از دوستان و هدیه</h2>
+                            <span class="small text-muted">با هر معرفی موفق، روز رایگان هدیه بگیرید</span>
+                        </div>
+                    </div>
+
+                    {% if referral %}
+                        <div class="wd-referral-code-box mt-3">
+                            <span class="wd-referral-code">{{ referral.code }}</span>
+                            <button type="button" class="wd-btn wd-btn-primary py-1 px-3" id="wdCopyReferralBtn" data-code="{{ referral.code }}">
+                                <i class="bi bi-clipboard"></i> کپی کد
+                            </button>
+                        </div>
+                    {% else %}
+                        <div class="p-3 rounded-3 bg-dark bg-opacity-50 border border-secondary border-opacity-25 small text-muted mt-3">
+                            <i class="bi bi-info-circle ms-1 text-warning"></i>
+                            کد معرف اختصاصی شما بلافاصله پس از اولین خرید اشتراک فعال می‌شود.
+                        </div>
+                    {% endif %}
+                </div>
+
+                {% if gifts %}
+                    <div class="pt-3 border-top border-secondary border-opacity-25">
+                        <div class="small fw-bold text-white mb-2">
+                            <i class="bi bi-stars ms-1 text-warning"></i> روزهای هدیه ثبت‌شده ({{ gifts|length }})
+                        </div>
+                        <div class="d-flex flex-column gap-2">
+                            {% for g in gifts|slice:":4" %}
+                                <div class="d-flex justify-content-between align-items-center small p-2 rounded-3 bg-dark bg-opacity-25">
+                                    <span class="text-light fw-semibold">+{{ g.days }} روز هدیه</span>
+                                    <span class="wd-badge {% if g.period %}is-connected{% else %}is-warning{% endif %}">
+                                        {% if g.period %}اعمال شده{% else %}ذخیره شده{% endif %}
+                                    </span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {# تاریخچه سفارش‌ها و فاکتورها #}
+    <section class="wd-sub-panel wd-reveal wd-delay-1">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="h6 text-white fw-bold mb-0">
+                <i class="bi bi-receipt ms-1 text-warning"></i> تاریخچه سفارش‌ها و فاکتورها
+            </h2>
+            <span class="small text-muted">تمامی پرداخت‌ها و فاکتورهای اشتراک شما</span>
+        </div>
+
+        {% if orders.object_list %}
+            <div class="wd-table-wrap">
+                <table class="table wd-table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>شماره فاکتور</th>
+                            <th>پلن و مدت</th>
+                            <th>مبلغ نهایی</th>
+                            <th>وضعیت</th>
+                            <th class="text-center">عملیات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for order in orders %}
+                            <tr>
+                                <td class="fw-bold text-white">#{{ order.pk }}</td>
+                                <td>
+                                    <div class="text-white small fw-bold">{{ order.offer.plan.name }}</div>
+                                    <div class="text-muted small">{{ order.offer.duration_days }} روزه</div>
+                                </td>
+                                <td class="text-white small fw-semibold">
+                                    <span class="wd-price-inline">
+                                        <span>{{ order.quote.total|default:0|intcomma }}</span>
+                                        <img src="{% static 'core/svg/toman/toman-light.svg' %}" alt="تومان" class="wd-toman-svg-sm">
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="wd-badge {% if order.status == 'paid' %}is-connected{% elif order.status == 'pending' %}is-warning{% else %}is-muted{% endif %}">
+                                        {{ order.get_status_display }}
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    {% if order.status == 'pending' %}
+                                        <a href="{% url 'direct:subscription_checkout' order.pk %}" class="wd-btn wd-btn-primary py-1 px-3">ادامه پرداخت</a>
+                                    {% else %}
+                                        {% if order.invoice %}<a href="{% url 'payment:invoice_detail' order.invoice.pk %}" class="wd-btn wd-btn-glass py-1 px-3">مشاهده فاکتور</a>{% else %}<a href="{% url 'payment:invoice_list' %}?type=windirect" class="wd-btn wd-btn-glass py-1 px-3">فاکتورها</a>{% endif %}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% include "product/direct/partials/pagination.html" with page_obj=orders %}
+        {% else %}
+            <div class="wd-empty-state py-4">
+                <i class="bi bi-receipt fs-2 text-muted d-block mb-2"></i>
+                <p class="small text-muted mb-0">هنوز هیچ سفارشی ثبت نشده است.</p>
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'finder/vendor/chart/dict/chart.umd.min.js' %}" defer></script>
+<script src="{% static 'direct/js/subscriptions.js' %}" defer></script>
+{% endblock %}

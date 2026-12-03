@@ -1,0 +1,42 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}سفارش‌های وین مارکت{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head"><h1 class="sp-sec-title fs-4"><i class="bi bi-bag-check"></i> سفارش‌های وین مارکت ({{ total_count|intcomma }})</h1></div>
+
+<div class="sp-card mb-3">
+    <form method="get" class="row g-2">
+        <div class="col-md-6"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="جست‌وجوی نام یا شماره موبایل خریدار..."></div>
+        <div class="col-md-4">
+            <select name="status" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">همه وضعیت‌ها</option>
+                {% for val, lbl in status_choices %}<option value="{{ val }}" {% if status_f == val %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2"><button type="submit" class="sp-btn is-primary w-100">فیلتر</button></div>
+    </form>
+</div>
+
+<div class="sp-card">
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>#</th><th>خریدار</th><th>وضعیت</th><th>تاریخ</th><th>جزئیات</th></tr></thead>
+            <tbody>
+                {% for o in orders %}
+                    <tr>
+                        <td class="font-monospace">#{{ o.pk }}</td>
+                        <td><div class="fw-bold text-white">{{ o.user.nickname|default:"—" }}</div><div class="small text-white-50 font-monospace">{{ o.user.phone_number }}</div></td>
+                        <td><span class="sp-badge is-info">{{ o.get_status_display }}</span></td>
+                        <td class="small text-white-50">{{ o.created_at|jformat:"%Y/%m/%d %H:%M" }}</td>
+                        <td><a href="{% url 'support:market_order_detail' o.pk %}" class="sp-btn"><i class="bi bi-eye"></i> جزئیات</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-white-50 py-4">سفارشی یافت نشد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

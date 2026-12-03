@@ -1,0 +1,236 @@
+{% extends "product/direct/base.html" %}
+{% load static humanize %}
+
+{% block title %}تأیید و پرداخت سفارش #{{ order.pk }} | وین دایرکت{% endblock %}
+{% block description %}تأیید جزئیات سبد اشتراک، ثبت کد معرف و پرداخت وین دایرکت{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/subscriptions.css' %}?v=20261130">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell">
+    <ol class="breadcrumb breadcrumb-light mb-3">
+        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'direct:plans' %}">پلن‌ها</a></li>
+        <li class="breadcrumb-item active" aria-current="page">پرداخت سفارش #{{ order.pk }}</li>
+    </ol>
+
+    <header class="wd-page-header wd-reveal">
+        <div class="d-flex align-items-center gap-3">
+            <div class="wd-header-icon"><i class="bi bi-shield-check"></i></div>
+            <div>
+                <h1 class="h4 text-white fw-bold mb-1">تأیید و پرداخت سفارش #{{ order.pk }}</h1>
+                <p class="text-muted small mb-0">
+                    {{ order.get_kind_display }} — {{ order.quote.plan_name|default:order.offer.plan.name }} (دوره {{ order.quote.duration_days|default:order.offer.duration_days }} روزه)
+                </p>
+            </div>
+        </div>
+        <span class="wd-badge {% if order.status == 'paid' %}is-connected{% elif order.status == 'pending' %}is-warning{% else %}is-muted{% endif %}">
+            {{ order.get_status_display }}
+        </span>
+    </header>
+
+    {% if sandbox %}
+        <div class="alert alert-warning border-0 rounded-4 small mb-4">
+            <i class="bi bi-cone-striped ms-1"></i> درگاه پرداخت در حالت آزمایشی (Sandbox) فعال است.
+        </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <div class="col-lg-7 wd-reveal">
+            <div class="wd-sub-panel mb-4">
+                <h2 class="h6 text-white fw-bold mb-3">
+                    <i class="bi bi-stars ms-1 text-warning"></i> ظرفیت و امکانات فعال در این اشتراک
+                </h2>
+                <div class="d-flex flex-wrap gap-2">
+                    {% if order.quote.economy_pages %}
+                        <span class="wd-badge is-violet">
+                            <i class="bi bi-instagram"></i> {{ order.quote.economy_pages }} پیج اقتصادی (تا ۳۰ هزار فالوور)
+                        </span>
+                    {% endif %}
+                    {% if order.quote.pro_pages %}
+                        <span class="wd-badge is-rose">
+                            <i class="bi bi-fire"></i> {{ order.quote.pro_pages }} پیج حرفه‌ای (بالای ۳۰ هزار فالوور)
+                        </span>
+                    {% endif %}
+                    <span class="wd-badge is-connected"><i class="bi bi-lightning-charge-fill"></i> پاسخ هوشمند نامحدود</span>
+                    <span class="wd-badge is-connected"><i class="bi bi-grid-1x2-fill"></i> ویترین‌ساز و فرم‌ساز کامل</span>
+                    {% if order.quote.pro_pages %}
+                        <span class="wd-badge is-warning"><i class="bi bi-headset"></i> مشاوره اختصاصی</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if order.status == 'pending' and form %}
+                {# باکس اعمال کد معرف (+۳ روز اشتراک رایگان) — جایگزین کامل کد تخفیف #}
+                <div class="wd-sub-panel mb-4"
+                     id="wdReferralBox"
+                     data-apply-url="{% url 'direct:apply_subscription_referral' order.pk %}"
+                     data-remove-url="{% url 'direct:remove_subscription_referral' order.pk %}">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                        <h2 class="h6 text-white fw-bold mb-0">
+                            <i class="bi bi-gift-fill ms-1 text-warning"></i> کد معرف (+۳ روز اشتراک رایگان)
+                        </h2>
+                        <span class="wd-badge is-connected {% if not order.quote.buyer_gift_days %}d-none{% endif %}" id="wdReferralGiftBadge">
+                            <i class="bi bi-plus-circle-fill"></i> {{ order.quote.buyer_gift_days|default:3 }} روز هدیه فعال شد
+                        </span>
+                    </div>
+                    <p class="small text-muted mb-2">
+                        اگر کد معرف از دوستان، شریک تجاری یا بازاریابان وین دایرکت دارید وارد کنید تا ۳ روز اشتراک رایگان به حسابتان اضافه شود.
+                    </p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <input type="text"
+                               id="wdReferralInput"
+                               class="form-control flex-grow-1"
+                               placeholder="کد معرف را وارد کنید..."
+                               value="{{ order.quote.referral_code|default:'' }}">
+                        <button type="button" id="wdReferralApplyBtn" class="wd-btn wd-btn-primary">اعمال کد معرف</button>
+                        <button type="button"
+                                id="wdReferralRemoveBtn"
+                                class="wd-btn wd-btn-danger-soft {% if not order.quote.referral_code %}d-none{% endif %}">
+                            حذف کد
+                        </button>
+                    </div>
+                    <div id="wdReferralMsg" class="small mt-2 d-none"></div>
+                </div>
+
+                {# انتخاب روش پرداخت #}
+                <form method="post" class="wd-sub-panel">
+                    {% csrf_token %}
+                    <h2 class="h6 text-white fw-bold mb-3">
+                        <i class="bi bi-credit-card-2-front-fill ms-1 text-warning"></i> انتخاب روش پرداخت
+                    </h2>
+                    <div class="d-flex flex-column gap-3 mb-4">
+                        <label class="wd-pay-method" data-wd-pay-method>
+                            <input type="radio" name="method" value="gateway" class="form-check-input m-0" checked>
+                            <span class="wd-pay-method-icon"><i class="bi bi-credit-card-2-back-fill"></i></span>
+                            <div>
+                                <div class="fw-bold text-white small">پرداخت آنلاین بانکی (زرین‌پال)</div>
+                                <div class="text-muted small">پرداخت امن با کلیه کارت‌های عضو شتاب و فعال‌سازی آنی اشتراک</div>
+                            </div>
+                        </label>
+                        <label class="wd-pay-method {% if wallet_balance < order.quote.total %}is-disabled{% endif %}" data-wd-pay-method>
+                            <input type="radio" name="method" value="wallet" class="form-check-input m-0">
+                            <span class="wd-pay-method-icon"><i class="bi bi-wallet2"></i></span>
+                            <div class="flex-grow-1">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                    <span class="fw-bold text-white small">پرداخت از کیف پول وین‌جاب</span>
+                                    <span class="small text-info fw-bold">
+                                        موجودی: {{ wallet_balance|default:0|intcomma }}
+                                        <img src="{% static 'core/svg/toman/toman-info.svg' %}" alt="تومان" class="wd-toman-svg-sm">
+                                    </span>
+                                </div>
+                                <div class="text-muted small">
+                                    {% if wallet_balance < order.quote.total %}
+                                        موجودی کیف پول برای این سفارش کافی نیست؛ از درگاه بانکی پرداخت کنید.
+                                    {% else %}
+                                        کسر مستقیم از موجودی کیف پول بدون انتقال به درگاه بانکی
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="wd-btn wd-btn-primary px-5 py-2">
+                            <i class="bi bi-lock-fill"></i> پرداخت و فعال‌سازی اشتراک
+                        </button>
+                        <a href="{% url 'direct:plans' %}" class="wd-btn wd-btn-glass">تغییر سبد پیج‌ها</a>
+                    </div>
+                </form>
+            {% else %}
+                <div class="wd-sub-panel text-center py-4">
+                    <p class="text-muted small mb-3">این سفارش در وضعیت «{{ order.get_status_display }}» قرار دارد.</p>
+                    <a href="{% if invoice %}{% url 'payment:invoice_detail' invoice.pk %}{% else %}{% url 'direct:subscription' %}{% endif %}" class="wd-btn wd-btn-primary">مشاهده فاکتور</a>
+                </div>
+            {% endif %}
+        </div>
+
+        {# کارت خلاصه فاکتور #}
+        <div class="col-lg-5 wd-reveal wd-delay-1">
+            <div class="wd-invoice-card">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h2 class="h6 text-white fw-bold mb-0">
+                        <i class="bi bi-receipt-cutoff ms-1 text-warning"></i> خلاصه فاکتور پرداخت
+                    </h2>
+                    <span class="wd-badge is-violet">{{ order.get_kind_display }}</span>
+                </div>
+
+                {% if order.kind == 'upgrade_renew' %}
+                    <div class="wd-invoice-row">
+                        <span class="text-muted"><i class="bi bi-arrow-up-circle ms-1"></i> مابه‌التفاوت ارتقای دوره فعلی</span>
+                        <span class="text-white fw-semibold">
+                            <span>{{ order.quote.upgrade_cost|default:0|intcomma }}</span>
+                            <img src="{% static 'core/svg/toman/toman-light.svg' %}" alt="تومان" class="wd-toman-svg-sm">
+                        </span>
+                    </div>
+                    <div class="wd-invoice-row">
+                        <span class="text-muted"><i class="bi bi-calendar-plus ms-1"></i> دوره جدید ({{ order.quote.duration_days|default:30 }} روزه)</span>
+                        <span class="text-white fw-semibold">
+                            <span>{{ order.quote.renew_cost|default:0|intcomma }}</span>
+                            <img src="{% static 'core/svg/toman/toman-light.svg' %}" alt="تومان" class="wd-toman-svg-sm">
+                        </span>
+                    </div>
+                {% endif %}
+
+                {% if order.quote.mismatch_penalty %}
+                    <div class="wd-invoice-row text-warning">
+                        <span><i class="bi bi-shield-exclamation ms-1"></i> هزینه تغییر زیرساخت فالوور</span>
+                        <span class="fw-bold">
+                            + {{ order.quote.mismatch_penalty|intcomma }}
+                            <img src="{% static 'core/svg/toman/toman-light.svg' %}" alt="تومان" class="wd-toman-svg-sm">
+                        </span>
+                    </div>
+                {% endif %}
+
+                <div class="wd-invoice-row">
+                    <span class="text-muted"><i class="bi bi-box-seam ms-1"></i> مبلغ خالص اشتراک</span>
+                    <span class="text-white fw-semibold">
+                        <span id="wdQuoteNet">{{ order.quote.net|default:0|intcomma }}</span>
+                        <img src="{% static 'core/svg/toman/toman-light.svg' %}" alt="تومان" class="wd-toman-svg-sm">
+                    </span>
+                </div>
+
+                <div class="wd-invoice-row">
+                    <span class="text-primary"><i class="bi bi-exclamation-triangle ms-1"></i> مالیات بر ارزش افزوده (۱۰٪)</span>
+                    <span class="text-primary fw-semibold">
+                        + <span id="wdQuoteVat">{{ order.quote.vat|default:0|intcomma }}</span>
+                        <img src="{% static 'core/svg/toman/toman-primary.svg' %}" alt="تومان" class="wd-toman-svg-sm">
+                    </span>
+                </div>
+
+                <div class="wd-invoice-row text-success {% if not order.quote.buyer_gift_days %}d-none{% endif %}" id="wdQuoteGiftRow">
+                    <span><i class="bi bi-gift-fill ms-1"></i> هدیه کد معرف</span>
+                    <span class="fw-bold">+{{ order.quote.buyer_gift_days|default:3 }} روز اشتراک رایگان</span>
+                </div>
+
+                <div class="wd-invoice-payable">
+                    <div>
+                        <div class="small text-muted">مبلغ قابل پرداخت</div>
+                        <div class="small text-success">فعال‌سازی آنی پس از پرداخت</div>
+                    </div>
+                    <div class="fs-4 fw-bold text-white d-inline-flex align-items-center gap-2">
+                        <span id="wdQuoteTotal">{{ order.quote.total|default:0|intcomma }}</span>
+                        <img src="{% static 'core/svg/toman/toman-accent.svg' %}" alt="تومان" class="wd-toman-svg">
+                    </div>
+                </div>
+
+                {% if order.status == 'pending' %}
+                    <form method="post" action="{% url 'direct:subscription_cancel' order.pk %}" class="mt-4 pt-3 border-top border-secondary border-opacity-25" data-wd-confirm-title="لغو سفارش" data-wd-confirm="آیا از لغو این سفارش مطمئن هستید؟">
+                        {% csrf_token %}
+                        <button type="submit" class="wd-btn wd-btn-danger-soft w-100 justify-content-center">
+                            <i class="bi bi-x-circle"></i> انصراف و لغو سفارش
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'direct/js/subscriptions.js' %}?v=20261130" defer></script>
+{% endblock %}

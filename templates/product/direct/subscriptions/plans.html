@@ -1,0 +1,356 @@
+{% extends "product/direct/base.html" %}
+{% load static humanize jformat %}
+
+{% block title %}پلن‌ها و سازنده اشتراک وین دایرکت | WinJob{% endblock %}
+{% block description %}انتخاب هوشمند تعداد پیج‌های اقتصادی و حرفه‌ای و خرید اشتراک وین دایرکت{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/subscriptions.css' %}?v=20261204">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell">
+    <ol class="breadcrumb breadcrumb-light mb-3">
+        <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+        <li class="breadcrumb-item active" aria-current="page">پلن‌ها و تعرفه‌ها</li>
+    </ol>
+
+    <header class="wd-page-header wd-reveal">
+        <div class="d-flex align-items-center gap-3">
+            <div class="wd-header-icon"><i class="bi bi-stars"></i></div>
+            <div>
+                <h1 class="h4 text-white fw-bold mb-1">سازنده هوشمند اشتراک وین دایرکت</h1>
+                <p class="text-muted small mb-0">
+                    دسترسی کامل و نامحدود به تمام امکانات (پاسخ هوشمند، ویترین‌ساز و فرم‌ساز) بر اساس تعداد و دسته فالوور پیج‌ها
+                </p>
+            </div>
+        </div>
+        <a href="{% url 'direct:subscription' %}" class="wd-btn wd-btn-glass">
+            <i class="bi bi-credit-card-2-front"></i> وضعیت اشتراک من
+        </a>
+    </header>
+
+    {# هشدار جریمه معلق عدم تطابق فالوور #}
+    {% if pending_mismatch_penalty > 0 %}
+        <section class="alert alert-warning border-0 rounded-4 d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 wd-reveal">
+            <div class="small">
+                <i class="bi bi-exclamation-triangle-fill ms-1"></i>
+                <strong>عدم تطابق دسته فالوور پیج متصل‌شده:</strong>
+                پیج شما بیش از ۳۰٬۰۰۰ فالوور (دسته حرفه‌ای) دارد و برای حفظ کیفیت اتصال، موقتاً آزاد شد. با افزودن ظرفیت <strong>پیج حرفه‌ای</strong> در فرم زیر، مابه‌التفاوت اشتراک به‌همراه {{ pending_mismatch_penalty|intcomma }} تومان هزینه تغییر زیرساخت محاسبه و بلافاصله فعال می‌شود.
+            </div>
+        </section>
+    {% endif %}
+
+    {# نوار وضعیت اشتراک فعال #}
+    {% if active_paid_info %}
+        <section class="wd-active-sub-strip wd-reveal">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="wd-active-sub-icon"><i class="bi bi-patch-check-fill"></i></span>
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <span class="text-white fw-bold">اشتراک فعال شما: {{ active_paid_info.plan_name }}</span>
+                            <span class="wd-badge is-connected">{{ active_paid_info.remaining_days }} روز باقی‌مانده</span>
+                        </div>
+                        <p class="small text-muted mb-0">
+                            ظرفیت فعلی: <strong class="text-white">{{ active_paid_info.economy_pages }} پیج اقتصادی</strong> و
+                            <strong class="text-white">{{ active_paid_info.pro_pages }} پیج حرفه‌ای</strong>
+                            (اعتبار تا {{ active_paid_info.ends_at|jformat:"%Y/%m/%d" }}). می‌توانید همین‌جا پیج اضافه کنید یا دوره را تمدید نمایید.
+                        </p>
+                    </div>
+                </div>
+                <a href="{% url 'direct:subscription' %}" class="wd-btn wd-btn-glass">
+                    <i class="bi bi-clock-history"></i> جزئیات اشتراک
+                </a>
+            </div>
+        </section>
+    {% endif %}
+
+    {# بنر تست رایگان ۷ روزه #}
+    {% if trial_plan and trial_offer and not account.trial_used_at and not account.first_paid_at %}
+        <section class="wd-trial-banner wd-reveal">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div>
+                    <span class="wd-badge is-warning mb-2">
+                        <i class="bi bi-gift-fill"></i> دوره آزمایشی رایگان · {{ trial_days|default:7 }} روزه
+                    </span>
+                    <h2 class="h5 text-white fw-bold mb-1">۷ روز تست کاملاً رایگان تمام امکانات وین دایرکت</h2>
+                    <p class="text-muted small mb-0">
+                        بدون نیاز به کارت بانکی، یک پیج متصل کنید و پاسخ هوشمند، ویترین‌ساز و فرم‌ساز را واقعی امتحان کنید.
+                    </p>
+                </div>
+                <form method="post" action="{% url 'direct:trial_activate' trial_offer.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="wd-btn wd-btn-primary px-4 py-2">
+                        <i class="bi bi-rocket-takeoff-fill"></i> فعال‌سازی {{ trial_days|default:7 }} روز رایگان
+                    </button>
+                </form>
+            </div>
+        </section>
+    {% endif %}
+
+    {# راهنمای شفاف سیاست جدید قیمت‌گذاری #}
+    <section class="wd-policy-panel wd-reveal" data-wd-policy-box>
+        <button type="button" class="wd-policy-header" data-wd-policy-toggle aria-expanded="false">
+            <span class="d-flex align-items-center gap-3">
+                <span class="wd-policy-icon"><i class="bi bi-journal-check"></i></span>
+                <span class="text-end">
+                    <span class="d-block text-white fw-bold small">قوانین شفاف قیمت‌گذاری بر اساس فالوور، تخفیف چندپیجه و کد معرف</span>
+                    <span class="d-block text-muted small">نحوه محاسبه پلکانی پیج‌های اضافه (۱۰۰٪، ۸۰٪، ۶۵٪ و ۵۰٪)، تخفیف دوره‌ای و هدیه ۳ روزه کد معرف</span>
+                </span>
+            </span>
+            <span class="wd-policy-chevron"><i class="bi bi-chevron-down"></i></span>
+        </button>
+        <div class="wd-policy-body d-none" data-wd-policy-body>
+            <div class="wd-policy-grid">
+                <div class="wd-policy-item">
+                    <div class="wd-policy-item-title">
+                        <i class="bi bi-people-fill text-info"></i>
+                        <span>دسته‌بندی فالوور پیج‌ها</span>
+                    </div>
+                    <p class="small text-muted mb-0">
+                        پیج‌های تا <strong>۳۰٬۰۰۰ فالوور</strong> در دسته اقتصادی و پیج‌های از <strong>۳۰٬۰۰۱ فالوور به بالا</strong> در دسته حرفه‌ای محاسبه می‌شوند. اگر وسط دوره فالوور پیجتان بالا برود، تا پایان همان دوره بدون قطعی فعال می‌ماند.
+                    </p>
+                </div>
+                <div class="wd-policy-item">
+                    <div class="wd-policy-item-title">
+                        <i class="bi bi-percent text-warning"></i>
+                        <span>تخفیف پلکانی برای پیج‌های اضافه</span>
+                    </div>
+                    <p class="small text-muted mb-0">
+                        در هر دسته، پیج اول <strong>۱۰۰٪</strong>، پیج دوم <strong>۸۰٪</strong>، پیج سوم <strong>۶۵٪</strong> و پیج چهارم به بعد فقط <strong>۵۰٪</strong> قیمت پایه محاسبه می‌شود. می‌توانید هم‌زمان پیج‌های اقتصادی و حرفه‌ای را ترکیب کنید.
+                    </p>
+                </div>
+                <div class="wd-policy-item">
+                    <div class="wd-policy-item-title">
+                        <i class="bi bi-calendar2-check-fill text-success"></i>
+                        <span>تخفیف دوره‌های بلندمدت + ارتقای میان‌دوره</span>
+                    </div>
+                    <p class="small text-muted mb-0">
+                        اشتراک سه‌ماهه شامل <strong>۷٪ تخفیف</strong> و اشتراک یک‌ساله شامل <strong>۱۰٪ تخفیف</strong> روی کل سبد است. در میانه دوره نیز می‌توانید با پرداخت مابه‌التفاوت روزانه، پیج اضافه یا ارتقا دهید.
+                    </p>
+                </div>
+                <div class="wd-policy-item">
+                    <div class="wd-policy-item-title">
+                        <i class="bi bi-gift-fill text-danger"></i>
+                        <span>کد معرف = ۳ روز اشتراک رایگان</span>
+                    </div>
+                    <p class="small text-muted mb-0">
+                        با وارد کردن هر کد معرف معتبر در مرحله پرداخت، <strong>۳ روز اشتراک رایگان</strong> به شما هدیه داده می‌شود. از هر کد معرف یک‌بار می‌توانید استفاده کنید.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# سازنده سبد اشتراک پویا #}
+    <form method="post"
+          action="{% url 'direct:bundle_checkout' %}"
+          id="wdBundleBuilderForm"
+          data-pricing-config="{{ pricing_config_json }}">
+        {% csrf_token %}
+        <input type="hidden" name="economy_pages" id="wdInputEco" value="{{ default_eco }}">
+        <input type="hidden" name="pro_pages" id="wdInputPro" value="{{ default_pro }}">
+        <input type="hidden" name="duration_days" id="wdInputDuration" value="{{ default_duration }}">
+        <input type="hidden" name="kind" id="wdInputKind" value="purchase">
+
+        {# انتخاب مدت اشتراک #}
+        <div class="text-center mb-4 wd-reveal">
+            <div class="wd-billing-tabs" role="tablist">
+                <button type="button"
+                        class="wd-billing-tab {% if default_duration == 30 %}is-active{% endif %}"
+                        data-wd-duration="30">
+                    <i class="bi bi-calendar-month"></i> یک‌ماهه
+                </button>
+                <button type="button"
+                        class="wd-billing-tab {% if default_duration == 90 %}is-active{% endif %}"
+                        data-wd-duration="90">
+                    <i class="bi bi-calendar-range"></i> سه‌ماهه
+                    <span class="wd-tab-pill">۷٪ تخفیف</span>
+                </button>
+                <button type="button"
+                        class="wd-billing-tab {% if default_duration == 365 %}is-active{% endif %}"
+                        data-wd-duration="365">
+                    <i class="bi bi-calendar-heart"></i> یک‌ساله
+                    <span class="wd-tab-pill">۱۰٪ تخفیف</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="row g-4 align-items-start">
+            {# ستون چپ/راست: دو کارت انتخاب تعداد پیج اقتصادی و حرفه‌ای #}
+            <div class="col-lg-7">
+                <div class="row g-4">
+                    {# کارت پیج اقتصادی #}
+                    <div class="col-md-6 wd-reveal">
+                        <div class="wd-plan-card h-100">
+                            <div class="wd-plan-card-head">
+                                <h2 class="h5 text-white fw-bold mb-0">پیج اقتصادی</h2>
+                                <span class="wd-badge is-violet">تا ۳۰٬۰۰۰ فالوور</span>
+                            </div>
+                            <p class="wd-plan-desc">
+                                مناسب فروشگاه‌های در حال رشد و پیج‌های تا ۳۰ هزار فالوور با دسترسی کامل به تمام ابزارهای وین دایرکت.
+                            </p>
+
+                            <div class="wd-plan-price-box">
+                                <div class="wd-plan-price">
+                                    <span>{{ eco_1m.final_price|intcomma }}</span>
+                                    <img src="{% static 'core/svg/toman/toman-accent.svg' %}" alt="تومان" class="wd-toman-svg">
+                                </div>
+                                <div class="wd-plan-subtitle">پیج ۱: ۱۰۰٪ · پیج ۲: ۸۰٪ · پیج ۳: ۶۵٪ · پیج ۴+: ۵۰٪</div>
+                            </div>
+
+                            <ul class="wd-plan-features">
+                                <li><i class="bi bi-check-circle-fill text-success"></i><span>دسترسی نامحدود به پاسخ هوشمند (پست، استوری، دایرکت)</span></li>
+                                <li><i class="bi bi-check-circle-fill text-success"></i><span>ویترین‌ساز اسلایدی و فرم‌ساز مکالمه‌ای نامحدود</span></li>
+                                <li><i class="bi bi-check-circle-fill text-success"></i><span>دوره آموزشی رایگان راه‌اندازی و فروش</span></li>
+                            </ul>
+
+                            <div class="mt-auto">
+                                <div class="wd-tier-stepper" data-stepper="eco">
+                                    <button type="button" class="wd-stepper-btn" data-step-delta="-1" aria-label="کاهش پیج اقتصادی">
+                                        <i class="bi bi-dash-lg"></i>
+                                    </button>
+                                    <div class="wd-stepper-val">
+                                        <span class="wd-stepper-num" id="wdEcoCount">{{ default_eco }}</span>
+                                        <span class="wd-stepper-lbl">پیج اقتصادی</span>
+                                    </div>
+                                    <button type="button" class="wd-stepper-btn" data-step-delta="1" aria-label="افزایش پیج اقتصادی">
+                                        <i class="bi bi-plus-lg"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {# کارت پیج حرفه‌ای #}
+                    <div class="col-md-6 wd-reveal wd-delay-1">
+                        <div class="wd-plan-card is-featured h-100">
+                            <div class="wd-plan-card-head">
+                                <h2 class="h5 text-white fw-bold mb-0">پیج حرفه‌ای</h2>
+                                <span class="wd-badge is-rose"><i class="bi bi-fire"></i> بالای ۳۰٬۰۰۰ فالوور</span>
+                            </div>
+                            <p class="wd-plan-desc">
+                                مناسب پیج‌های پرترافیک، برندها و اینفلوئنسرهای بالای ۳۰٬۰۰۰ فالوور همراه با مشاوره اختصاصی.
+                            </p>
+
+                            <div class="wd-plan-price-box">
+                                <div class="wd-plan-price">
+                                    <span>{{ pro_1m.final_price|intcomma }}</span>
+                                    <img src="{% static 'core/svg/toman/toman-accent.svg' %}" alt="تومان" class="wd-toman-svg">
+                                </div>
+                                <div class="wd-plan-subtitle">پیج ۱: ۱۰۰٪ · پیج ۲: ۸۰٪ · پیج ۳: ۶۵٪ · پیج ۴+: ۵۰٪</div>
+                            </div>
+
+                            <ul class="wd-plan-features">
+                                <li><i class="bi bi-check-circle-fill text-success"></i><span>دسترسی نامحدود به تمام امکانات دایرکت، ویترین و فرم‌ساز</span></li>
+                                <li><i class="bi bi-check-circle-fill text-success"></i><span>دوره آموزشی رایگان پیشرفته</span></li>
+                                <li><i class="bi bi-check-circle-fill text-warning"></i><span><strong class="text-white">مشاوره اختصاصی</strong> چیدمان قیف فروش و اتوماسیون</span></li>
+                            </ul>
+
+                            <div class="mt-auto">
+                                <div class="wd-tier-stepper" data-stepper="pro">
+                                    <button type="button" class="wd-stepper-btn" data-step-delta="-1" aria-label="کاهش پیج حرفه‌ای">
+                                        <i class="bi bi-dash-lg"></i>
+                                    </button>
+                                    <div class="wd-stepper-val">
+                                        <span class="wd-stepper-num" id="wdProCount">{{ default_pro }}</span>
+                                        <span class="wd-stepper-lbl">پیج حرفه‌ای</span>
+                                    </div>
+                                    <button type="button" class="wd-stepper-btn" data-step-delta="1" aria-label="افزایش پیج حرفه‌ای">
+                                        <i class="bi bi-plus-lg"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {# ستون خلاصه زنده سبد اشتراک #}
+            <div class="col-lg-5 wd-reveal wd-delay-2">
+                <div class="wd-invoice-card">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                        <h2 class="h6 text-white fw-bold mb-0">
+                            <i class="bi bi-calculator-fill ms-1 text-warning"></i> خلاصه سبد اشتراک شما
+                        </h2>
+                        <span class="wd-badge is-violet" id="wdBundleDurationBadge">یک‌ماهه</span>
+                    </div>
+
+                    {# سوییچ حالت عملیات برای کاربران دارای اشتراک فعال وقتی تعداد پیج تغییر کند #}
+                    <div class="wd-plan-mode-switch mb-3 d-none" id="wdBundleModeSwitch" role="group">
+                        <button type="button" class="wd-plan-mode-btn is-active" data-wd-bundle-mode="upgrade">
+                            فقط افزودن / ارتقا
+                        </button>
+                        <button type="button" class="wd-plan-mode-btn" data-wd-bundle-mode="upgrade_renew">
+                            ارتقا + تمدید دوره
+                        </button>
+                    </div>
+
+                    <div class="wd-invoice-row">
+                        <span class="text-muted"><i class="bi bi-instagram ms-1"></i> سبد انتخابی</span>
+                        <span class="text-white fw-bold" id="wdSummaryPlanLabel">—</span>
+                    </div>
+                    <div class="wd-invoice-row" id="wdSummaryEcoRow">
+                        <span class="text-muted">ماهانه پیج‌های اقتصادی</span>
+                        <span class="text-white fw-semibold"><span id="wdSummaryEcoMonthly">0</span> تومان</span>
+                    </div>
+                    <div class="wd-invoice-row" id="wdSummaryProRow">
+                        <span class="text-muted">ماهانه پیج‌های حرفه‌ای</span>
+                        <span class="text-white fw-semibold"><span id="wdSummaryProMonthly">0</span> تومان</span>
+                    </div>
+                    <div class="wd-invoice-row text-success d-none" id="wdSummaryPeriodDiscRow">
+                        <span><i class="bi bi-tags-fill ms-1"></i> تخفیف دوره (<span id="wdSummaryDiscPct">0</span>٪)</span>
+                        <span class="fw-bold">- <span id="wdSummaryDiscAmt">0</span> تومان</span>
+                    </div>
+                    <div class="wd-invoice-row d-none" id="wdSummaryUpgradeRow">
+                        <span class="text-warning"><i class="bi bi-arrow-up-circle ms-1"></i> مابه‌التفاوت روزهای باقی‌مانده</span>
+                        <span class="text-white fw-semibold"><span id="wdSummaryUpgradeCost">0</span> تومان</span>
+                    </div>
+                    <div class="wd-invoice-row text-warning d-none" id="wdSummaryPenaltyRow">
+                        <span><i class="bi bi-shield-exclamation ms-1"></i> هزینه تغییر زیرساخت فالوور</span>
+                        <span class="fw-bold">+ <span id="wdSummaryPenaltyAmt">0</span> تومان</span>
+                    </div>
+
+                    <div class="wd-invoice-payable">
+                        <div>
+                            <div class="small text-muted" id="wdSummaryPayLabel">جمع سبد انتخابی</div>
+                            <div class="small text-success" id="wdSummaryDaysNote">فعال‌سازی آنی پس از پرداخت</div>
+                        </div>
+                        <div class="fs-4 fw-bold text-white d-inline-flex align-items-center gap-2">
+                            <span id="wdSummaryFinalPrice">0</span>
+                            <img src="{% static 'core/svg/toman/toman-accent.svg' %}" alt="تومان" class="wd-toman-svg">
+                        </div>
+                    </div>
+
+                    {# فیلد اختیاری کد معرف در صفحه پلن‌ها #}
+                    <div class="mt-3">
+                        <label for="wdPlanReferralInput" class="form-label small text-muted mb-1">
+                            <i class="bi bi-gift ms-1 text-warning"></i> کد معرف دارید؟ (+۳ روز اشتراک رایگان)
+                        </label>
+                        <input type="text"
+                               name="referral_code"
+                               id="wdPlanReferralInput"
+                               class="form-control form-control-sm"
+                               placeholder="اختیاری — مثلاً WD1024 یا کد بازاریاب">
+                    </div>
+
+                    <div class="alert alert-danger border-0 rounded-3 small mt-3 mb-0 d-none" id="wdBundleErrorBox"></div>
+
+                    <div class="d-grid mt-3">
+                        <button type="submit" class="wd-btn wd-btn-primary justify-content-center py-2" id="wdBundleSubmitBtn">
+                            <i class="bi bi-bag-check-fill"></i>
+                            <span id="wdBundleSubmitLabel">ادامه و مشاهده فاکتور پرداخت</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'direct/js/subscriptions.js' %}?v=20261204" defer></script>
+{% endblock %}

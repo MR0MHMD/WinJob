@@ -1,0 +1,34 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}جزئیات سفارش وین مارکت #{{ order.pk }}{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-bag-check-fill"></i> جزئیات سفارش وین مارکت #{{ order.pk }}</h1>
+        <div class="small text-white-50 mt-1">خریدار: {{ order.user.nickname|default:order.user.phone_number }} ({{ order.user.phone_number }}) • {{ order.created_at|jformat:"%Y/%m/%d %H:%M" }}</div>
+    </div>
+    <a href="{% url 'support:market_orders' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به سفارش‌ها</a>
+</div>
+
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-box-seam"></i> اقلام سفارش ({{ items|length }})</h2><span class="sp-badge is-info">{{ order.get_status_display }}</span></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>محصول</th><th>تامین‌کننده</th><th>قیمت واحد (تومان)</th></tr></thead>
+            <tbody>
+                {% for it in items %}
+                    <tr>
+                        <td class="fw-bold text-white">{{ it.product_title }}</td>
+                        <td class="text-white-50">{% if it.supplier %}{{ it.supplier.brand_name }}{% else %}—{% endif %}</td>
+                        <td class="fw-bold text-success">{{ it.unit_price|intcomma }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="3" class="text-center text-white-50 py-4">آیتمی ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

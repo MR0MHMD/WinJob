@@ -1,0 +1,43 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}داشبورد مدیریت وین مارکت{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-shop-window"></i> مرکز فرماندهی لاین وین مارکت</h1>
+        <p class="text-white-50 small mb-0 mt-1">مدیریت سفارش‌های فروشگاه، سفارش‌های مهمان، محصولات و تامین‌کنندگان</p>
+    </div>
+    <a href="{% url 'support:market_finance' %}" class="sp-btn is-primary"><i class="bi bi-cash-stack"></i> داشبورد مالی وین مارکت</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-emerald"><i class="bi bi-box-seam-fill"></i></span><div><div class="sp-kpi-lbl">محصولات فعال / کل</div><div class="sp-kpi-val">{{ active_products }} / {{ total_products }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-sky"><i class="bi bi-bag-check-fill"></i></span><div><div class="sp-kpi-lbl">سفارش‌های اعضا</div><div class="sp-kpi-val">{{ total_orders|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-gold"><i class="bi bi-person-plus"></i></span><div><div class="sp-kpi-lbl">سفارش مهمان / درخواست</div><div class="sp-kpi-val">{{ guest_orders_count }} / {{ support_requests_count }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-purple"><i class="bi bi-building"></i></span><div><div class="sp-kpi-lbl">تامین‌کنندگان فعال</div><div class="sp-kpi-val">{{ suppliers_count|intcomma }}</div></div></div></div></div>
+</div>
+
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-bag-check"></i> آخرین سفارش‌های وین مارکت</h2><a href="{% url 'support:market_orders' %}" class="text-warning small text-decoration-none">همه سفارش‌ها</a></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>#</th><th>کاربر</th><th>وضعیت</th><th>تاریخ ثبت</th><th>جزئیات</th></tr></thead>
+            <tbody>
+                {% for o in recent_orders %}
+                    <tr>
+                        <td class="font-monospace">#{{ o.pk }}</td>
+                        <td class="fw-bold text-white">{{ o.user.nickname|default:o.user.phone_number }}</td>
+                        <td><span class="sp-badge is-info">{{ o.get_status_display }}</span></td>
+                        <td class="small text-white-50">{{ o.created_at|jformat:"%Y/%m/%d %H:%M" }}</td>
+                        <td><a href="{% url 'support:market_order_detail' o.pk %}" class="sp-btn"><i class="bi bi-eye"></i> جزئیات</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-white-50 py-4">سفارشی ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

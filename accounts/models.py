@@ -236,16 +236,64 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
         return self.role in [self.Role.CEO, self.Role.DEVELOPER]
 
     @property
+    def is_winforward_partner(self):
+        """آیا شریک تجاری (بازاریاب اصلی) فعال وین فوروارد است؟ (آماده اتصال به مدل افیلیت وین فوروارد)"""
+        try:
+            ref = getattr(self, "winforward_referral_code", None)
+            return bool(ref and ref.is_active and getattr(ref, "role", None) == "partner")
+        except Exception:
+            return False
+
+    @property
+    def is_windirect_partner(self):
+        """آیا شریک تجاری (بازاریاب اصلی) فعال وین دایرکت است؟"""
+        try:
+            ref = getattr(self, "windirect_referral_code", None)
+            return bool(ref and ref.is_active and ref.role == "partner")
+        except Exception:
+            return False
+
+    @property
+    def is_windirect_affiliate(self):
+        """آیا شریک تجاری یا بازاریاب فعال وین دایرکت است؟"""
+        try:
+            ref = getattr(self, "windirect_referral_code", None)
+            return bool(ref and ref.is_active and ref.role in ("partner", "marketer"))
+        except Exception:
+            return False
+
+    @property
+    def can_withdraw_wallet(self):
+        """
+        دسترسی ثبت حساب بانکی و درخواست برداشت وجه از کیف پول:
+        فقط برای ناشران فعال، اعضای فعال تیم تولید محتوا، شرکای تجاری/بازاریابان فعال وین دایرکت،
+        فروشندگان/تأمین‌کنندگان وین مارکت و نقش‌های مدیریتی وینجاب.
+        """
+        if self.has_support_access:
+            return True
+        if hasattr(self, "influencer_profile") and getattr(self.influencer_profile, "is_active", False):
+            return True
+        if hasattr(self, "team_member") and getattr(self.team_member, "is_active", False):
+            return True
+        if self.can_supply:
+            return True
+        if self.is_windirect_affiliate:
+            return True
+        return False
+
+    @property
     def has_support_access(self):
-        """آیا به پنل پشتیبانی دسترسی داره؟"""
-        return self.role in [
+        """آیا به پنل مدیریت/پشتیبانی دسترسی دارد؟ (مدیران سازمانی + شریک تجاری وین دایرکت)"""
+        if self.role in [
             self.Role.CEO,
             self.Role.DEVELOPER,
             self.Role.CONTENT_MANAGER,
             self.Role.PUBLISH_MANAGER,
             self.Role.HUMAN_MEDIA_MANAGER,
             self.Role.REGIONAL_MANAGER,
-        ]
+        ]:
+            return True
+        return self.is_windirect_partner or self.is_winforward_partner
 
     # ==================== Validation ====================
     def clean(self):

@@ -1,0 +1,76 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}جزئیات پیج @{{ page.username }}{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div class="d-flex align-items-center gap-3">
+        {% if page.profile_picture %}
+            <img src="{{ page.profile_picture }}" alt="@{{ page.username }}" class="sp-avatar-lg" onerror="this.style.display='none'">
+        {% else %}
+            <span class="sp-avatar-fallback"><i class="bi bi-instagram"></i></span>
+        {% endif %}
+        <div>
+            <h1 class="sp-sec-title fs-4">@{{ page.username }}</h1>
+            <div class="small text-white-50 mt-1">مالک: {{ page.owner.nickname|default:page.owner.phone_number }} ({{ page.owner.phone_number }})</div>
+        </div>
+    </div>
+    <a href="{% url 'support:windirect_pages' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به پیج‌ها</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وضعیت اتصال</div><div class="mt-2"><span class="sp-badge {% if page.status == 'connected' %}is-success{% else %}is-danger{% endif %}"><span class="sp-badge-dot"></span>{{ page.get_status_display }}</span></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">فالوور / سطح</div><div class="sp-kpi-val mt-1">{{ page.followers_count|default:0|intcomma }}</div><div class="sp-kpi-sub">{{ page.get_follower_tier_display }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">انقضای توکن</div><div class="sp-kpi-val mt-1">{% if page.token_expires_at %}{{ page.token_expires_at|jformat:"%Y/%m/%d" }}{% else %}—{% endif %}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">قوانین ثبت‌شده</div><div class="sp-kpi-val mt-1">{{ automations|length }} قانون</div></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-lightning-charge"></i> قوانین این پیج</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>نام قانون</th><th>اجرا</th><th>وضعیت</th><th></th></tr></thead>
+                    <tbody>
+                        {% for a in automations %}
+                            <tr>
+                                <td class="fw-bold text-white">{{ a.name|truncatechars:26 }}</td>
+                                <td>{{ a.exec_count|intcomma }}</td>
+                                <td><span class="sp-badge {% if a.is_active %}is-success{% else %}is-muted{% endif %}">{% if a.is_active %}فعال{% else %}غیرفعال{% endif %}</span></td>
+                                <td><a href="{% url 'support:windirect_automation_detail' a.pk %}" class="sp-btn"><i class="bi bi-eye"></i></a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4" class="text-center text-white-50 py-4">قانونی ثبت نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-activity"></i> ۳۰ اجرای اخیر این پیج</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>قانون</th><th>وضعیت</th><th>خلاصه</th><th>زمان</th><th></th></tr></thead>
+                    <tbody>
+                        {% for ex in executions %}
+                            <tr>
+                                <td>{{ ex.automation.name|truncatechars:22 }}</td>
+                                <td><span class="sp-badge {% if ex.status == 'sent' %}is-success{% elif ex.status == 'failed' %}is-danger{% else %}is-muted{% endif %}">{{ ex.get_status_display }}</span></td>
+                                <td class="small text-white-50">{{ ex.summary_text|truncatechars:42 }}</td>
+                                <td class="small text-white-50">{{ ex.created_at|jformat:"%m/%d %H:%M" }}</td>
+                                <td><a href="{% url 'support:windirect_execution_detail' ex.pk %}" class="sp-btn"><i class="bi bi-code-square"></i></a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5" class="text-center text-white-50 py-4">اجرایی ثبت نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

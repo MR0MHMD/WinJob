@@ -23,7 +23,7 @@ TOKEN_TOMAN_RATE: int = 50  # معادل نمایشی هر توکن در گزا�
 
 # ==================== پیش‌فرض‌های هوش مصنوعی وین‌فوروارد (گیت‌وی چابکان) ====================
 DEFAULT_WINFORWARD_AI_ENDPOINT: str = "https://ai.chabokan.net/v1/chat/completions"
-DEFAULT_WINFORWARD_AI_MODEL: str = "deepseek/deepseek-v3.2"
+DEFAULT_WINFORWARD_AI_MODEL: str = "baidu/ernie-5.5-flash-preview:free"
 DEFAULT_WINFORWARD_AI_TIMEOUT: int = 60
 
 

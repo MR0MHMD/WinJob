@@ -1,0 +1,376 @@
+{% extends "product/direct/base.html" %}
+{% load static %}
+
+{% block title %}{% if editing %}ویرایش فرم هوشمند{% else %}ساخت فرم هوشمند{% endif %} | وین دایرکت{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/forms.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb breadcrumb-light mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'direct:asset_list' 'forms' %}">فرم‌های هوشمند</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{% if editing %}ویرایش فرم{% else %}ساخت فرم جدید{% endif %}</li>
+        </ol>
+    </nav>
+
+    <header class="wd-page-header wd-reveal">
+        <div class="wd-page-header-main">
+            <span class="wd-header-icon"><i class="bi bi-chat-square-text"></i></span>
+            <div>
+                <h1 class="wd-page-title">{% if editing %}ویرایش فرم هوشمند{% else %}استودیوی فرم‌ساز مکالمه‌ای{% endif %}</h1>
+                <p class="wd-page-subtitle">سؤال‌های فرم را به ترتیب بچینید؛ هنگام شروع فرم یک پیام راهنما همراه با دکمه انصراف ارسال می‌شود و سپس سؤال‌ها یکی‌یکی پرسیده می‌شوند.</p>
+            </div>
+        </div>
+        <div class="wd-header-actions">
+            {% if editing and form_obj %}
+            <a href="{% url 'direct:submissions' form_obj.pk %}" class="btn btn-wd-ghost">
+                <i class="bi bi-inbox me-1"></i> مشاهده پاسخ‌ها
+            </a>
+            {% endif %}
+            <a href="{% url 'direct:asset_list' 'forms' %}" class="btn btn-wd-ghost">
+                <i class="bi bi-arrow-right me-1"></i> بازگشت به لیست
+            </a>
+        </div>
+    </header>
+    {% include "product/direct/partials/guide_box.html" with guide_key="form_editor" guide_title="راهنمای تنظیمات هوشمند فرم" guide_summary="تفاوت ذخیره ناقص، سیاست تکرار و مهلت نشست" step1_title="فقط پاسخ‌های تکمیل‌شده (پیشنهادی)" step1_text="با خاموش بودن ذخیره ناقص‌ها، جواب‌های نیمه‌کاره دیتابیس و اکسل شما را شلوغ نمی‌کنند." step2_title="کنترل تکمیل مجدد" step2_text="انتخاب کنید ثبت دوباره هر کاربر رکورد جدید بسازد، رکورد قبلی را ویرایش کند یا مسدود شود." step3_title="مهلت انقضای نشست" step3_text="اگر کاربری وسط فرم رها کند، پس از این زمان نشست خودکار بسته می‌شود تا در فرم گیر نکند." %}
+
+
+    {% if error_message %}
+    <div class="alert alert-danger d-flex align-items-center gap-2 mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>{{ error_message }}</span>
+    </div>
+    {% endif %}
+
+    {% if not connections %}
+    <div class="wd-empty-state wd-reveal">
+        <div class="wd-empty-icon"><i class="bi bi-instagram"></i></div>
+        <h3>هیچ پیج متصلی یافت نشد</h3>
+        <p>برای ساخت فرم هوشمند ابتدا حداقل یک پیج اینستاگرام را متصل کنید.</p>
+        <a href="{% url 'direct:connections' %}" class="btn btn-wd-primary">
+            <i class="bi bi-plug me-1"></i> اتصال پیج اینستاگرام
+        </a>
+    </div>
+    {% else %}
+    <form method="post" id="wdFormBuilder" data-max-questions="{{ max_questions }}" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="questions_json" id="wdFmQuestionsJson">
+        <input type="hidden" name="connection" id="wdFmConnection" value="{% if single_connection %}{{ single_connection.pk }}{% else %}{{ selected_conn_id|default:'' }}{% endif %}">
+
+        <div class="wd-studio-grid">
+            <!-- Editor Main Column -->
+            <div class="wd-studio-main">
+                <!-- Basic Settings -->
+                <section class="wd-panel wd-reveal">
+                    <div class="wd-panel-head">
+                        <div class="wd-panel-title">
+                            <i class="bi bi-sliders"></i>
+                            <span>تنظیمات پایه فرم</span>
+                        </div>
+                        {% if single_connection %}
+                        <span class="wd-selected-page-pill">
+                            <i class="bi bi-instagram"></i>
+                            <span>@{{ single_connection.username }}</span>
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-12 {% if not single_connection %}col-md-7{% else %}col-md-8{% endif %}">
+                            <label for="wdFmName" class="form-label">نام فرم <span class="text-danger">*</span></label>
+                            <input type="text" id="wdFmName" name="name" value="{{ name_val }}" class="form-control" maxlength="120" placeholder="مثلاً: فرم مشاوره رایگان، فرم ثبت سفارش" required>
+                        </div>
+
+                        {% if not single_connection %}
+                        <div class="col-12 col-md-5">
+                            <label class="form-label">پیج اینستاگرام <span class="text-danger">*</span></label>
+                            <div class="wd-page-picker-trigger">
+                                <div class="wd-page-picked-box d-none" id="wdFmPickedBox">
+                                    <div class="wd-page-picked-info">
+                                        <span class="wd-page-avatar" id="wdFmPickedAvatar"><i class="bi bi-instagram"></i></span>
+                                        <div>
+                                            <div class="wd-page-picked-name" id="wdFmPickedName">—</div>
+                                            <div class="wd-page-picked-sub">پیج متصل انتخاب‌شده</div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-wd-ghost btn-sm" data-bs-toggle="modal" data-bs-target="#wdFmPagePickerModal">
+                                        تغییر پیج
+                                    </button>
+                                </div>
+                                <button type="button" class="btn btn-wd-outline-picker w-100" id="wdFmPickPageBtn" data-bs-toggle="modal" data-bs-target="#wdFmPagePickerModal">
+                                    <i class="bi bi-instagram me-2"></i> انتخاب پیج اینستاگرام
+                                </button>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <div class="col-12 {% if single_connection %}col-md-4{% else %}col-md-5{% endif %}">
+                            <label for="wdFmCancel" class="form-label">کلمه انصراف از فرم</label>
+                            <input type="text" id="wdFmCancel" name="cancel_keyword" value="{{ cancel_val }}" class="form-control" maxlength="50" placeholder="لغو">
+                            <div class="form-text">اگر کاربر این کلمه را ارسال کند یا روی دکمه انصراف بزند، فرم متوقف می‌شود.</div>
+                        </div>
+
+                        <div class="col-12 {% if single_connection %}col-12{% else %}col-md-7{% endif %}">
+                            <label for="wdFmCompletion" class="form-label">پیام پایان فرم <span class="text-danger">*</span></label>
+                            <textarea id="wdFmCompletion" name="completion_text" rows="2" class="form-control" maxlength="1000" placeholder="پاسخ‌های شما با موفقیت ثبت شد..." required>{{ completion_val }}</textarea>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Record & Submission Settings (Redesigned) -->
+                <section class="wd-panel wd-fm-records-panel wd-reveal">
+                    <div class="wd-panel-head">
+                        <div class="wd-panel-title">
+                            <i class="bi bi-database-gear"></i>
+                            <span>تنظیمات ثبت و مدیریت پاسخ‌ها</span>
+                        </div>
+                        <span class="wd-fm-mode-badge {% if save_incomplete_val %}is-live{% else %}is-clean{% endif %}" id="wdFmStorageBadge">
+                            <i class="bi {% if save_incomplete_val %}bi-lightning-charge-fill{% else %}bi-check-circle-fill{% endif %}"></i>
+                            <span id="wdFmStorageBadgeText">{% if save_incomplete_val %}ذخیره لحظه‌ای (شامل ناقص‌ها){% else %}فقط پاسخ‌های تکمیل‌شده{% endif %}</span>
+                        </span>
+                    </div>
+
+                    <div class="wd-fm-settings-stack">
+                        <!-- 1. Save Incomplete Toggle Card -->
+                        <label class="wd-fm-toggle-card {% if save_incomplete_val %}is-checked{% endif %}" for="wdFmSaveIncomplete" id="wdFmSaveIncompleteCard">
+                            <span class="wd-fm-setting-ico">
+                                <i class="bi bi-inboxes"></i>
+                            </span>
+                            <span class="wd-fm-toggle-copy">
+                                <span class="wd-fm-toggle-title">ذخیره پاسخ‌نامه‌های ناقص و نیمه‌کاره</span>
+                                <span class="wd-fm-toggle-desc">
+                                    وقتی خاموش باشد (پیشنهادی)، جواب‌های میانی در حافظه موقت می‌مانند و فقط پس از تکمیل کامل فرم در دیتابیس و اکسل ثبت می‌شوند.
+                                </span>
+                            </span>
+                            <span class="form-check form-switch wd-fm-switch-wrap">
+                                <input class="form-check-input" type="checkbox" role="switch" id="wdFmSaveIncomplete" name="save_incomplete" {% if save_incomplete_val %}checked{% endif %}>
+                            </span>
+                        </label>
+
+                        <!-- 2. Duplicate Submission Policy Cards -->
+                        <div class="wd-fm-setting-block">
+                            <div class="wd-fm-block-label">
+                                <i class="bi bi-person-check"></i>
+                                <span>رفتار هنگام تکمیل مجدد توسط همان کاربر</span>
+                            </div>
+                            <div class="wd-fm-policy-grid" id="wdFmPolicyGrid">
+                                <label class="wd-fm-policy-card {% if duplicate_policy_val == 'new_record' %}is-active{% endif %}" data-policy-card="new_record">
+                                    <input type="radio" name="duplicate_policy" value="new_record" class="wd-fm-radio-input" {% if duplicate_policy_val == 'new_record' %}checked{% endif %}>
+                                    <span class="wd-fm-policy-head">
+                                        <span class="wd-fm-policy-ico"><i class="bi bi-plus-circle"></i></span>
+                                        <i class="bi bi-check-circle-fill wd-fm-policy-check"></i>
+                                    </span>
+                                    <strong class="wd-fm-policy-title">ثبت رکورد جدید</strong>
+                                    <small class="wd-fm-policy-desc">هر بار پر کردن فرم، یک ردیف مجزا ثبت می‌شود.</small>
+                                </label>
+
+                                <label class="wd-fm-policy-card {% if duplicate_policy_val == 'overwrite' %}is-active{% endif %}" data-policy-card="overwrite">
+                                    <input type="radio" name="duplicate_policy" value="overwrite" class="wd-fm-radio-input" {% if duplicate_policy_val == 'overwrite' %}checked{% endif %}>
+                                    <span class="wd-fm-policy-head">
+                                        <span class="wd-fm-policy-ico"><i class="bi bi-arrow-repeat"></i></span>
+                                        <i class="bi bi-check-circle-fill wd-fm-policy-check"></i>
+                                    </span>
+                                    <strong class="wd-fm-policy-title">ویرایش رکورد قبلی</strong>
+                                    <small class="wd-fm-policy-desc">پاسخ جدید جایگزین آخرین ثبت همان کاربر می‌شود.</small>
+                                </label>
+
+                                <label class="wd-fm-policy-card {% if duplicate_policy_val == 'block' %}is-active{% endif %}" data-policy-card="block">
+                                    <input type="radio" name="duplicate_policy" value="block" class="wd-fm-radio-input" {% if duplicate_policy_val == 'block' %}checked{% endif %}>
+                                    <span class="wd-fm-policy-head">
+                                        <span class="wd-fm-policy-ico"><i class="bi bi-shield-lock"></i></span>
+                                        <i class="bi bi-check-circle-fill wd-fm-policy-check"></i>
+                                    </span>
+                                    <strong class="wd-fm-policy-title">جلوگیری از تکرار</strong>
+                                    <small class="wd-fm-policy-desc">هر کاربر فقط یک‌بار مجاز به تکمیل فرم است.</small>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Conditional Block Message -->
+                        <div class="wd-fm-block-msg-box {% if duplicate_policy_val != 'block' %}d-none{% endif %}" id="wdFmAlreadySubmittedWrap">
+                            <label for="wdFmAlreadySubmitted" class="form-label d-flex align-items-center gap-2">
+                                <i class="bi bi-chat-left-quote text-warning"></i>
+                                <span>پیام نمایش‌داده‌شده در صورت تکرار غیرمجاز</span>
+                            </label>
+                            <input type="text" id="wdFmAlreadySubmitted" name="already_submitted_text" value="{{ already_submitted_val }}" class="form-control" maxlength="500" placeholder="شما قبلاً این فرم را تکمیل کرده‌اید.">
+                            <div class="form-text">اگر کاربر قبلاً این فرم را تکمیل کرده باشد و دوباره آن را شروع کند، این پیام ارسال می‌شود.</div>
+                        </div>
+
+                        <!-- 3. Session Timeout Pill Selector -->
+                        <div class="wd-fm-setting-block">
+                            <div class="wd-fm-block-label-row">
+                                <div class="wd-fm-block-label">
+                                    <i class="bi bi-hourglass-split"></i>
+                                    <span>مهلت تکمیل فرم (انقضای نشست)</span>
+                                </div>
+                                <span class="wd-fm-block-sub">اگر کاربر فرم را نیمه‌کاره رها کند، پس از این مدت بسته می‌شود</span>
+                            </div>
+                            <div class="wd-fm-timeout-pills" id="wdFmTimeoutPills">
+                                {% for minutes, label in timeout_choices %}
+                                <label class="wd-fm-timeout-pill {% if session_timeout_val == minutes %}is-active{% endif %}">
+                                    <input type="radio" name="session_timeout_minutes" value="{{ minutes }}" class="wd-fm-radio-input" {% if session_timeout_val == minutes %}checked{% endif %}>
+                                    <span>{{ label }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Questions List -->
+                <section class="wd-panel wd-reveal">
+                    <div class="wd-panel-head">
+                        <div class="wd-panel-title">
+                            <i class="bi bi-list-ol"></i>
+                            <span>سؤال‌های فرم</span>
+                            <span class="wd-count-chip" id="wdFmCountBadge">۰ / {{ max_questions }}</span>
+                        </div>
+                        <button type="button" class="btn btn-wd-primary btn-sm" id="wdFmAddBtn">
+                            <i class="bi bi-plus-lg me-1"></i> افزودن سؤال جدید
+                        </button>
+                    </div>
+
+                    <p class="wd-panel-hint">
+                        <i class="bi bi-info-circle me-1"></i>
+                        ابتدا یک پیام راهنمای کوتاه همراه با دکمه «انصراف از فرم» برای کاربر ارسال می‌شود و سپس سؤال‌ها بدون تکرار دکمه یکی‌یکی پرسیده می‌شوند.
+                    </p>
+
+                    <div id="wdFmQuestionsList" class="wd-fm-q-list"></div>
+
+                    <div id="wdFmEmptyQuestions" class="wd-fm-empty-box">
+                        <i class="bi bi-patch-question"></i>
+                        <h4>هنوز سؤالی اضافه نشده است</h4>
+                        <p>اولین سؤال فرم (مثلاً «نام و نام خانوادگی شما؟») را اضافه کنید.</p>
+                        <button type="button" class="btn btn-wd-primary btn-sm" id="wdFmAddFirstBtn">
+                            <i class="bi bi-plus-lg me-1"></i> افزودن اولین سؤال
+                        </button>
+                    </div>
+                </section>
+
+                <div class="wd-studio-submit-bar wd-reveal">
+                    <a href="{% url 'direct:asset_list' 'forms' %}" class="btn btn-wd-ghost">انصراف</a>
+                    <button type="submit" class="btn btn-wd-primary btn-lg">
+                        <i class="bi bi-check2-circle me-1"></i>
+                        {% if editing %}ذخیره تغییرات فرم{% else %}ساخت و ذخیره فرم{% endif %}
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sticky Live Chat Preview -->
+            <aside class="wd-studio-preview wd-reveal">
+                <div class="wd-phone-frame">
+                    <div class="wd-phone-notch"></div>
+                    <div class="wd-phone-header">
+                        <span class="wd-phone-avatar" id="wdFmPreviewAvatar"><i class="bi bi-instagram"></i></span>
+                        <div class="wd-phone-peer">
+                            <strong id="wdFmPreviewUsername">{% if single_connection %}{{ single_connection.username }}{% else %}instagram_page{% endif %}</strong>
+                            <span>پیش‌نمایش مکالمه فرم</span>
+                        </div>
+                        <i class="bi bi-telephone wd-phone-hdr-ico"></i>
+                    </div>
+                    <div class="wd-phone-body" id="wdFmPreviewBody"></div>
+                    <div class="wd-phone-footer">
+                        <span class="wd-phone-input-fake">پاسخ کاربر...</span>
+                        <i class="bi bi-mic"></i>
+                        <i class="bi bi-image"></i>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </form>
+    {% endif %}
+</div>
+
+<script id="wdFmExistingQuestions" type="application/json">{{ existing_questions_json|safe }}</script>
+<script id="wdFmConnectionsMeta" type="application/json">{{ connections_meta_json|safe }}</script>
+{% endblock %}
+
+{% block modals %}
+{% if connections and not single_connection %}
+<!-- Visual Page Picker Modal -->
+<div class="modal fade wd-modal" id="wdFmPagePickerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-instagram me-2"></i>انتخاب پیج اینستاگرام</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+                <p class="wd-modal-lead">این فرم برای کدام پیج اینستاگرام ساخته شود؟</p>
+                <div class="wd-page-cards-grid">
+                    {% for conn in connections %}
+                    <button type="button" class="wd-page-choice-card" data-pick-conn="{{ conn.pk }}">
+                        <span class="wd-page-choice-avatar">
+                            {% if conn.profile_picture %}
+                            <img src="{{ conn.profile_picture.url }}" alt="{{ conn.username }}">
+                            {% else %}
+                            <i class="bi bi-instagram"></i>
+                            {% endif %}
+                        </span>
+                        <span class="wd-page-choice-meta">
+                            <strong>@{{ conn.username }}</strong>
+                            <small><i class="bi bi-check-circle-fill text-success me-1"></i>متصل و آماده</small>
+                        </span>
+                        <i class="bi bi-check-circle-fill wd-page-choice-check"></i>
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Redesigned Question Editor Modal -->
+<div class="modal fade wd-modal" id="wdFmQuestionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="wdFmModalTitle"><i class="bi bi-patch-question me-2"></i>افزودن سؤال جدید</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger d-none mb-3" id="wdFmModalError"></div>
+
+                <div class="mb-3">
+                    <label for="wdFmQPrompt" class="form-label d-flex justify-content-between">
+                        <span>متن سؤال <span class="text-danger">*</span></span>
+                        <span class="wd-char-counter" id="wdFmPromptCount">0 / 500</span>
+                    </label>
+                    <textarea id="wdFmQPrompt" rows="3" class="form-control" maxlength="500" placeholder="مثلاً: لطفاً شماره تماس خود را وارد کنید تا همکاران ما با شما تماس بگیرند."></textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label for="wdFmQKind" class="form-label">نوع پاسخ مورد انتظار</label>
+                    <select id="wdFmQKind" class="form-select">
+                        {% for val, label in question_kinds %}
+                        <option value="{{ val }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text">اگر «شماره تماس»، «ایمیل» یا «عدد» انتخاب کنید، وین دایرکت صحت ورودی کاربر را خودکار بررسی می‌کند.</div>
+                </div>
+
+                <div class="mb-2 d-none" id="wdFmOptionsWrap">
+                    <label for="wdFmQOptions" class="form-label">گزینه‌های انتخابی <span class="text-danger">*</span></label>
+                    <textarea id="wdFmQOptions" rows="4" class="form-control" placeholder="هر گزینه را در یک خط جدید بنویسید (بین ۲ تا ۱۰ گزینه)&#10;مشاوره فروش&#10;پشتیبانی فنی&#10;همکاری"></textarea>
+                    <div class="form-text">بین ۲ تا ۱۰ گزینه وارد کنید؛ هر گزینه در یک خط مجزا.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-wd-ghost" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" class="btn btn-wd-primary" id="wdFmModalSaveBtn">
+                    <i class="bi bi-check2 me-1"></i> ثبت سؤال
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'direct/js/forms.js' %}"></script>
+{% endblock %}

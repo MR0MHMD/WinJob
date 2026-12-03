@@ -182,6 +182,116 @@
                 grid-template-columns: 1fr;
             }
         }
+
+        /* WinDirect Subscription Card Polish (Scoped) */
+        .wd-inv-hero {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 1.15rem 1.25rem;
+            border-radius: 16px;
+            background: linear-gradient(135deg, rgba(245, 159, 91, 0.12), rgba(232, 93, 140, 0.14), rgba(124, 92, 255, 0.16));
+            border: 1px solid rgba(232, 93, 140, 0.34);
+            margin-bottom: 1.1rem;
+        }
+        .wd-inv-hero-main {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+        }
+        .wd-inv-hero-ico {
+            width: 50px;
+            height: 50px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #f59f5b, #e85d8c, #7c5cff);
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            flex-shrink: 0;
+            box-shadow: 0 10px 24px -8px rgba(232, 93, 140, 0.55);
+        }
+        .wd-inv-hero-title {
+            font-size: 1.08rem;
+            font-weight: 800;
+            color: #fff;
+            margin: 0 0 0.25rem;
+        }
+        .wd-inv-hero-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+        }
+        .wd-inv-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.32rem;
+            padding: 0.22rem 0.68rem;
+            border-radius: 999px;
+            background: rgba(15, 12, 28, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #e2e8f0;
+            font-size: 0.76rem;
+            font-weight: 600;
+        }
+        .wd-inv-features-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.65rem;
+            margin-bottom: 1.1rem;
+        }
+        .wd-inv-feat {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            padding: 0.65rem 0.85rem;
+            border-radius: 12px;
+            background: rgba(16, 185, 129, 0.08);
+            border: 1px solid rgba(16, 185, 129, 0.24);
+            color: #ecfdf5;
+            font-size: 0.84rem;
+            font-weight: 600;
+        }
+        .wd-inv-feat i {
+            color: #34d399;
+            font-size: 1rem;
+        }
+        .wd-inv-feat.is-disabled {
+            background: rgba(255, 255, 255, 0.025);
+            border-color: rgba(255, 255, 255, 0.07);
+            color: #64748b;
+            text-decoration: line-through;
+        }
+        .wd-inv-feat.is-disabled i {
+            color: #64748b;
+        }
+        .wd-inv-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 0.65rem;
+        }
+        .wd-inv-meta-box {
+            padding: 0.7rem 0.85rem;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .wd-inv-meta-lbl {
+            font-size: 0.73rem;
+            color: #94a3b8;
+            margin-bottom: 0.2rem;
+        }
+        .wd-inv-meta-val {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #fff;
+        }
+        @media (max-width: 575.98px) {
+            .wd-inv-features-grid { grid-template-columns: 1fr; }
+        }
     </style>
 {% endblock %}
 
@@ -320,75 +430,124 @@
                         </div>
                     </div>
 
-                {% elif invoice.type == 'windirect' %}
+                {% elif invoice.type == 'windirect' and invoice.subscription_order %}
                     <!-- ===== اطلاعات اشتراک وین دایرکت ===== -->
                     <div class="info-card mb-4">
-                        <div class="info-title">
-                            <i class="fi-gift text-warning"></i>
-                            اطلاعات اشتراک
+                        <div class="info-title d-flex align-items-center justify-content-between">
+                            <span>
+                                <i class="bi bi-chat-dots-fill text-warning me-2"></i>
+                                اطلاعات اشتراک وین دایرکت
+                            </span>
+                            <a href="{% if invoice.subscription_order.status == 'pending' %}{% url 'direct:subscription_checkout' invoice.subscription_order.pk %}{% else %}{% url 'direct:subscription' %}{% endif %}"
+                               class="btn btn-sm btn-outline-light rounded-pill px-3">
+                                {% if invoice.subscription_order.status == 'pending' %}
+                                    <i class="bi bi-credit-card me-1"></i> ادامه پرداخت
+                                {% else %}
+                                    <i class="bi bi-gem me-1"></i> مدیریت اشتراک
+                                {% endif %}
+                            </a>
                         </div>
 
-                        {% with order=invoice.subscription_order quote=order.quote %}
-                            <div class="wd-plan-summary">
-                                <div class="wd-plan-summary-icon">
-                                    {% if quote.capabilities.level >= 2 %}
-                                        <i class="bi bi-gem"></i>
-                                    {% else %}
-                                        <i class="bi bi-rocket"></i>
-                                    {% endif %}
-                                </div>
-                                <div class="wd-plan-summary-content">
-                                    <h3 class="wd-plan-summary-name">{{ quote.plan_name }}</h3>
-                                    <p class="wd-plan-summary-meta">
-                                        {{ order.offer.get_duration_days_display }} ·
-                                        سقف <strong>{{ quote.capabilities.max_pages }}</strong> پیج ·
-                                        {{ order.get_kind_display }}
-                                    </p>
+                        {% with order=invoice.subscription_order quote=invoice.subscription_order.quote %}
+                            <div class="wd-inv-hero">
+                                <div class="wd-inv-hero-main">
+                                    <span class="wd-inv-hero-ico">
+                                        {% if quote.capabilities.level >= 2 %}
+                                            <i class="bi bi-gem"></i>
+                                        {% else %}
+                                            <i class="bi bi-rocket-takeoff-fill"></i>
+                                        {% endif %}
+                                    </span>
+                                    <div>
+                                        <h3 class="wd-inv-hero-title">پلن {{ quote.plan_name }}</h3>
+                                        <div class="wd-inv-hero-pills">
+                                            <span class="wd-inv-pill"><i class="bi bi-calendar3"></i> {{ order.offer.get_duration_days_display }}</span>
+                                            <span class="wd-inv-pill"><i class="bi bi-instagram"></i> تا {{ quote.capabilities.max_pages }} پیج</span>
+                                            <span class="wd-inv-pill"><i class="bi bi-tag"></i> {{ order.get_kind_display }}</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 
-                            <div class="wd-features-list">
-                                <div class="wd-feature-row {% if not quote.capabilities.smart_comments %}is-disabled{% endif %}">
+                            <div class="wd-inv-features-grid">
+                                <div class="wd-inv-feat {% if not quote.capabilities.smart_comments %}is-disabled{% endif %}">
                                     <i class="bi bi-{% if quote.capabilities.smart_comments %}check-circle-fill{% else %}x-circle{% endif %}"></i>
-                                    کامنت هوشمند
+                                    <span>پاسخ هوشمند کامنت و استوری</span>
                                 </div>
-                                <div class="wd-feature-row {% if not quote.capabilities.smart_direct %}is-disabled{% endif %}">
+                                <div class="wd-inv-feat {% if not quote.capabilities.smart_direct %}is-disabled{% endif %}">
                                     <i class="bi bi-{% if quote.capabilities.smart_direct %}check-circle-fill{% else %}x-circle{% endif %}"></i>
-                                    دایرکت هوشمند
+                                    <span>پاسخ هوشمند دایرکت</span>
                                 </div>
-                                <div class="wd-feature-row {% if not quote.capabilities.showcases %}is-disabled{% endif %}">
+                                <div class="wd-inv-feat {% if not quote.capabilities.showcases %}is-disabled{% endif %}">
                                     <i class="bi bi-{% if quote.capabilities.showcases %}check-circle-fill{% else %}x-circle{% endif %}"></i>
-                                    ویترین‌ساز
+                                    <span>ویترین‌ساز اسلایدی</span>
                                 </div>
-                                <div class="wd-feature-row {% if not quote.capabilities.forms %}is-disabled{% endif %}">
+                                <div class="wd-inv-feat {% if not quote.capabilities.forms %}is-disabled{% endif %}">
                                     <i class="bi bi-{% if quote.capabilities.forms %}check-circle-fill{% else %}x-circle{% endif %}"></i>
-                                    فرم‌ساز
+                                    <span>فرم‌ساز مکالمه‌ای</span>
                                 </div>
                             </div>
 
-                            <div class="row g-3 mt-3">
-                                <div class="col-sm-6">
-                                    <div class="text-secondary small">شناسه سفارش</div>
-                                    <div class="info-value">
-                                        <a href="{% url 'windirect:subscription_order' order.pk %}">
-                                            #{{ order.pk }}
-                                            <i class="fi-external-link ms-1" style="font-size:0.7rem;"></i>
-                                        </a>
-                                    </div>
+                            {% if windirect_items %}
+                                <div class="table-responsive rounded-3 border border-secondary border-opacity-25 mb-3">
+                                    <table class="table table-dark table-sm align-middle mb-0">
+                                        <thead>
+                                            <tr class="text-muted small">
+                                                <th class="py-2 px-3">#</th>
+                                                <th class="py-2 px-3">شرح ردیف</th>
+                                                <th class="py-2 px-3">قیمت پایه</th>
+                                                <th class="py-2 px-3">تخفیف</th>
+                                                <th class="py-2 px-3">پس از تخفیف</th>
+                                                <th class="py-2 px-3">جمع کل</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for item in windirect_items %}
+                                                <tr>
+                                                    <td class="px-3 text-muted">{{ item.row_num }}</td>
+                                                    <td class="px-3">
+                                                        <div class="fw-semibold text-white">{{ item.title }}</div>
+                                                        {% if item.subtitle %}
+                                                            <div class="small text-muted">{{ item.subtitle }}</div>
+                                                        {% endif %}
+                                                    </td>
+                                                    <td class="px-3 text-light">{{ item.base_toman|intcomma }} تومان</td>
+                                                    <td class="px-3">
+                                                        {% if item.discount_toman > 0 %}
+                                                            <span class="text-success fw-semibold">-{{ item.discount_toman|intcomma }} تومان</span>
+                                                        {% else %}
+                                                            <span class="text-muted">۰</span>
+                                                        {% endif %}
+                                                    </td>
+                                                    <td class="px-3 text-white fw-semibold">{{ item.after_discount_toman|intcomma }} تومان</td>
+                                                    <td class="px-3 text-white fw-bold">{{ item.total_toman|intcomma }} تومان</td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
                                 </div>
-                                <div class="col-sm-6">
-                                    <div class="text-secondary small">وضعیت سفارش</div>
-                                    <div class="info-value">
-                                        <span class="badge bg-secondary bg-opacity-25 text-light">
-                                            {{ order.get_status_display }}
-                                        </span>
-                                    </div>
+                            {% endif %}
+
+                            <div class="wd-inv-meta-grid">
+                                <div class="wd-inv-meta-box">
+                                    <div class="wd-inv-meta-lbl">شماره سفارش اشتراک</div>
+                                    <div class="wd-inv-meta-val">#{{ order.pk }}</div>
                                 </div>
+                                <div class="wd-inv-meta-box">
+                                    <div class="wd-inv-meta-lbl">وضعیت سفارش</div>
+                                    <div class="wd-inv-meta-val">{{ order.get_status_display }}</div>
+                                </div>
+                                {% if quote.coupon_code %}
+                                <div class="wd-inv-meta-box">
+                                    <div class="wd-inv-meta-lbl">کد تخفیف اعمال‌شده</div>
+                                    <div class="wd-inv-meta-val" dir="ltr">{{ quote.coupon_code }}</div>
+                                </div>
+                                {% endif %}
                                 {% if order.referral_id %}
-                                    <div class="col-sm-6">
-                                        <div class="text-secondary small">کد معرف</div>
-                                        <div class="info-value" dir="ltr">{{ order.referral.code }}</div>
-                                    </div>
+                                <div class="wd-inv-meta-box">
+                                    <div class="wd-inv-meta-lbl">کد معرف</div>
+                                    <div class="wd-inv-meta-val" dir="ltr">{{ order.referral.code }}</div>
+                                </div>
                                 {% endif %}
                             </div>
                         {% endwith %}
@@ -803,21 +962,21 @@
                         <!-- ===== فاکتور اشتراک وین دایرکت ===== -->
                         <div class="d-flex justify-content-between my-3">
                             <span class="label text-light">
-                                <i class="fi-gift text-warning"></i> قیمت پلن
+                                <i class="bi bi-tags text-warning me-1"></i> جمع قیمت پایه (بدون تخفیف)
                             </span>
                             <span class="value fw-bold text-light">
-                                {{ invoice.base_plan_cost|floatformat:0|intcomma }}
+                                {{ wd_base_toman|default:invoice.base_plan_cost|floatformat:0|intcomma }}
                                 <img src="{% static 'core/svg/toman/toman-light.svg' %}" alt="">
                             </span>
                         </div>
 
-                        {% if invoice.plan_discount_amount > 0 %}
+                        {% if wd_discount_toman > 0 or invoice.plan_discount_amount > 0 %}
                             <div class="d-flex justify-content-between my-3">
                                 <span class="label text-success">
-                                    <i class="fi-ticket me-1"></i> تخفیف
+                                    <i class="bi bi-percent me-1"></i> مجموع تخفیف پلکانی و دوره‌ای
                                 </span>
                                 <span class="value text-success">
-                                    - {{ invoice.plan_discount_amount|floatformat:0|intcomma }}
+                                    - {{ wd_discount_toman|default:invoice.plan_discount_amount|floatformat:0|intcomma }}
                                     <img src="{% static 'core/svg/toman/toman-success.svg' %}" alt="">
                                 </span>
                             </div>
@@ -825,10 +984,10 @@
 
                         <div class="d-flex justify-content-between my-3">
                             <span class="label text-light">
-                                <i class="fi-wallet2"></i> مبلغ پس از تخفیف
+                                <i class="bi bi-wallet2 me-1"></i> جمع کل پس از تخفیف
                             </span>
                             <span class="value fw-bold text-light">
-                                {{ invoice.plan_cost|floatformat:0|intcomma }}
+                                {{ wd_net_toman|default:invoice.plan_cost|floatformat:0|intcomma }}
                                 <img src="{% static 'core/svg/toman/toman-light.svg' %}" alt="">
                             </span>
                         </div>
@@ -1038,7 +1197,7 @@
                                 اطلاعات پرداخت
                             </h6>
 
-                            {% with payment=invoice.payments.first %}
+                            {% with payment=latest_payment %}
                                 {% if payment %}
                                     <div class="payment-info-grid">
                                         <div class="payment-info-item">
@@ -1143,7 +1302,7 @@
                                 کیف توکن وین‌فوروارد
                             </a>
                         {% elif invoice.type == 'windirect' %}
-                            <a href="{% url 'windirect:subscription_order' invoice.subscription_order.pk %}"
+                            <a href="{% if invoice.subscription_order.status == 'pending' %}{% url 'direct:subscription_checkout' invoice.subscription_order.pk %}{% else %}{% url 'direct:subscription' %}{% endif %}"
                                class="btn btn-primary flex-fill">
                                 <i class="fi-eye me-2"></i>
                                 مشاهدهٔ سفارش اشتراک

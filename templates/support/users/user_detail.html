@@ -1,577 +1,100 @@
-{% extends 'parent/support_base.html' %}
-{% load static %}
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
 
-{% block title %}کاربر {{ user_obj.nickname|default:user_obj.phone_number }}{% endblock %}
-
-{% block extra_head %}
-    <link rel="stylesheet" href="{% static 'support/users/user_detail.css' %}">
-{% endblock %}
+{% block title %}پرونده ۳۶۰ درجه {{ user_obj.nickname|default:user_obj.phone_number }}{% endblock %}
 
 {% block content %}
-
-    <!-- ============================================================ -->
-    <!-- هدر صفحه -->
-    <!-- ============================================================ -->
-    <div class="support-page-header">
+<div class="sp-sec-head">
+    <div class="d-flex align-items-center gap-3">
+        {% if user_obj.avatar %}
+            <img src="{{ user_obj.avatar.url }}" alt="{{ user_obj.nickname }}" class="sp-avatar-lg">
+        {% else %}
+            <span class="sp-avatar-fallback"><i class="bi bi-person-fill"></i></span>
+        {% endif %}
         <div>
-            <span class="page-subtitle">
-                <i class="bi bi-person-fill text-primary"></i>
-                پروفایل کاربر
-                <span class="text-warning">• {{ user_obj.phone_number }}</span>
-            </span>
-        </div>
-        <div class="page-actions">
-            {% if user_obj.is_staff %}
-                <span class="support-status-badge bg-warning">
-                    <i class="bi bi-shield-check me-1"></i> ادمین
-                </span>
-            {% endif %}
-            {% if user_obj.is_active %}
-                <span class="support-status-badge bg-success">فعال</span>
-            {% else %}
-                <span class="support-status-badge bg-danger">غیرفعال</span>
-            {% endif %}
-            <a href="{% url 'support:user_list' %}"
-               class="btn btn-sm btn-outline-light rounded-pill px-4">
-                <i class="bi bi-arrow-right me-1"></i> بازگشت
-            </a>
+            <h1 class="sp-sec-title fs-4">{{ user_obj.nickname|default:"کاربر وینجاب" }}</h1>
+            <div class="small text-white-50 mt-1 font-monospace">{{ user_obj.phone_number }} • {{ user_obj.get_role_display }} • عضویت: {{ user_obj.created_at|jformat:"%Y/%m/%d" }}</div>
         </div>
     </div>
+    <a href="{% url 'support:user_list' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به کاربران</a>
+</div>
 
-    <div class="row g-4">
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">موجودی کیف پول</div><div class="sp-kpi-val text-success mt-1">{% if wallet %}{{ wallet.balance|intcomma }} تومان{% else %}—{% endif %}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وین دایرکت (پیج / اشتراک)</div><div class="sp-kpi-val mt-1">{{ user_360_direct_pages|length }} پیج</div><div class="sp-kpi-sub">{% if user_360_direct_sub %}{{ user_360_direct_sub.plan_name|default:"اشتراک فعال" }}{% else %}بدون اشتراک{% endif %}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وین فوروارد (توکن / کانال)</div><div class="sp-kpi-val text-warning mt-1">{{ user_360_forward_tokens|intcomma }} توکن</div><div class="sp-kpi-sub">{{ user_360_forward_channels|length }} کانال فعال</div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">تیکت / وین مارکت</div><div class="sp-kpi-val mt-1">{{ tickets_count }} / {{ user_360_market_orders|length }}</div></div></div>
+</div>
 
-        <!-- ============================================================ -->
-        <!-- ستون اول: اطلاعات پایه + کیف پول -->
-        <!-- ============================================================ -->
-        <div class="col-lg-4">
-
-            <!-- کارت پروفایل -->
-            <div class="support-card mb-4">
-                <div class="support-card-body text-center">
-                    <!-- آواتار -->
-                    <div class="user-detail-avatar-wrap">
-                        {% if user_obj.avatar %}
-                            <img src="{{ user_obj.avatar.url }}"
-                                 class="user-detail-avatar"
-                                 alt="{{ user_obj.phone_number }}">
-                        {% else %}
-                            <div class="user-detail-avatar user-detail-avatar-placeholder">
-                                <i class="bi bi-person"></i>
-                            </div>
-                        {% endif %}
-                        {% if user_obj.is_active %}
-                            <span class="user-detail-status"></span>
-                        {% endif %}
-                    </div>
-
-                    <h5 class="text-light mt-3 mb-1">
-                        {{ user_obj.phone_number }}
-                    </h5>
-                    <p class="text-muted small mb-3">
-                        {{ user_obj.nickname|default:"بدون نام مستعار" }}
-                    </p>
-
-                    <!-- نقش‌ها -->
-                    <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
-                        {% if user_obj.is_advertiser %}
-                            <span class="support-status-badge bg-success">تبلیغ دهنده</span>
-                        {% endif %}
-                        {% if user_obj.is_influencer %}
-                            <span class="support-status-badge bg-primary">اینفلوئنسر</span>
-                        {% endif %}
-                        {% if user_obj.is_team_member %}
-                            <span class="support-status-badge bg-warning">تیم محتوا</span>
-                        {% endif %}
-                        {% if user_obj.is_staff %}
-                            <span class="support-status-badge bg-danger">ادمین</span>
-                        {% endif %}
-                        {% if user_obj.is_regional_manager %}
-                            <span class="support-status-badge bg-info">مدیر استانی</span>
-                        {% endif %}
-                        {% if not user_obj.is_advertiser and not user_obj.is_influencer and not user_obj.is_team_member and not user_obj.is_staff and not user_obj.is_regional_manager %}
-                            <span class="support-status-badge bg-info">بدون نقش</span>
-                        {% endif %}
-                    </div>
-
-                    <hr class="border-secondary">
-
-                    <!-- اطلاعات پایه -->
-                    <div class="text-start">
-                        <div class="info-row">
-                            <span class="label">شناسه</span>
-                            <span class="value ltr"><strong>#{{ user_obj.id }}</strong></span>
-                        </div>
-                        <div class="info-row">
-                            <span class="label">استان</span>
-                            <span class="value">{{ user_obj.province.name|default:"-" }}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="label">ایمیل</span>
-                            <span class="value ltr">{{ user_obj.email|default:"-" }}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="label">تاریخ عضویت</span>
-                            <span class="value ltr">{{ user_obj.date_joined|date:"Y/m/d H:i" }}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="label">آخرین بروزرسانی</span>
-                            <span class="value ltr">{{ user_obj.updated_at|date:"Y/m/d H:i" }}</span>
-                        </div>
-                    </div>
-                </div>
+<div class="row g-3 mb-4">
+    <div class="col-lg-4">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-chat-dots-fill"></i> پیج‌های وین دایرکت</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <tbody>
+                        {% for p in user_360_direct_pages %}
+                            <tr><td><a href="{% url 'support:windirect_page_detail' p.pk %}" class="text-warning fw-bold text-decoration-none">@{{ p.username }}</a></td><td><span class="sp-badge is-info">{{ p.get_status_display }}</span></td></tr>
+                        {% empty %}
+                            <tr><td class="text-center text-white-50 py-3">پیجی ندارد.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
-
-            <!-- کارت کیف پول -->
-            <div class="support-card">
-                <div class="support-card-body">
-                    <div class="section-header">
-                        <span class="title">
-                            <i class="bi bi-wallet2"></i>
-                            کیف پول
-                        </span>
-                    </div>
-                    {% if wallet %}
-                        <div class="wallet-card">
-                            <span class="wallet-label">موجودی</span>
-                            <div class="wallet-amount">
-                                {{ wallet.balance|floatformat:0|default:0 }}
-                                <span class="wallet-currency">تومان</span>
-                            </div>
-                            <div class="wallet-updated">
-                                آخرین بروزرسانی: {{ wallet.updated_at|date:"Y/m/d H:i" }}
-                            </div>
-                        </div>
-                    {% else %}
-                        <p class="text-muted mb-0 text-center py-3">
-                            کیف پولی برای این کاربر ثبت نشده است.
-                        </p>
-                    {% endif %}
-                </div>
-            </div>
-
-        </div>
-
-        <!-- ============================================================ -->
-        <!-- ستون دوم: اطلاعات تکمیلی -->
-        <!-- ============================================================ -->
-        <div class="col-lg-8">
-
-            <!-- ===== پروفایل تبلیغ دهنده ===== -->
-            {% if advertiser_profile %}
-                <div class="support-card mb-4">
-                    <div class="support-card-body">
-                        <div class="section-header">
-                            <span class="title">
-                                <i class="bi bi-briefcase"></i>
-                                پروفایل تبلیغ دهنده
-                            </span>
-                            {% if advertiser_profile.is_verified %}
-                                <span class="support-status-badge bg-success">تأیید شده</span>
-                            {% endif %}
-                        </div>
-
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <span class="text-muted d-block small">کسب‌وکار</span>
-                                <span class="text-light">{{ advertiser_profile.business_name }}</span>
-                            </div>
-                            <div class="col-md-6">
-                                <span class="text-muted d-block small">دسته‌بندی</span>
-                                <span class="text-light">{{ advertiser_profile.category.name|default:"-" }}</span>
-                            </div>
-                            <div class="col-md-6">
-                                <span class="text-muted d-block small">امتیاز</span>
-                                <span class="text-light">{{ advertiser_profile.score.points|default:0 }}</span>
-                            </div>
-                            <div class="col-md-6">
-                                <span class="text-muted d-block small">وبسایت</span>
-                                {% if advertiser_profile.website %}
-                                    <a href="{{ advertiser_profile.website }}"
-                                       target="_blank"
-                                       class="text-primary">
-                                        {{ advertiser_profile.website|truncatechars:30 }}
-                                    </a>
-                                {% else %}
-                                    <span class="text-muted">-</span>
-                                {% endif %}
-                            </div>
-                        </div>
-
-                        {% if campaigns %}
-                            <hr class="border-secondary my-4">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="text-light mb-0">
-                                    <i class="bi bi-flag text-primary me-1"></i>
-                                    کمپین‌های اخیر
-                                </h6>
-                                <span class="badge-count">{{ campaigns_count }} کمپین</span>
-                            </div>
-                            <div class="scrollable">
-                                {% for campaign in campaigns %}
-                                    <a href="{% url 'support:campaign_detail' campaign.id %}"
-                                       class="list-item">
-                                        <div class="item-info">
-                                            <div class="name">{{ campaign.name|truncatechars:30 }}</div>
-                                            <div class="sub">{{ campaign.created_at|date:"Y/m/d" }}</div>
-                                        </div>
-                                        <div class="item-meta">
-                                            <span class="support-status-badge
-                                                {% if campaign.status == 'approved' %}bg-success
-                                                {% elif campaign.status == 'pending' %}bg-warning
-                                                {% elif campaign.status == 'running' %}bg-primary
-                                                {% elif campaign.status == 'completed' %}bg-accent
-                                                {% elif campaign.status == 'cancelled' %}bg-danger
-                                                {% else %}bg-info{% endif %}">
-                                                {{ campaign.get_status_display }}
-                                            </span>
-                                        </div>
-                                    </a>
-                                {% endfor %}
-                            </div>
-                            {% if campaigns_count > 5 %}
-                                <div class="mt-3 text-center">
-                                    <a href="{% url 'support:campaign_list' %}?advertiser={{ advertiser_profile.id }}"
-                                       class="btn btn-sm btn-outline-primary rounded-pill">
-                                        مشاهده همه <i class="bi bi-arrow-left ms-1"></i>
-                                    </a>
-                                </div>
-                            {% endif %}
-                        {% endif %}
-                    </div>
-                </div>
-            {% endif %}
-
-            <!-- ===== پروفایل اینفلوئنسر ===== -->
-            {% if influencer_profile %}
-                <div class="support-card mb-4">
-                    <div class="support-card-body">
-                        <div class="section-header">
-                            <span class="title">
-                                <i class="bi bi-star"></i>
-                                پروفایل اینفلوئنسر
-                            </span>
-                            {% if influencer_profile.is_active %}
-                                <span class="support-status-badge bg-success">فعال</span>
-                            {% else %}
-                                <span class="support-status-badge bg-danger">غیرفعال</span>
-                            {% endif %}
-                        </div>
-
-                        <div class="row g-3">
-                            <div class="col-md-4">
-                                <span class="text-muted d-block small">نام کامل</span>
-                                <span class="text-light">{{ influencer_profile.user.nickname|default:"-" }}</span>
-                            </div>
-                            <div class="col-md-4">
-                                <span class="text-muted d-block small">امتیاز</span>
-                                <span class="text-light">{{ influencer_profile.score.points|default:0 }}</span>
-                            </div>
-                            <div class="col-md-4">
-                                <span class="text-muted d-block small">تعداد کانال</span>
-                                <span class="text-light">{{ channels_count|default:0 }}</span>
-                            </div>
-                        </div>
-
-                        {% if channels %}
-                            <hr class="border-secondary my-4">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="text-light mb-0">
-                                    <i class="bi bi-grid-3x3-gap text-primary me-1"></i>
-                                    آخرین کانال‌ها
-                                </h6>
-                                <span class="badge-count">{{ channels_count }} کانال</span>
-                            </div>
-                            <div class="scrollable">
-                                {% for channel in channels %}
-                                    <a href="{% url 'support:channel_detail' channel.id %}"
-                                       class="list-item">
-                                        <div class="d-flex align-items-center gap-2" style="min-width:0; flex:1;">
-                                            {% if channel.avatar %}
-                                                <img src="{{ channel.avatar.url }}"
-                                                     class="avatar-sm"
-                                                     alt="{{ channel.channel_name }}">
-                                            {% else %}
-                                                <div class="avatar-sm d-flex align-items-center justify-content-center bg-secondary">
-                                                    <i class="bi bi-grid-3x3-gap"></i>
-                                                </div>
-                                            {% endif %}
-                                            <div class="item-info">
-                                                <div class="name">{{ channel.channel_name|truncatechars:25 }}</div>
-                                                <div class="sub">
-                                                    {{ channel.platform.name }} • {{ channel.followers_formatted }}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="item-meta">
-                                            <span class="support-status-badge
-                                                {% if channel.status == 'approved' %}bg-success
-                                                {% elif channel.status == 'pending' %}bg-warning
-                                                {% elif channel.status == 'rejected' %}bg-danger
-                                                {% else %}bg-info{% endif %}">
-                                                {{ channel.get_status_display }}
-                                            </span>
-                                        </div>
-                                    </a>
-                                {% endfor %}
-                            </div>
-                            {% if channels_count > 5 %}
-                                <div class="mt-3 text-center">
-                                    <a href="{% url 'support:channel_list' %}?influencer={{ influencer_profile.id }}"
-                                       class="btn btn-sm btn-outline-primary rounded-pill">
-                                        مشاهده همه <i class="bi bi-arrow-left ms-1"></i>
-                                    </a>
-                                </div>
-                            {% endif %}
-                        {% endif %}
-
-                        {% if campaign_bookings %}
-                            <hr class="border-secondary my-4">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="text-light mb-0">
-                                    <i class="bi bi-cart text-primary me-1"></i>
-                                    سفارش‌های اخیر
-                                </h6>
-                                <span class="badge-count">{{ bookings_count }} سفارش</span>
-                            </div>
-                            <div class="scrollable">
-                                {% for booking in campaign_bookings %}
-                                    <div class="list-item">
-                                        <div class="item-info">
-                                            <div class="name">{{ booking.campaign.name|truncatechars:30 }}</div>
-                                            <div class="sub">{{ booking.channel.channel_name }}</div>
-                                        </div>
-                                        <div class="item-meta">
-                                            <span class="support-status-badge
-                                                {% if booking.status == 'accepted' %}bg-success
-                                                {% elif booking.status == 'pending' %}bg-warning
-                                                {% elif booking.status == 'rejected' %}bg-danger
-                                                {% elif booking.status == 'completed' %}bg-accent
-                                                {% else %}bg-info{% endif %}">
-                                                {{ booking.get_status_display }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                {% endfor %}
-                            </div>
-                            {% if bookings_count > 5 %}
-                                <div class="mt-3 text-center">
-                                    <a href="{% url 'support:booking_list' %}?influencer={{ influencer_profile.id }}"
-                                       class="btn btn-sm btn-outline-primary rounded-pill">
-                                        مشاهده همه <i class="bi bi-arrow-left ms-1"></i>
-                                    </a>
-                                </div>
-                            {% endif %}
-                        {% endif %}
-                    </div>
-                </div>
-            {% endif %}
-
-            <!-- ===== عضویت در تیم محتوا ===== -->
-            {% if team_member %}
-                <div class="support-card mb-4">
-                    <div class="support-card-body">
-                        <div class="section-header">
-                            <span class="title">
-                                <i class="bi bi-people"></i>
-                                عضویت در تیم تولید محتوا
-                            </span>
-                            {% if team_member.is_active %}
-                                <span class="support-status-badge bg-success">فعال</span>
-                            {% else %}
-                                <span class="support-status-badge bg-danger">غیرفعال</span>
-                            {% endif %}
-                        </div>
-
-                        <div class="row g-3 align-items-center">
-                            <div class="col-md-2 text-center">
-                                {% if team_member.team.logo %}
-                                    <img src="{{ team_member.team.logo.url }}"
-                                         class="avatar-lg rounded-circle"
-                                         style="width:80px;height:80px;"
-                                         alt="{{ team_member.team.name }}">
-                                {% else %}
-                                    <div class="avatar-lg rounded-circle d-inline-flex align-items-center justify-content-center bg-secondary"
-                                         style="width:80px;height:80px;">
-                                        <i class="bi bi-people fs-3 text-light"></i>
-                                    </div>
-                                {% endif %}
-                            </div>
-                            <div class="col-md-10">
-                                <div class="row g-2">
-                                    <div class="col-md-6">
-                                        <span class="text-muted d-block small">تیم</span>
-                                        <span class="text-light">{{ team_member.team.name }}</span>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <span class="text-muted d-block small">نقش</span>
-                                        <span class="text-light">{{ team_member.get_role_display }}</span>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <span class="text-muted d-block small">درصد سهم</span>
-                                        <span class="text-success fw-bold">{{ team_member.revenue_share_percent }}%</span>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <span class="text-muted d-block small">امتیاز تیم</span>
-                                        <span class="text-light">{{ team_member.team.score.points|default:0 }}</span>
-                                    </div>
-                                </div>
-
-                                {% if team_member.bio %}
-                                    <hr class="border-secondary mt-3">
-                                    <div>
-                                        <span class="text-muted d-block small">بیوگرافی</span>
-                                        <p class="text-light mb-0 mt-1" style="font-size:0.85rem;">
-                                            {{ team_member.bio }}
-                                        </p>
-                                    </div>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            {% endif %}
-
-            <!-- ===== اگر هیچ پروفایلی نداره ===== -->
-            {% if not advertiser_profile and not influencer_profile and not team_member %}
-                <div class="support-card mb-4">
-                    <div class="support-card-body">
-                        <div class="support-empty">
-                            <i class="bi bi-info-circle"></i>
-                            <p>این کاربر هیچ پروفایل تخصصی (تبلیغ دهنده، اینفلوئنسر یا عضو تیم محتوا) ندارد.</p>
-                        </div>
-                    </div>
-                </div>
-            {% endif %}
-
-            <!-- ===== تراکنش‌ها ===== -->
-            {% if transactions %}
-                <div class="support-card mb-4">
-                    <div class="support-card-body">
-                        <div class="section-header">
-                            <span class="title">
-                                <i class="bi bi-credit-card"></i>
-                                تراکنش‌های اخیر
-                            </span>
-                            <span class="badge-count">{{ transactions_count }} تراکنش</span>
-                        </div>
-
-                        <div class="scrollable">
-                            {% for tx in transactions %}
-                                <div class="list-item">
-                                    <div class="item-info">
-                                        <div class="name">{{ tx.get_type_display }}</div>
-                                        <div class="sub">{{ tx.created_at|date:"Y/m/d H:i" }}</div>
-                                    </div>
-                                    <div class="item-meta">
-                                        <span class="fw-bold {% if tx.is_income %}text-success{% else %}text-danger{% endif %}">
-                                            {{ tx.sign_display }}
-                                        </span>
-                                        <span class="support-status-badge
-                                            {% if tx.status == 'success' %}bg-success
-                                            {% elif tx.status == 'pending' %}bg-warning
-                                            {% else %}bg-danger{% endif %}">
-                                            {{ tx.get_status_display }}
-                                        </span>
-                                    </div>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-                </div>
-            {% endif %}
-
-            <!-- ===== تیکت‌ها ===== -->
-            {% if tickets %}
-                <div class="support-card mb-4">
-                    <div class="support-card-body">
-                        <div class="section-header">
-                            <span class="title">
-                                <i class="bi bi-chat-dots"></i>
-                                تیکت‌های اخیر
-                            </span>
-                            <span class="badge-count">{{ tickets_count }} تیکت</span>
-                        </div>
-
-                        <div class="scrollable">
-                            {% for ticket in tickets %}
-                                <a href="{% url 'support:ticket_detail' ticket.id %}"
-                                   class="list-item">
-                                    <div class="item-info">
-                                        <div class="name">{{ ticket.get_display_title|truncatechars:40 }}</div>
-                                        <div class="sub">{{ ticket.created_at|date:"Y/m/d H:i" }}</div>
-                                    </div>
-                                    <div class="item-meta">
-                                        <span class="support-status-badge
-                                            {% if ticket.status == 'open' %}bg-info
-                                            {% elif ticket.status == 'waiting_user' %}bg-warning
-                                            {% elif ticket.status == 'waiting_admin' %}bg-primary
-                                            {% elif ticket.status == 'closed' %}bg-accent
-                                            {% else %}bg-info{% endif %}">
-                                            {{ ticket.get_status_display }}
-                                        </span>
-                                    </div>
-                                </a>
-                            {% endfor %}
-                        </div>
-                        {% if tickets_count > 5 %}
-                            <div class="mt-3 text-center">
-                                <a href="{% url 'support:ticket_list' %}?user={{ user_obj.pk }}"
-                                   class="btn btn-sm btn-outline-primary rounded-pill">
-                                    مشاهده همه <i class="bi bi-arrow-left ms-1"></i>
-                                </a>
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-            {% endif %}
-
-            <!-- ===== نوتیفیکیشن‌ها ===== -->
-            {% if notifications %}
-                <div class="support-card">
-                    <div class="support-card-body">
-                        <div class="section-header">
-                            <span class="title">
-                                <i class="bi bi-bell"></i>
-                                نوتیفیکیشن‌های اخیر
-                            </span>
-                            <span class="badge-count">{{ notifications_count }} نوتیفیکیشن</span>
-                        </div>
-
-                        <div class="scrollable">
-                            {% for notification in notifications %}
-                                <div class="list-item">
-                                    <div class="item-info">
-                                        <div class="name {% if not notification.is_read %}fw-bold{% endif %}">
-                                            {{ notification.title|truncatechars:40 }}
-                                        </div>
-                                        <div class="sub">
-                                            {{ notification.created_at|date:"Y/m/d H:i" }} • {{ notification.get_type_display }}
-                                        </div>
-                                    </div>
-                                    <div class="item-meta">
-                                        {% if not notification.is_read %}
-                                            <span class="support-status-badge bg-primary">جدید</span>
-                                        {% else %}
-                                            <span class="support-status-badge bg-info">خوانده شده</span>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                            {% endfor %}
-                        </div>
-
-                        {% if notifications_count > 5 %}
-                            <div class="mt-3 text-center">
-                                <a href="{% url 'support:notification_list' %}?user={{ user_obj.pk }}"
-                                   class="btn btn-sm btn-outline-primary rounded-pill">
-                                    مشاهده همه <i class="bi bi-arrow-left ms-1"></i>
-                                </a>
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-            {% endif %}
-
         </div>
     </div>
+    <div class="col-lg-4">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-rocket-takeoff-fill"></i> کانال‌های وین فوروارد</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <tbody>
+                        {% for ch in user_360_forward_channels %}
+                            <tr><td><a href="{% url 'support:forward_channel_detail' ch.pk %}" class="text-info fw-bold text-decoration-none">{{ ch.title|truncatechars:22 }}</a></td><td><span class="sp-badge is-muted">{{ ch.platform.name }}</span></td></tr>
+                        {% empty %}
+                            <tr><td class="text-center text-white-50 py-3">کانالی ندارد.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-shop-window"></i> سفارش‌های وین مارکت</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <tbody>
+                        {% for mo in user_360_market_orders %}
+                            <tr><td><a href="{% url 'support:market_order_detail' mo.pk %}" class="text-success fw-bold text-decoration-none">سفارش #{{ mo.pk }}</a></td><td><span class="sp-badge is-info">{{ mo.get_status_display }}</span></td></tr>
+                        {% empty %}
+                            <tr><td class="text-center text-white-50 py-3">سفارشی ندارد.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-arrow-left-right"></i> آخرین تراکنش‌های کاربر ({{ transactions_count }})</h2></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>نوع</th><th>مبلغ (تومان)</th><th>وضعیت</th><th>تاریخ</th></tr></thead>
+            <tbody>
+                {% for tx in transactions %}
+                    <tr>
+                        <td class="text-white fw-bold">{{ tx.get_type_display }}</td>
+                        <td class="fw-bold {% if tx.is_income %}text-success{% else %}text-danger{% endif %}">{{ tx.amount|intcomma }}</td>
+                        <td><span class="sp-badge is-muted">{{ tx.get_status_display }}</span></td>
+                        <td class="small text-white-50">{{ tx.created_at|jformat:"%Y/%m/%d %H:%M" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="4" class="text-center text-white-50 py-4">تراکنشی ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
 {% endblock %}

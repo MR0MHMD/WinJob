@@ -1,0 +1,59 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}هاب‌های تیمی و قالب‌های امضا{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head"><h1 class="sp-sec-title fs-4"><i class="bi bi-diagram-3-fill"></i> هاب‌های تیمی ({{ hubs_count|intcomma }}) و قالب‌های امضا ({{ presets_count|intcomma }})</h1></div>
+
+<div class="sp-card mb-3">
+    <form method="get" class="row g-2">
+        <div class="col-md-10"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="جست‌وجوی عنوان هاب یا شماره کاربر..."></div>
+        <div class="col-md-2"><button type="submit" class="sp-btn is-primary w-100">جست‌وجو</button></div>
+    </form>
+</div>
+
+<div class="sp-card mb-4">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-diagram-3"></i> هاب‌های تیمی متصل</h2></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>عنوان هاب</th><th>پیام‌رسان</th><th>مالک</th><th>حالت انتشار</th><th>کانال‌های مقصد</th><th>وضعیت</th></tr></thead>
+            <tbody>
+                {% for h in hubs %}
+                    <tr>
+                        <td class="fw-bold text-white">{{ h.title|truncatechars:32 }}</td>
+                        <td><span class="sp-badge is-info">{{ h.platform.name }}</span></td>
+                        <td><div class="small fw-bold text-white">{{ h.user.nickname|default:"—" }}</div><div class="small text-white-50 font-monospace">{{ h.user.phone_number }}</div></td>
+                        <td><span class="sp-badge is-purple">{{ h.get_publish_mode_display }}</span></td>
+                        <td class="fw-bold">{{ h.channels_count }} کانال</td>
+                        <td><span class="sp-badge {% if h.is_active %}is-success{% else %}is-muted{% endif %}">{% if h.is_active %}فعال{% else %}غیرفعال{% endif %}</span></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="text-center text-white-50 py-4">هاب تیمی ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-sliders"></i> قالب‌های امضا و دسته‌بندی کانال‌ها</h2></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>نام قالب</th><th>کاربر</th><th>تعداد کانال</th><th>وضعیت</th></tr></thead>
+            <tbody>
+                {% for pr in presets %}
+                    <tr>
+                        <td class="fw-bold text-white">{{ pr.name|default:pr.pk }}</td>
+                        <td>{{ pr.user.nickname|default:pr.user.phone_number }}</td>
+                        <td>{{ pr.channels_count }} کانال</td>
+                        <td><span class="sp-badge {% if pr.is_active %}is-success{% else %}is-muted{% endif %}">{% if pr.is_active %}فعال{% else %}غیرفعال{% endif %}</span></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="4" class="text-center text-white-50 py-4">قالبی ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "product/direct/base.html" %}
+{% load static jformat %}
+
+{% block title %}جزئیات پاسخ‌نامه #{{ obj.pk }} | وین دایرکت{% endblock %}
+
+{% block page_style %}
+<link rel="stylesheet" href="{% static 'direct/css/pages/forms.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4 wd-shell">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb breadcrumb-light mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'direct:dashboard' %}">وین دایرکت</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'direct:asset_list' 'forms' %}">فرم‌های هوشمند</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'direct:submissions' obj.form.pk %}">پاسخ‌نامه‌های {{ obj.form.name }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">جزئیات پاسخ‌نامه #{{ obj.pk }}</li>
+        </ol>
+    </nav>
+
+    <header class="wd-page-header wd-reveal">
+        <div class="wd-page-header-main">
+            <span class="wd-header-icon"><i class="bi bi-file-earmark-text"></i></span>
+            <div>
+                <h1 class="wd-page-title">جزئیات پاسخ‌نامه #{{ obj.pk }}</h1>
+                <p class="wd-page-subtitle">
+                    فرم «{{ obj.form.name }}» — کاربر: {% if obj.sender_username %}@{{ obj.sender_username }}{% else %}{{ obj.sender_id }}{% endif %}
+                </p>
+            </div>
+        </div>
+        <div class="wd-header-actions">
+            <span class="wd-badge {% if obj.status == 'completed' %}is-connected{% elif obj.status == 'active' %}is-warning{% else %}is-danger{% endif %}">
+                {{ obj.get_status_display }}
+            </span>
+            <a href="{% url 'direct:submissions' obj.form.pk %}" class="btn btn-wd-ghost">
+                <i class="bi bi-arrow-right me-1"></i> بازگشت به پاسخ‌نامه‌ها
+            </a>
+        </div>
+    </header>
+
+    <section class="wd-panel wd-reveal">
+        <div class="wd-panel-head">
+            <div class="wd-panel-title">
+                <i class="bi bi-chat-square-text"></i>
+                <span>سؤال‌ها و پاسخ‌های ثبت‌شده</span>
+            </div>
+            <span class="wd-sub-date">{{ obj.created_at|jformat:"%Y/%m/%d - %H:%M" }}</span>
+        </div>
+
+        <div class="wd-sub-qa-list">
+            {% for row in rows %}
+            <div class="wd-sub-qa-item">
+                <div class="wd-sub-qa-q">سؤال {{ row.index }}: {{ row.prompt }}</div>
+                <div class="wd-sub-qa-a">{{ row.answer }}</div>
+            </div>
+            {% empty %}
+            <div class="text-muted text-center py-4">پاسخی برای نمایش ثبت نشده است.</div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}

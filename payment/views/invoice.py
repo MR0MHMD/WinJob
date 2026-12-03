@@ -111,6 +111,180 @@ def invoice_list(request):
     return render(request, 'payment/invoices/invoice_list.html', context)
 
 
+
+def _build_windirect_invoice_items(invoice):
+    """
+    ردیف‌های تفکیک‌شده فاکتور اشتراک وین دایرکت (ردیف جداگانه اقتصادی و حرفه‌ای + قیمت پایه واقعی و تخفیف واقعی).
+    هم برای سفارش‌های جدید (دارای quote.line_items) و هم برای فاکتورهای قدیمی‌تر کار می‌کند.
+    """
+    from decimal import Decimal
+    from product.direct.subscriptions.services import calculate_bundle_price, money
+
+    order = getattr(invoice, "subscription_order", None)
+    quote = (getattr(order, "quote", None) or {}) if order else {}
+    raw_items = quote.get("line_items") or []
+
+    items = []
+    if raw_items:
+        for idx, it in enumerate(raw_items, start=1):
+            base_t = int(it.get("base") or 0)
+            net_t = int(it.get("after_discount") or it.get("total") or 0)
+            disc_t = int(it.get("discount") if it.get("discount") is not None else max(0, base_t - net_t))
+            items.append(
+                {
+                    "row_num": idx,
+                    "tier": it.get("tier", ""),
+                    "title": it.get("title", "اشتراک وین دایرکت"),
+                    "subtitle": it.get("subtitle", ""),
+                    "pages": int(it.get("pages") or 0),
+                    "base_toman": base_t,
+                    "discount_toman": disc_t,
+                    "after_discount_toman": net_t,
+                    "total_toman": net_t,
+                    "base_rial": base_t * 10,
+                    "discount_rial": disc_t * 10,
+                    "after_discount_rial": net_t * 10,
+                    "total_rial": net_t * 10,
+                }
+            )
+    else:
+        # بازسازی دقیق برای فاکتورهای ثبت‌شده قبل از این آپدیت
+        eco = int(quote.get("economy_pages") or (quote.get("capabilities") or {}).get("economy_pages") or 0)
+        pro = int(quote.get("pro_pages") or (quote.get("capabilities") or {}).get("pro_pages") or 0)
+        dur = int(quote.get("duration_days") or (order.offer.duration_days if order and order.offer_id else 30))
+        penalty = int(quote.get("mismatch_penalty") or 0)
+        plan_net = int(invoice.plan_cost or 0)
+        sub_net = max(0, plan_net - penalty)
+        dur_label = {30: "یک‌ماهه (۳۰ روز)", 90: "سه‌ماهه (۹۰ روز)", 365: "یک‌ساله (۳۶۵ روز)"}.get(dur, f"{dur} روز")
+        kind_lbl = order.get_kind_display() if order else ""
+
+        if eco > 0 or pro > 0:
+            try:
+                bundle = calculate_bundle_price(eco, pro, dur if dur in (30, 90, 365) else 30)
+            except Exception:
+                bundle = None
+
+            if bundle:
+                b_final = max(1, bundle["final_price"])
+                if eco > 0 and pro > 0:
+                    eco_net = money(Decimal(sub_net) * Decimal(bundle["economy_net"]) / Decimal(b_final))
+                    pro_net = max(0, sub_net - eco_net)
+                    eco_gross = max(eco_net, money(Decimal(eco_net) * Decimal(bundle["economy_gross"]) / Decimal(max(1, bundle["economy_net"]))))
+                    pro_gross = max(pro_net, money(Decimal(pro_net) * Decimal(bundle["pro_gross"]) / Decimal(max(1, bundle["pro_net"]))))
+                elif eco > 0:
+                    eco_net = sub_net
+                    pro_net = 0
+                    eco_gross = max(eco_net, money(Decimal(eco_net) * Decimal(bundle["economy_gross"]) / Decimal(max(1, bundle["economy_net"]))))
+                    pro_gross = 0
+                else:
+                    eco_net = 0
+                    pro_net = sub_net
+                    eco_gross = 0
+                    pro_gross = max(pro_net, money(Decimal(pro_net) * Decimal(bundle["pro_gross"]) / Decimal(max(1, bundle["pro_net"]))))
+
+                row_idx = 1
+                if eco > 0:
+                    eco_disc = max(0, eco_gross - eco_net)
+                    items.append(
+                        {
+                            "row_num": row_idx,
+                            "tier": "economy",
+                            "title": f"اشتراک {eco} پیج اقتصادی وین دایرکت",
+                            "subtitle": f"{kind_lbl} · تا ۳۰٬۰۰۰ فالوور · مدت: {dur_label}",
+                            "pages": eco,
+                            "base_toman": eco_gross,
+                            "discount_toman": eco_disc,
+                            "after_discount_toman": eco_net,
+                            "total_toman": eco_net,
+                            "base_rial": eco_gross * 10,
+                            "discount_rial": eco_disc * 10,
+                            "after_discount_rial": eco_net * 10,
+                            "total_rial": eco_net * 10,
+                        }
+                    )
+                    row_idx += 1
+                if pro > 0:
+                    pro_disc = max(0, pro_gross - pro_net)
+                    items.append(
+                        {
+                            "row_num": row_idx,
+                            "tier": "pro",
+                            "title": f"اشتراک {pro} پیج حرفه‌ای وین دایرکت",
+                            "subtitle": f"{kind_lbl} · بالای ۳۰٬۰۰۰ فالوور · مدت: {dur_label}",
+                            "pages": pro,
+                            "base_toman": pro_gross,
+                            "discount_toman": pro_disc,
+                            "after_discount_toman": pro_net,
+                            "total_toman": pro_net,
+                            "base_rial": pro_gross * 10,
+                            "discount_rial": pro_disc * 10,
+                            "after_discount_rial": pro_net * 10,
+                            "total_rial": pro_net * 10,
+                        }
+                    )
+                    row_idx += 1
+                if penalty > 0:
+                    items.append(
+                        {
+                            "row_num": row_idx,
+                            "tier": "penalty",
+                            "title": "هزینه تغییر زیرساخت سطح فالوور پیج",
+                            "subtitle": "تطبیق ظرفیت پیج بالای ۳۰٬۰۰۰ فالوور",
+                            "pages": 0,
+                            "base_toman": penalty,
+                            "discount_toman": 0,
+                            "after_discount_toman": penalty,
+                            "total_toman": penalty,
+                            "base_rial": penalty * 10,
+                            "discount_rial": 0,
+                            "after_discount_rial": penalty * 10,
+                            "total_rial": penalty * 10,
+                        }
+                    )
+
+        if not items:
+            base_t = int(invoice.base_plan_cost or invoice.plan_cost or 0)
+            net_t = int(invoice.plan_cost or 0)
+            disc_t = max(0, base_t - net_t)
+            items.append(
+                {
+                    "row_num": 1,
+                    "tier": "bundle",
+                    "title": f"اشتراک {quote.get('plan_name') or 'وین دایرکت'}",
+                    "subtitle": f"{kind_lbl} · مدت: {dur_label}",
+                    "pages": int((quote.get("capabilities") or {}).get("max_pages") or 1),
+                    "base_toman": base_t,
+                    "discount_toman": disc_t,
+                    "after_discount_toman": net_t,
+                    "total_toman": net_t,
+                    "base_rial": base_t * 10,
+                    "discount_rial": disc_t * 10,
+                    "after_discount_rial": net_t * 10,
+                    "total_rial": net_t * 10,
+                }
+            )
+
+    sum_base_t = sum(it["base_toman"] for it in items)
+    sum_disc_t = sum(it["discount_toman"] for it in items)
+    sum_net_t = sum(it["after_discount_toman"] for it in items)
+    vat_t = int(invoice.plan_vat or 0)
+    payable_t = int(invoice.payable_amount or (sum_net_t + vat_t))
+
+    return {
+        "windirect_items": items,
+        "wd_base_toman": sum_base_t,
+        "wd_discount_toman": sum_disc_t,
+        "wd_net_toman": sum_net_t,
+        "wd_vat_toman": vat_t,
+        "wd_payable_toman": payable_t,
+        "base_plan_cost_rial": sum_base_t * 10,
+        "plan_discount_amount_rial": sum_disc_t * 10,
+        "plan_cost_rial": sum_net_t * 10,
+        "plan_vat_rial": vat_t * 10,
+        "payable_amount_rial": payable_t * 10,
+    }
+
+
 @login_required
 def invoice_detail(request, invoice_id):
     """جزئیات یک فاکتور (کمپین، کیف پول، اشتراک، سفارش محتوا)"""
@@ -136,14 +310,19 @@ def invoice_detail(request, invoice_id):
         user=request.user
     )
 
-    # تراکنش‌های مرتبط
+    # تراکنش‌های مرتبط و انتخاب پرداخت مرجع (اولویت با پرداخت موفق، وگرنه جدیدترین تلاش)
     transactions = Transaction.objects.filter(
         invoice=invoice
     ).order_by('-created_at')
+    latest_payment = (
+        invoice.payments.filter(status=Payment.Status.SUCCESS).order_by('-created_at', '-pk').first()
+        or invoice.payments.order_by('-created_at', '-pk').first()
+    )
 
     context = {
         'invoice': invoice,
         'transactions': transactions,
+        'latest_payment': latest_payment,
         'can_cancel': not invoice.is_paid and invoice.type == Invoice.Type.CAMPAIGN,
         'can_pay': not invoice.is_paid and invoice.type in (Invoice.Type.CAMPAIGN, Invoice.Type.WINFORWARD),
         'is_wallet_invoice': invoice.type == Invoice.Type.WALLET,
@@ -164,9 +343,10 @@ def invoice_detail(request, invoice_id):
         context['influencer_count'] = influencer_count
         context['campaign'] = invoice.campaign
 
-    # اطلاعات اضافی برای فاکتور اشتراک
+    # اطلاعات اضافی برای فاکتور اشتراک وین دایرکت (ردیف‌های تفکیک‌شده اقتصادی و حرفه‌ای)
     if invoice.type == Invoice.Type.WINDIRECT:
         context['order'] = invoice.subscription_order
+        context.update(_build_windirect_invoice_items(invoice))
 
     # اطلاعات اضافی برای فاکتور بسته توکن وین فوروارد
     if invoice.type == Invoice.Type.WINFORWARD:
@@ -224,28 +404,16 @@ def invoice_print(request, invoice_id):
     # ============================================================
     if invoice.type == Invoice.Type.WINDIRECT:
         order = invoice.subscription_order
-        # مبالغ به ریال
-        def convert_to_rial(value):
-            return int(value or 0) * 10
-
-        base_plan_cost_rial = convert_to_rial(invoice.base_plan_cost)
-        plan_discount_amount_rial = convert_to_rial(invoice.plan_discount_amount)
-        plan_cost_rial = convert_to_rial(invoice.plan_cost)
-        plan_vat_rial = convert_to_rial(invoice.plan_vat)
-        payable_amount_rial = convert_to_rial(invoice.payable_amount)
-
+        wd_data = _build_windirect_invoice_items(invoice)
+        payable_amount_rial = wd_data['payable_amount_rial']
         payable_amount_words = number_to_words(payable_amount_rial, 'ریال')
 
         context = {
             'invoice': invoice,
             'order': order,
             'is_windirect_invoice': True,
-            'base_plan_cost_rial': base_plan_cost_rial,
-            'plan_discount_amount_rial': plan_discount_amount_rial,
-            'plan_cost_rial': plan_cost_rial,
-            'plan_vat_rial': plan_vat_rial,
-            'payable_amount_rial': payable_amount_rial,
             'payable_amount_words': payable_amount_words,
+            **wd_data,
         }
         return render(request, 'payment/invoices/invoice_print.html', context)
 

@@ -17,7 +17,7 @@ def subscription_callback(request):
     authority = request.GET.get("Authority", "")
     if not authority:
         messages.error(request, "شناسهٔ پرداخت در بازگشت از درگاه یافت نشد.")
-        return redirect("windirect:subscription")
+        return redirect("direct:subscription")
 
     payment = get_object_or_404(
         Payment,
@@ -39,7 +39,7 @@ def subscription_callback(request):
             request,
             "پرداخت درگاه تأیید نشده است؛ در صورت کسر وجه امکان بررسی مجدد وجود دارد.",
         )
-    return redirect("windirect:subscription_order", pk=payment.invoice.subscription_order_id)
+    return redirect("payment:invoice_detail", invoice_id=payment.invoice_id)
 
 
 @login_required(login_url="accounts:login")
@@ -59,4 +59,4 @@ def subscription_reverify(request, pk):
     except Exception:
         logger.exception("خطای بررسی مجدد اشتراک %s", payment.pk)
         messages.error(request, "درگاه در دسترس نیست. دوباره تلاش کنید.")
-    return redirect("windirect:subscription_order", pk=payment.invoice.subscription_order_id)
+    return redirect("payment:invoice_detail", invoice_id=payment.invoice_id)

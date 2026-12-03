@@ -16,6 +16,7 @@ urlpatterns = [
     # api_views
     path('delete_account/', api_views.delete_account, name='delete_account'),
     path('dashboard/router/', api_views.dashboard_router, name='dashboard_router'),
+    path('activate-service/', api_views.activate_service_role, name='activate_service_role'),
 
     # auth_api_views
     path('api/request-otp/', auth_api_views.request_otp_api, name='request_otp_api'),

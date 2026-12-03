@@ -6,10 +6,8 @@ register = template.Library()
 
 WINDIRECT_APPS = {
     "connections": "اتصالات",
-    "comments": "کامنت هوشمند",
-    "direct": "دایرکت هوشمند",
-    "showcases": "ویترین‌ساز",
-    "forms": "فرم‌ساز",
+    "automations": "پاسخ هوشمند",
+    "tools": "ابزارهای تعاملی",
     "subscriptions": "اشتراک‌ها",
 }
 
