@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "product.forward.messengers.apps.MessengersConfig",
     "product.forward.broadcast.apps.BroadcastConfig",
     "product.forward.subscriptions.apps.ForwardSubscriptionsConfig",
+    "product.agent.apps.AgentConfig",
     "blog.apps.BlogConfig",
     "content_team.apps.ContentTeamConfig",
     "notifications.apps.NotificationsConfig",
@@ -129,6 +130,11 @@ DAISY_SETTINGS = {
         'forward_subscriptions': {
             'icon': 'bi bi-coin',
             'name': 'وین فوروارد | کیف توکن و بسته‌ها',
+            'hide': None,
+        },
+        'agent': {
+            'icon': 'bi bi-cpu-fill',
+            'name': 'وین ایجنت | ربات‌های اختصاصی',
             'hide': None,
         },
         'blog': {

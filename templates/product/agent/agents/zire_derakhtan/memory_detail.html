@@ -1,0 +1,179 @@
+{% extends "product/agent/base.html" %}
+{% load static %}
+
+{% block title %}خاطره {{ memory.tracking_code }} | {{ agent.title }}{% endblock %}
+
+{% block content %}
+<div class="wa-page"
+     id="waDetailRoot"
+     data-review-url="{% url 'agent:review' slug=agent.slug %}"
+     data-delete-url="{% url 'agent:delete' slug=agent.slug %}"
+     data-media-url="{% url 'agent:media' slug=agent.slug %}"
+     data-back-url="{% url 'agent:detail' slug=agent.slug %}"
+     data-can-manage="{% if can_manage %}1{% else %}0{% endif %}"
+     data-csrf="{{ csrf_token }}">
+    <div class="container">
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 wa-anim">
+            <a href="{% url 'agent:detail' slug=agent.slug %}" class="wa-btn">
+                <i class="bi bi-arrow-right"></i> بازگشت به داشبورد خاطرات
+            </a>
+            <span class="wa-review-pill {{ memory.status_badge }} js-status-pill" id="detailStatusPill">
+                <i class="bi {{ memory.status_icon }}"></i> {{ memory.status_label }}
+            </span>
+        </div>
+
+        <div class="row g-3 wa-anim wa-anim-d1">
+            {# ستون اصلی: محتوا، پلیر اختصاصی و دکمه‌های مدیریتی #}
+            <div class="col-lg-8">
+                <article class="wa-detail-card">
+                    <div class="wa-detail-head">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="wa-code">{{ memory.tracking_code }}</span>
+                            <span class="wa-badge {{ memory.media_badge }}">
+                                <i class="bi {{ memory.media_icon }}"></i> {{ memory.media_label }}
+                                {% if memory.size_mb %}({{ memory.size_mb }} MB){% endif %}
+                            </span>
+                            {% if memory.ai_category %}
+                                <span class="wa-cat">{{ memory.ai_category }}</span>
+                            {% endif %}
+                        </div>
+                        <span class="wa-date"><i class="bi bi-clock"></i> {{ memory.created_jalali }}</span>
+                    </div>
+
+                    {% if memory.ai_summary %}
+                        <div class="wa-ai-summary">
+                            <i class="bi bi-stars text-info"></i>
+                            <div>
+                                <strong>خلاصه و تحلیل هوش مصنوعی:</strong>
+                                <p class="mb-0 mt-1">{{ memory.ai_summary }}</p>
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    {# پلیر اختصاصی صوت / ویدیو / نمایش تصویر #}
+                    {% if memory.file_id %}
+                        <div class="wa-detail-media-section">
+                            {% if memory.media_type == 'photo' %}
+                                <div class="wa-photo-frame">
+                                    <img src="{% url 'agent:media' slug=agent.slug %}?file_id={{ memory.file_id|urlencode }}&media_type=photo&tracking={{ memory.tracking_code }}"
+                                         alt="تصویر خاطره {{ memory.tracking_code }}"
+                                         class="img-fluid rounded-4">
+                                </div>
+                            {% elif memory.media_type == 'video' %}
+                                <div class="wa-custom-player is-video"
+                                     data-player-type="video"
+                                     data-src="{% url 'agent:media' slug=agent.slug %}?file_id={{ memory.file_id|urlencode }}&media_type=video&tracking={{ memory.tracking_code }}">
+                                </div>
+                            {% else %}
+                                <div class="wa-custom-player is-audio"
+                                     data-player-type="audio"
+                                     data-src="{% url 'agent:media' slug=agent.slug %}?file_id={{ memory.file_id|urlencode }}&media_type={{ memory.media_type }}&tracking={{ memory.tracking_code }}">
+                                </div>
+                            {% endif %}
+                            <div class="mt-2 d-flex justify-content-end">
+                                <a href="{% url 'agent:media' slug=agent.slug %}?file_id={{ memory.file_id|urlencode }}&media_type={{ memory.media_type }}&tracking={{ memory.tracking_code }}&download=1"
+                                   class="wa-btn is-sm">
+                                    <i class="bi bi-download"></i> دانلود فایل اصلی با پسوند استاندارد
+                                </a>
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    {% if memory.text_or_caption %}
+                        <div class="wa-detail-text-box">
+                            <div class="wa-detail-label"><i class="bi bi-chat-right-text"></i> متن کامل خاطره / توضیحات فرستنده</div>
+                            <div class="wa-detail-fulltext">{{ memory.text_or_caption|linebreaksbr }}</div>
+                        </div>
+                    {% endif %}
+
+                    {% if can_manage %}
+                        <div class="wa-mem-actions mt-3 pt-3 js-actions-bar" data-tracking="{{ memory.tracking_code }}" data-status="{{ memory.review_status }}">
+                            <span class="js-status-btns d-inline-flex flex-wrap gap-2">
+                                {% if memory.review_status == 'new' %}
+                                    <button type="button" class="wa-act-btn is-approve js-review-btn" data-tracking="{{ memory.tracking_code }}" data-status="approved">
+                                        <i class="bi bi-check-circle"></i> برگزیده سریال
+                                    </button>
+                                    <button type="button" class="wa-act-btn is-archive js-review-btn" data-tracking="{{ memory.tracking_code }}" data-status="rejected">
+                                        <i class="bi bi-archive"></i> آرشیو
+                                    </button>
+                                {% else %}
+                                    <button type="button" class="wa-act-btn is-reconsider js-review-btn" data-tracking="{{ memory.tracking_code }}" data-status="new">
+                                        <i class="bi bi-arrow-counterclockwise"></i> تجدید نظر در وضعیت
+                                    </button>
+                                {% endif %}
+                            </span>
+                            <button type="button" class="wa-act-btn is-delete ms-auto js-delete-btn" data-tracking="{{ memory.tracking_code }}" data-redirect-after="1">
+                                <i class="bi bi-trash3"></i> حذف دائمی رکورد
+                            </button>
+                        </div>
+                    {% endif %}
+                </article>
+            </div>
+
+            {# ستون کناری: امتیاز AI، مشخصات فرستنده و سایر خاطرات همین کاربر #}
+            <div class="col-lg-4 d-flex flex-column gap-3">
+                <div class="wa-detail-card">
+                    <div class="wa-detail-label"><i class="bi bi-stars text-warning"></i> ارزیابی هوش مصنوعی</div>
+                    <div class="d-flex align-items-center justify-content-between mt-2 mb-2">
+                        <span class="fs-2 fw-bold text-white">{{ memory.ai_score }}<small class="fs-6 text-white-50"> / ۱۰</small></span>
+                        <span class="wa-score {{ memory.score_tier }}">{{ memory.ai_category|default:"سایر" }}</span>
+                    </div>
+                    <div class="wa-progress">
+                        <div class="wa-progress-bar {{ memory.score_tier }}" style="width: {% widthratio memory.ai_score 10 100 %}%;"></div>
+                    </div>
+                </div>
+
+                <div class="wa-detail-card">
+                    <div class="wa-detail-label"><i class="bi bi-person-badge text-info"></i> مشخصات فرستنده</div>
+                    <ul class="wa-info-list mt-2">
+                        <li><span>نام و نام خانوادگی</span><strong>{{ memory.full_name }}</strong></li>
+                        <li><span>شماره موبایل</span><strong dir="ltr">{{ memory.phone }}</strong></li>
+                        <li><span>استان / شهر</span><strong class="text-info">{% if memory.province %}{{ memory.province }}{% if memory.city and memory.city != memory.province %} - {{ memory.city }}{% endif %}{% else %}ثبت نشده{% endif %}</strong></li>
+                        <li><span>شناسه چت بله</span><strong dir="ltr">{{ memory.chat_id }}</strong></li>
+                    </ul>
+                    <a href="{% url 'agent:detail' slug=agent.slug %}?chat_id={{ memory.chat_id }}" class="wa-btn is-sm w-100 justify-content-center mt-2">
+                        <i class="bi bi-funnel"></i> مشاهده همه خاطرات این کاربر
+                    </a>
+                </div>
+
+                {% if sender_memories %}
+                    <div class="wa-detail-card">
+                        <div class="wa-detail-label"><i class="bi bi-collection"></i> سایر خاطرات این کاربر ({{ sender_memories|length }})</div>
+                        <div class="d-flex flex-column gap-2 mt-2">
+                            {% for sm in sender_memories|slice:":5" %}
+                                <a href="{% url 'agent:memory_detail' slug=agent.slug tracking_code=sm.tracking_code %}" class="wa-mini-link">
+                                    <span>{{ sm.tracking_code }} • {{ sm.media_label }}</span>
+                                    <span class="wa-review-pill {{ sm.status_badge }}">{{ sm.status_label }}</span>
+                                </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{# مودال تأیید حذف #}
+<div class="modal fade" id="waDeleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content wa-modal">
+            <div class="modal-header">
+                <h5 class="modal-title text-white"><i class="bi bi-trash3 text-danger me-2"></i>حذف دائمی خاطره</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-light">
+                <p class="mb-2">آیا از حذف دائمی خاطره <strong id="waDelCode" class="text-info"></strong> مطمئن هستید؟</p>
+                <small class="text-white-50">این عملیات قابل بازگشت نیست.</small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="wa-btn" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" class="wa-btn is-danger" id="waConfirmDeleteBtn">
+                    <i class="bi bi-trash3-fill"></i> بله، حذف شود
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

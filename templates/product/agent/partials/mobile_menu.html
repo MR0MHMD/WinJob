@@ -1,0 +1,33 @@
+{% with url_ns=request.resolver_match.namespace url_name=request.resolver_match.url_name %}
+<div class="wj-drawer-context-pill">
+    <span><span class="wj-drawer-context-dot"></span>پنل فعال: {% if agent %}{{ agent.title }}{% else %}وین ایجنت{% endif %}</span>
+    <i class="bi bi-cpu-fill"></i>
+</div>
+
+<ul class="wj-drawer-list">
+    <li>
+        <a href="{% url 'accounts:dashboard_router' %}" class="wj-drawer-link">
+            <span class="wj-drawer-link-ico"><i class="bi bi-grid-1x2-fill"></i></span>میز کار وینجاب
+        </a>
+    </li>
+    {% if agent %}
+        <li>
+            <a href="{% url 'agent:detail' slug=agent.slug %}" class="wj-drawer-link {% if active_subpage == 'dashboard' %}active{% endif %}">
+                <span class="wj-drawer-link-ico"><i class="bi bi-speedometer2"></i></span>داشبورد و خاطرات
+            </a>
+        </li>
+        <li>
+            <a href="{% url 'agent:users' slug=agent.slug %}" class="wj-drawer-link {% if active_subpage == 'users' %}active{% endif %}">
+                <span class="wj-drawer-link-ico"><i class="bi bi-people-fill"></i></span>کاربران مشارکت‌کننده
+            </a>
+        </li>
+    {% endif %}
+    {% if is_agent_super_admin or accessible_agents|length > 1 %}
+        <li>
+            <a href="{% url 'agent:hub' %}?hub=1" class="wj-drawer-link {% if url_ns == 'agent' and url_name == 'hub' %}active{% endif %}">
+                <span class="wj-drawer-link-ico"><i class="bi bi-collection-fill"></i></span>همه ایجنت‌ها
+            </a>
+        </li>
+    {% endif %}
+</ul>
+{% endwith %}

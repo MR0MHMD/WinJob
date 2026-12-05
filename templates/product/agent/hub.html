@@ -1,0 +1,68 @@
+{% extends "product/agent/base.html" %}
+{% load static %}
+
+{% block title %}وین ایجنت | مدیریت ایجنت‌های اختصاصی{% endblock %}
+
+{% block content %}
+<div class="wa-page">
+    <div class="container">
+        <section class="wa-hero wa-anim">
+            <div class="wa-hero-inner">
+                <div>
+                    <span class="wa-pill"><i class="bi bi-cpu-fill"></i> WINAGENT • مرکز فرماندهی ایجنت‌های اختصاصی</span>
+                    <h1 class="wa-title">ایجنت‌های اختصاصی شما</h1>
+                    <p class="wa-sub">مانیتورینگ لحظه‌ای، امتیازدهی هوش مصنوعی و مدیریت داده‌های ربات‌های اختصاصی متصل به سرور.</p>
+                </div>
+                {% if is_agent_super_admin %}
+                    <a href="/admin/agent/customagent/add/" class="wa-btn is-primary">
+                        <i class="bi bi-plus-lg"></i> ثبت ایجنت جدید در ادمین
+                    </a>
+                {% endif %}
+            </div>
+        </section>
+
+        {% if agents %}
+            <div class="row g-3 wa-anim wa-anim-d1">
+                {% for item in agents %}
+                    <div class="col-md-6 col-lg-4">
+                        <article class="wa-agent-card">
+                            <div class="wa-agent-top">
+                                <span class="wa-agent-ico"><i class="bi bi-robot"></i></span>
+                                <span class="wa-status-badge is-{{ item.status }}">
+                                    <span class="wa-dot"></span>
+                                    {{ item.get_status_display }}
+                                </span>
+                            </div>
+                            <h3 class="wa-agent-name">{{ item.title }}</h3>
+                            {% if item.subtitle %}
+                                <div class="wa-agent-sub">{{ item.subtitle }}</div>
+                            {% endif %}
+                            <p class="wa-agent-desc">{{ item.description|default:"ایجنت اختصاصی متصل به زیرساخت اتوماسیون هوشمند وینجاب."|truncatechars:120 }}</p>
+                            <div class="wa-agent-meta">
+                                <span><i class="bi bi-broadcast"></i> {{ item.get_platform_display }}</span>
+                                <span><i class="bi bi-plug-fill"></i> سرور آنلاین</span>
+                            </div>
+                            <div class="wa-agent-actions">
+                                <a href="{% url 'agent:detail' slug=item.slug %}" class="wa-btn is-primary flex-fill justify-content-center">
+                                    ورود به داشبورد <i class="bi bi-arrow-left-short"></i>
+                                </a>
+                                {% if item.bot_link %}
+                                    <a href="{{ item.bot_link }}" target="_blank" rel="noopener" class="wa-btn" title="باز کردن ربات">
+                                        <i class="bi bi-box-arrow-up-left"></i>
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </article>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="wa-empty wa-anim wa-anim-d1">
+                <i class="bi bi-cpu"></i>
+                <h4>هنوز ایجنتی ثبت نشده است</h4>
+                <p>از پنل ادمین وینجاب اولین ایجنت اختصاصی را ثبت و کاربران مجاز آن را انتخاب کنید.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

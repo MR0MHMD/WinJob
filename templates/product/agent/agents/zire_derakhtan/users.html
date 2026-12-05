@@ -1,0 +1,94 @@
+{% extends "product/agent/base.html" %}
+{% load static humanize %}
+
+{% block title %}کاربران مشارکت‌کننده | {{ agent.title }}{% endblock %}
+
+{% block content %}
+<div class="wa-page">
+    <div class="container">
+        <section class="wa-hero wa-anim">
+            <div class="wa-hero-inner">
+                <div class="wa-hero-brand">
+                    <div class="wa-logo-box">
+                        <img src="{% static 'agent/img/zire_derakhtan_logo.webp' %}"
+                             alt="{{ agent.title }}"
+                             class="wa-logo-img"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';">
+                        <span class="wa-logo-fallback" style="display:none;"><i class="bi bi-tree-fill"></i></span>
+                    </div>
+                    <div>
+                        <span class="wa-pill"><i class="bi bi-people-fill"></i> فهرست کاربران ربات</span>
+                        <h1 class="wa-title">کاربران مشارکت‌کننده — {{ agent.title }}</h1>
+                        <p class="wa-sub">
+                            مجموع {{ stats.total_users|intcomma }} کاربر ({{ stats.registered_users|intcomma }} ثبت‌نام تکمیل‌شده)
+                            <span class="wa-sync-time">• آخرین همگام‌سازی: {{ generated_at }}</span>
+                        </p>
+                    </div>
+                </div>
+                <div class="wa-hero-actions">
+                    <a href="{% url 'agent:detail' slug=agent.slug %}" class="wa-btn">
+                        <i class="bi bi-arrow-right"></i> بازگشت به داشبورد
+                    </a>
+                    <a href="?refresh=1" class="wa-btn is-primary">
+                        <i class="bi bi-arrow-clockwise"></i> بروزرسانی آنی
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        {% if api_error %}
+            <div class="wa-alert-error"><i class="bi bi-exclamation-triangle-fill"></i> {{ api_error }}</div>
+        {% endif %}
+
+        <div class="wa-filter-bar wa-anim wa-anim-d1">
+            <div class="wa-input-wrap">
+                <i class="bi bi-search"></i>
+                <input type="text" id="waUserSearch" class="wa-input" placeholder="جستجوی زنده در نام، شماره موبایل کاربر...">
+            </div>
+        </div>
+
+        <div class="wa-table-card wa-anim wa-anim-d2">
+            <div class="table-responsive">
+                <table class="wa-table" id="waUsersTable">
+                    <thead>
+                        <tr>
+                            <th>نام و نام خانوادگی</th>
+                            <th>شماره موبایل</th>
+                                                        <th>وضعیت ثبت‌نام</th>
+                            <th>تعداد خاطرات</th>
+                            <th>برگزیده</th>
+                            <th>میانگین AI</th>
+                            <th>آخرین ارسال</th>
+                            <th>عملیات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in users_list %}
+                            <tr class="js-user-row" data-search="{{ u.full_name|lower }} {{ u.phone }} {{ u.national_id }}">
+                                <td><strong class="text-white">{{ u.full_name }}</strong></td>
+                                <td dir="ltr">{{ u.phone }}</td>
+                                                                <td><span class="wa-review-pill {{ u.step_badge }}">{{ u.step_label }}</span></td>
+                                <td><span class="wa-code">{{ u.memories_count }} خاطره</span></td>
+                                <td><span class="text-success fw-bold">{{ u.approved_count }}</span></td>
+                                <td>{% if u.avg_ai_score %}<span class="wa-score is-mid">{{ u.avg_ai_score }}/10</span>{% else %}—{% endif %}</td>
+                                <td class="wa-date">{{ u.last_memory_jalali }}</td>
+                                <td>
+                                    {% if u.memories_count > 0 %}
+                                        <a href="{% url 'agent:detail' slug=agent.slug %}?chat_id={{ u.chat_id }}" class="wa-act-btn is-detail">
+                                            <i class="bi bi-journal-text"></i> مشاهده خاطرات
+                                        </a>
+                                    {% else %}
+                                        <span class="text-white-50 small">بدون خاطره</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="8" class="text-center py-4 text-white-50">هنوز کاربری ثبت نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

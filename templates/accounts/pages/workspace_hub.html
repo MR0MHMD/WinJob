@@ -92,7 +92,7 @@
         {# سطر بالا: ۲ ستون #}
         <div class="row g-3 wj-anim wj-anim-d2">
             {# وین فوروارد #}
-            <div class="col-lg-6">
+            <div class="{% if has_winagent_access %}col-lg-4{% else %}col-lg-6{% endif %}">
                 <article class="wj-prod-card is-forward">
                     <div class="wj-prod-content">
                         <div class="wj-prod-top">
@@ -128,7 +128,7 @@
             </div>
 
             {# وین دایرکت #}
-            <div class="col-lg-6">
+            <div class="{% if has_winagent_access %}col-lg-4{% else %}col-lg-6{% endif %}">
                 <article class="wj-prod-card is-direct">
                     <div class="wj-prod-content">
                         <div class="wj-prod-top">
@@ -162,6 +162,47 @@
                     </div>
                 </article>
             </div>
+
+            {# وین ایجنت (فقط برای مدیرعامل، توسعه‌دهنده و مشتریان مجاز نمایش داده می‌شود) #}
+            {% if has_winagent_access %}
+            <div class="col-lg-4">
+                <article class="wj-prod-card is-agent">
+                    <div class="wj-prod-content">
+                        <div class="wj-prod-top">
+                            <div class="wj-prod-head-group">
+                                <span class="wj-prod-ico is-agent"><i class="bi bi-cpu-fill"></i></span>
+                                <div>
+                                    <div class="wj-prod-name">{% if single_agent %}{{ single_agent.title }}{% else %}وین ایجنت{% endif %}</div>
+                                    <div class="wj-prod-en">WINAGENT • ایجنت اختصاصی</div>
+                                </div>
+                            </div>
+                            <span class="wj-prod-status is-live">
+                                <span class="wj-prod-status-dot"></span>
+                                {% if single_agent %}{{ single_agent.get_status_display }}{% else %}{{ winagent_count }} ایجنت فعال{% endif %}
+                            </span>
+                        </div>
+                        <p class="wj-prod-desc">
+                            {% if single_agent and single_agent.subtitle %}{{ single_agent.subtitle }}{% else %}مانیتورینگ لحظه‌ای، ارزیابی هوشمند AI و مدیریت ربات‌های اختصاصی متصل به سرور.{% endif %}
+                        </p>
+                        <div class="wj-prod-stats-row">
+                            <div class="wj-prod-stat-box">
+                                <span>ایجنت‌های مجاز</span>
+                                <strong>{{ winagent_count }} ایجنت</strong>
+                            </div>
+                            <div class="wj-prod-stat-box">
+                                <span>وضعیت اتصال</span>
+                                <strong>سرور آنلاین</strong>
+                            </div>
+                        </div>
+                        <div class="wj-prod-actions">
+                            <a href="{% if single_agent %}{% url 'agent:detail' slug=single_agent.slug %}{% else %}{% url 'agent:hub' %}{% endif %}" class="wj-prod-btn is-accent">
+                                ورود به پنل وین ایجنت <i class="bi bi-arrow-left-short"></i>
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+            {% endif %}
         </div>
 
         {# سطر پایین: ۳ ستون #}

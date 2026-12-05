@@ -201,8 +201,25 @@ def dashboard_router(request):
     except Exception:
         pass
 
+    has_winagent_access = False
+    winagent_count = 0
+    single_agent = None
+    try:
+        from product.agent.permissions import get_accessible_agents, is_agent_super_admin
+        _user_agents = list(get_accessible_agents(user))
+        _is_agent_super = is_agent_super_admin(user)
+        has_winagent_access = bool(_user_agents or _is_agent_super)
+        winagent_count = len(_user_agents)
+        if len(_user_agents) == 1 and not _is_agent_super:
+            single_agent = _user_agents[0]
+    except Exception:
+        pass
+
     context = {
         "noindex": True,
+        "has_winagent_access": has_winagent_access,
+        "winagent_count": winagent_count,
+        "single_agent": single_agent,
         "wd_active": wd_active,
         "wd_plan_name": wd_plan_name,
         "wd_days_left": wd_days_left,

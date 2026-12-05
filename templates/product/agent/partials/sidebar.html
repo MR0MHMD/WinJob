@@ -1,0 +1,91 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'partials/css/sidebar.css' %}">
+
+{% with url_ns=request.resolver_match.namespace url_name=request.resolver_match.url_name %}
+<aside class="wj-sidebar" id="wjSidebar" dir="rtl">
+
+    <div class="wj-sidebar-brand">
+        <span class="wj-sidebar-brand-text">وین ایجنت</span>
+        <i class="bi bi-cpu-fill text-info"></i>
+    </div>
+
+    <nav class="wj-sidebar-nav">
+        <ul class="wj-sidebar-list wj-sidebar-list-support">
+            <li class="wj-sidebar-item">
+                <a href="{% url 'accounts:dashboard_router' %}" class="wj-sidebar-link">
+                    <span class="wj-sidebar-icon"><i class="bi bi-grid-1x2-fill"></i></span>
+                    <span class="wj-sidebar-text">میز کار وینجاب</span>
+                </a>
+            </li>
+            <li class="wj-sidebar-item">
+                <a href="{% url 'core:home' %}" class="wj-sidebar-link">
+                    <span class="wj-sidebar-icon"><i class="bi bi-house-door"></i></span>
+                    <span class="wj-sidebar-text">خانه</span>
+                </a>
+            </li>
+            {% if request.user.is_authenticated and request.user.has_support_access %}
+                <li class="wj-sidebar-item">
+                    <a href="{% url 'support:dashboard' %}" class="wj-sidebar-link">
+                        <span class="wj-sidebar-icon"><i class="bi bi-shield-lock-fill"></i></span>
+                        <span class="wj-sidebar-text">پنل پشتیبانی</span>
+                    </a>
+                </li>
+            {% endif %}
+        </ul>
+
+        {% if agent %}
+            <div class="wj-sidebar-group">
+                <span class="wj-sidebar-group-title">{{ agent.title }}</span>
+                <ul class="wj-sidebar-list">
+                    <li class="wj-sidebar-item">
+                        <a href="{% url 'agent:detail' slug=agent.slug %}"
+                           class="wj-sidebar-link {% if active_subpage == 'dashboard' %}active{% endif %}">
+                            <span class="wj-sidebar-icon"><i class="bi bi-speedometer2"></i></span>
+                            <span class="wj-sidebar-text">داشبورد و خاطرات</span>
+                        </a>
+                    </li>
+                    <li class="wj-sidebar-item">
+                        <a href="{% url 'agent:users' slug=agent.slug %}"
+                           class="wj-sidebar-link {% if active_subpage == 'users' %}active{% endif %}">
+                            <span class="wj-sidebar-icon"><i class="bi bi-people-fill"></i></span>
+                            <span class="wj-sidebar-text">کاربران مشارکت‌کننده</span>
+                        </a>
+                    </li>
+                    {% if agent.bot_link %}
+                        <li class="wj-sidebar-item">
+                            <a href="{{ agent.bot_link }}" target="_blank" rel="noopener" class="wj-sidebar-link">
+                                <span class="wj-sidebar-icon"><i class="bi bi-box-arrow-up-left"></i></span>
+                                <span class="wj-sidebar-text">باز کردن ربات بله</span>
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <div class="wj-sidebar-group">
+            <span class="wj-sidebar-group-title">ایجنت‌های اختصاصی من</span>
+            <ul class="wj-sidebar-list">
+                {% if is_agent_super_admin or accessible_agents|length > 1 %}
+                    <li class="wj-sidebar-item">
+                        <a href="{% url 'agent:hub' %}?hub=1"
+                           class="wj-sidebar-link {% if url_ns == 'agent' and url_name == 'hub' %}active{% endif %}">
+                            <span class="wj-sidebar-icon"><i class="bi bi-collection-fill"></i></span>
+                            <span class="wj-sidebar-text">همه ایجنت‌ها</span>
+                        </a>
+                    </li>
+                {% endif %}
+                {% for item in accessible_agents %}
+                    <li class="wj-sidebar-item">
+                        <a href="{% url 'agent:detail' slug=item.slug %}"
+                           class="wj-sidebar-link {% if agent and agent.pk == item.pk and not active_subpage %}active{% endif %}">
+                            <span class="wj-sidebar-icon"><i class="bi bi-robot"></i></span>
+                            <span class="wj-sidebar-text">{{ item.title }}</span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </nav>
+</aside>
+{% endwith %}

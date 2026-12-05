@@ -40,6 +40,7 @@ urlpatterns = [
     path('webhooks/', include("product.forward.messengers.urls", namespace="messengers")),
     path('forward/subscriptions/', include("product.forward.subscriptions.urls", namespace='forward_subscriptions')),
     path('forward/', include("product.forward.broadcast.urls", namespace='broadcast')),
+    path('agent/', include("product.agent.urls", namespace='agent')),
     path('', include("core.urls", namespace="core")),
 ]
 

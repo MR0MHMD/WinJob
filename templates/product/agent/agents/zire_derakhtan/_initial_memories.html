@@ -1,0 +1,86 @@
+{% if memories %}
+<div class="row g-3" id="waCardsView">
+    {% for m in memories %}
+        <div class="col-12 col-xl-6 wa-memory-col" data-tracking="{{ m.tracking_code }}">
+            <article class="wa-memory-card is-status-{{ m.review_status }}">
+                <div class="wa-mem-top">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <a href="{% url 'agent:memory_detail' slug=agent.slug tracking_code=m.tracking_code %}" class="wa-code text-decoration-none">{{ m.tracking_code }}</a>
+                        <span class="wa-badge {{ m.media_badge }}">
+                            <i class="bi {{ m.media_icon }}"></i> {{ m.media_label }}
+                            {% if m.size_mb %}({{ m.size_mb }} MB){% endif %}
+                        </span>
+                        {% if m.ai_score %}
+                            <span class="wa-score {{ m.score_tier }}"><i class="bi bi-star-fill"></i> {{ m.ai_score }}/10</span>
+                        {% endif %}
+                        {% if m.ai_category %}
+                            <span class="wa-cat">{{ m.ai_category }}</span>
+                        {% endif %}
+                    </div>
+                    <span class="wa-review-pill {{ m.status_badge }} js-status-pill">
+                        <i class="bi {{ m.status_icon }}"></i> {{ m.status_label }}
+                    </span>
+                </div>
+
+                <div class="wa-sender-row">
+                    <span><i class="bi bi-person-fill"></i> <strong>{{ m.full_name }}</strong></span>
+                    <span dir="ltr"><i class="bi bi-telephone-fill"></i> {{ m.phone }}</span>
+                    {% if m.province %}<span class="text-info"><i class="bi bi-geo-alt-fill"></i> {{ m.province }}{% if m.city and m.city != m.province %}، {{ m.city }}{% endif %}</span>{% endif %}
+                    <span class="wa-date"><i class="bi bi-clock"></i> {{ m.created_jalali }}</span>
+                </div>
+
+                {% if m.ai_summary %}
+                    <div class="wa-ai-summary">
+                        <i class="bi bi-stars text-info"></i>
+                        <span><strong>خلاصه AI:</strong> {{ m.ai_summary }}</span>
+                    </div>
+                {% endif %}
+
+                {% if m.text_or_caption %}
+                    <div class="wa-mem-text">{{ m.text_or_caption|truncatechars:240|linebreaksbr }}</div>
+                {% endif %}
+
+                <div class="wa-mem-actions js-actions-bar" data-tracking="{{ m.tracking_code }}" data-status="{{ m.review_status }}">
+                    <a href="{% url 'agent:memory_detail' slug=agent.slug tracking_code=m.tracking_code %}" class="wa-act-btn is-detail">
+                        <i class="bi bi-eye-fill"></i> جزئیات کامل
+                    </a>
+                    {% if m.file_id %}
+                        <button type="button" class="wa-act-btn is-play js-open-media"
+                                data-file-id="{{ m.file_id }}"
+                                data-media-type="{{ m.media_type }}"
+                                data-tracking="{{ m.tracking_code }}"
+                                data-title="{{ m.tracking_code }} - {{ m.full_name }}">
+                            <i class="bi bi-play-circle-fill"></i> پخش
+                        </button>
+                    {% endif %}
+                    {% if can_manage %}
+                        <span class="js-status-btns d-inline-flex flex-wrap gap-1">
+                            {% if m.review_status == 'new' %}
+                                <button type="button" class="wa-act-btn is-approve js-review-btn" data-tracking="{{ m.tracking_code }}" data-status="approved">
+                                    <i class="bi bi-check-circle"></i> برگزیده سریال
+                                </button>
+                                <button type="button" class="wa-act-btn is-archive js-review-btn" data-tracking="{{ m.tracking_code }}" data-status="rejected">
+                                    <i class="bi bi-archive"></i> آرشیو
+                                </button>
+                            {% else %}
+                                <button type="button" class="wa-act-btn is-reconsider js-review-btn" data-tracking="{{ m.tracking_code }}" data-status="new">
+                                    <i class="bi bi-arrow-counterclockwise"></i> تجدید نظر در وضعیت
+                                </button>
+                            {% endif %}
+                        </span>
+                        <button type="button" class="wa-act-btn is-delete ms-auto js-delete-btn" data-tracking="{{ m.tracking_code }}">
+                            <i class="bi bi-trash3"></i> حذف
+                        </button>
+                    {% endif %}
+                </div>
+            </article>
+        </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="wa-empty">
+    <i class="bi bi-inbox"></i>
+    <h4>خاطره‌ای با این فیلتر پیدا نشد</h4>
+    <p>فیلترها را تغییر دهید یا منتظر ثبت خاطرات جدید بمانید.</p>
+</div>
+{% endif %}

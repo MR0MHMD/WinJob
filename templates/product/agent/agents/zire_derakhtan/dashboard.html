@@ -1,0 +1,390 @@
+{% extends "product/agent/base.html" %}
+{% load static humanize %}
+
+{% block title %}{{ agent.title }} | وین ایجنت
+{# مودال فیلتر پیشرفته (کاملاً AJAX بدون ریلود صفحه) #}
+<div class="modal fade" id="waFilterModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content wa-modal">
+            <div class="modal-header">
+                <h5 class="modal-title text-white"><i class="bi bi-funnel-fill text-info me-2"></i>فیلتر پیشرفته خاطرات</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label text-white-50 small fw-bold">وضعیت بررسی</label>
+                        <select id="waFilterStatus" class="wa-select">
+                            <option value="all" {% if filters.status == 'all' or not filters.status %}selected{% endif %}>همه وضعیت‌ها</option>
+                            <option value="new" {% if filters.status == 'new' %}selected{% endif %}>در انتظار بررسی</option>
+                            <option value="approved" {% if filters.status == 'approved' %}selected{% endif %}>برگزیده سریال</option>
+                            <option value="rejected" {% if filters.status == 'rejected' %}selected{% endif %}>آرشیو شده</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label text-white-50 small fw-bold">قالب خاطره</label>
+                        <select id="waFilterMedia" class="wa-select">
+                            <option value="all" {% if filters.media_type == 'all' or not filters.media_type %}selected{% endif %}>همه قالب‌ها</option>
+                            <option value="text" {% if filters.media_type == 'text' %}selected{% endif %}>متن</option>
+                            <option value="voice" {% if filters.media_type == 'voice' %}selected{% endif %}>صوت / ویس</option>
+                            <option value="photo" {% if filters.media_type == 'photo' %}selected{% endif %}>تصویر</option>
+                            <option value="video" {% if filters.media_type == 'video' %}selected{% endif %}>ویدیو</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label text-white-50 small fw-bold">دسته‌بندی موضوعی</label>
+                        <select id="waFilterCategory" class="wa-select">
+                            <option value="all" {% if filters.category == 'all' or not filters.category %}selected{% endif %}>همه دسته‌بندی‌ها</option>
+                            {% for cat in categories_list %}
+                                <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label text-white-50 small fw-bold">استان</label>
+                        <select id="waFilterProvince" class="wa-select">
+                            <option value="all" {% if filters.province == 'all' or not filters.province %}selected{% endif %}>همه استان‌ها</option>
+                            {% for prov in provinces_list %}
+                                <option value="{{ prov }}" {% if filters.province == prov %}selected{% endif %}>{{ prov }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label text-white-50 small fw-bold">مرتب‌سازی</label>
+                        <select id="waFilterSort" class="wa-select">
+                            <option value="newest" {% if filters.sort != 'score_desc' %}selected{% endif %}>جدیدترین خاطرات</option>
+                            <option value="score_desc" {% if filters.sort == 'score_desc' %}selected{% endif %}>بالاترین امتیاز هوش مصنوعی</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label text-white-50 small fw-bold">حداقل امتیاز هوش مصنوعی</label>
+                        <select id="waFilterScore" class="wa-select">
+                            <option value="" {% if not filters.min_score %}selected{% endif %}>همه امتیازها</option>
+                            <option value="8" {% if filters.min_score == '8' %}selected{% endif %}>ممتاز (۸ به بالا)</option>
+                            <option value="6" {% if filters.min_score == '6' %}selected{% endif %}>خوب (۶ به بالا)</option>
+                            <option value="4" {% if filters.min_score == '4' %}selected{% endif %}>متوسط (۴ به بالا)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="wa-btn" id="waModalResetFiltersBtn">پاک کردن فیلترها</button>
+                <button type="button" class="wa-btn is-primary" id="waApplyFiltersBtn">
+                    <i class="bi bi-check2"></i> اعمال فیلترها
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="wa-page"
+     id="waDashboardRoot"
+     data-api-url="{% url 'agent:memories_api' slug=agent.slug %}"
+     data-review-url="{% url 'agent:review' slug=agent.slug %}"
+     data-delete-url="{% url 'agent:delete' slug=agent.slug %}"
+     data-media-url="{% url 'agent:media' slug=agent.slug %}"
+     data-users-url="{% url 'agent:users' slug=agent.slug %}"
+     data-export-url="{% url 'agent:export_excel' slug=agent.slug %}"
+     data-can-manage="{% if can_manage %}1{% else %}0{% endif %}"
+     data-csrf="{{ csrf_token }}">
+    <div class="container">
+
+        {# ۱. هدر فرماندهی همراه با لوگوی اختصاصی سریال «زیر درختان شهر» #}
+        <section class="wa-hero wa-anim">
+            <div class="wa-hero-inner">
+                <div class="wa-hero-brand">
+                    <div class="wa-logo-box">
+                        <img src="{% static 'agent/img/zire_derakhtan_logo.webp' %}"
+                             alt="{{ agent.title }}"
+                             class="wa-logo-img"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';">
+                        <span class="wa-logo-fallback" style="display:none;"><i class="bi bi-tree-fill"></i></span>
+                    </div>
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <span class="wa-pill"><i class="bi bi-cpu-fill"></i> {{ agent.get_platform_display }} • متصل به سرور</span>
+                            <span class="wa-status-badge is-{{ agent.status }}">
+                                <span class="wa-dot"></span> {{ agent.get_status_display }}
+                            </span>
+                            {% if not can_manage %}
+                                <span class="wa-pill is-muted"><i class="bi bi-eye"></i> حالت مشاهده‌گر</span>
+                            {% endif %}
+                        </div>
+                        <h1 class="wa-title">{{ agent.title }}</h1>
+                        <p class="wa-sub">
+                            {{ agent.subtitle|default:"سامانه هوشمند جمع‌آوری، غربالگری و امتیازدهی خاطرات مردمی" }}
+                            <span class="wa-sync-time" id="waSyncTime">• آخرین همگام‌سازی: {{ generated_at }}</span>
+                        </p>
+                    </div>
+                </div>
+                <div class="wa-hero-actions">
+                    <button type="button" class="wa-btn is-primary" id="waForceRefreshBtn">
+                        <i class="bi bi-arrow-clockwise"></i> بروزرسانی آنی
+                    </button>
+                    <a href="{% url 'agent:export_excel' slug=agent.slug %}" class="wa-btn is-excel" id="waExportExcelBtn">
+                        <i class="bi bi-file-earmark-excel-fill"></i> خروجی اکسل
+                    </a>
+                    <a href="{% url 'agent:users' slug=agent.slug %}" class="wa-btn">
+                        <i class="bi bi-people-fill"></i> لیست کاربران ({{ stats.total_users }})
+                    </a>
+                    {% if agent.bot_link %}
+                        <a href="{{ agent.bot_link }}" target="_blank" rel="noopener" class="wa-btn">
+                            <i class="bi bi-box-arrow-up-left"></i> ربات در بله
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+
+        {% if api_error %}
+            <div class="wa-alert-error wa-anim">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                <div><strong>خطا در ارتباط با سرور:</strong> <span>{{ api_error }}</span></div>
+            </div>
+        {% endif %}
+
+        {# ۲. کارت‌های KPI درخشان #}
+        <div class="row g-3 mb-3 wa-anim wa-anim-d1">
+            <div class="col-6 col-lg-3">
+                <div class="wa-kpi is-cyan">
+                    <span class="wa-kpi-ico"><i class="bi bi-journal-richtext"></i></span>
+                    <div>
+                        <div class="wa-kpi-lbl">کل خاطرات ثبت‌شده</div>
+                        <div class="wa-kpi-val" id="kpiTotalMemories">{{ stats.total_memories|intcomma }}</div>
+                        <div class="wa-kpi-hint"><span id="kpiNewCount">{{ stats.new_count }}</span> در انتظار بررسی</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <a href="{% url 'agent:users' slug=agent.slug %}" class="wa-kpi is-violet text-decoration-none">
+                    <span class="wa-kpi-ico"><i class="bi bi-people-fill"></i></span>
+                    <div>
+                        <div class="wa-kpi-lbl">مشارکت‌کنندگان</div>
+                        <div class="wa-kpi-val" id="kpiRegisteredUsers">{{ stats.registered_users|intcomma }}</div>
+                        <div class="wa-kpi-hint">از {{ stats.total_users }} شروع‌کننده</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="wa-kpi is-amber">
+                    <span class="wa-kpi-ico"><i class="bi bi-stars"></i></span>
+                    <div>
+                        <div class="wa-kpi-lbl">میانگین امتیاز AI</div>
+                        <div class="wa-kpi-val"><span id="kpiAvgScore">{{ stats.avg_ai_score }}</span> <small>/۱۰</small></div>
+                        <div class="wa-kpi-hint">{{ stats.high_score_count }} خاطره ممتاز (۸+)</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="wa-kpi is-emerald">
+                    <span class="wa-kpi-ico"><i class="bi bi-check2-circle"></i></span>
+                    <div>
+                        <div class="wa-kpi-lbl">برگزیده برای سریال</div>
+                        <div class="wa-kpi-val" id="kpiApproved">{{ stats.approved_count|intcomma }}</div>
+                        <div class="wa-kpi-hint"><span id="kpiRejected">{{ stats.rejected_count }}</span> آرشیو شده</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {# ۳. بخش نمودارها (هم‌سطح داشبورد وین فوروارد و وین دایرکت) #}
+        <div class="row g-3 mb-3 wa-anim wa-anim-d1">
+            <div class="col-lg-8">
+                <div class="wa-chart-panel">
+                    <div class="wa-chart-head">
+                        <div>
+                            <h5 class="wa-chart-title"><i class="bi bi-activity text-info"></i> روند دریافت خاطرات (زمان تهران)</h5>
+                            <small class="text-white-50">مقایسه کل خاطرات دریافتی با خاطرات برگزیده سریال</small>
+                        </div>
+                        <div class="wa-range-tabs" id="waChartRangeTabs">
+                            <button type="button" class="wa-range-btn is-active" data-range="7d">۷ روز</button>
+                            <button type="button" class="wa-range-btn" data-range="14d">۱۴ روز</button>
+                            <button type="button" class="wa-range-btn" data-range="30d">۳۰ روز</button>
+                        </div>
+                    </div>
+                    <div class="wa-chart-wrap">
+                        <canvas id="waTrendChart" data-series='{{ chart_series_json|safe }}'></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="wa-chart-panel">
+                    <div class="wa-chart-head">
+                        <div>
+                            <h5 class="wa-chart-title"><i class="bi bi-pie-chart-fill text-warning"></i> توزیع قالب‌های ارسالی</h5>
+                            <small class="text-white-50">متن، صوت/ویس، تصویر و ویدیو</small>
+                        </div>
+                    </div>
+                    <div class="wa-donut-wrap">
+                        <canvas id="waMediaDonutChart" data-values='{{ media_donut_json|safe }}'></canvas>
+                    </div>
+                    <div class="wa-donut-legend">
+                        <span><i class="bi bi-circle-fill" style="color:#22d3ee"></i> متن ({{ stats.text_count }})</span>
+                        <span><i class="bi bi-circle-fill" style="color:#fbbf24"></i> صوت ({{ stats.voice_count }})</span>
+                        <span><i class="bi bi-circle-fill" style="color:#34d399"></i> تصویر ({{ stats.photo_count }})</span>
+                        <span><i class="bi bi-circle-fill" style="color:#f43f5e"></i> ویدیو ({{ stats.video_count }})</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {# ۴. نوار جستجوی سریع + دکمه مودال فیلتر پیشرفته + سوییچ حالت کارتی / جدولی #}
+        <div class="wa-filter-bar wa-anim wa-anim-d2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="wa-input-wrap flex-grow-1" style="min-width: 220px;">
+                    <i class="bi bi-search"></i>
+                    <input type="text" id="waFilterQ" value="{{ filters.q }}" class="wa-input"
+                           placeholder="جستجوی آنی در نام، موبایل، استان، شهر، کد پیگیری یا متن...">
+                </div>
+                <button type="button" class="wa-btn is-primary" data-bs-toggle="modal" data-bs-target="#waFilterModal">
+                    <i class="bi bi-funnel-fill"></i> فیلترها
+                    <span class="badge bg-dark text-info rounded-pill ms-1" id="waActiveFilterCount" style="display:none;">0</span>
+                </button>
+                <div class="wa-view-switch" id="waViewSwitch" role="group" aria-label="تغییر حالت نمایش">
+                    <button type="button" class="wa-view-btn is-active" data-view="cards" title="نمای کارتی">
+                        <i class="bi bi-grid-fill"></i>
+                    </button>
+                    <button type="button" class="wa-view-btn" data-view="table" title="نمای جدولی">
+                        <i class="bi bi-table"></i>
+                    </button>
+                </div>
+                <button type="button" class="wa-btn is-sm" id="waClearFiltersBtn" title="پاک کردن همه فیلترها">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <div class="wa-active-chips mt-2" id="waActiveChips" style="display:none;"></div>
+            <input type="hidden" id="waFilterChatId" value="{{ filters.chat_id }}">
+        </div>
+
+        {# ۵. هدر لیست و نشانگر بارگذاری AJAX #}
+        <div class="wa-list-head d-flex align-items-center justify-content-between wa-anim wa-anim-d2">
+            <div>
+                نمایش <strong id="shownCount">{{ memories|length }}</strong> خاطره
+                {% if filters.chat_id %}
+                    <span class="wa-pill ms-2">فیلتر روی یک کاربر خاص</span>
+                {% endif %}
+            </div>
+            <span class="wa-loading-pill" id="waAjaxLoading" style="display:none;">
+                <span class="spinner-border spinner-border-sm"></span> در حال بروزرسانی...
+            </span>
+        </div>
+
+        {# ۶. کانتینر رندر زنده خاطرات (کارتی + جدولی) #}
+        <div id="waMemoriesContainer" class="wa-anim wa-anim-d3">
+            {% include "product/agent/agents/zire_derakhtan/_initial_memories.html" %}
+        </div>
+    </div>
+</div>
+
+{# مودال پخش اختصاصی مدیا (صوت، تصویر، ویدیو) #}
+<div class="modal fade" id="waMediaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content wa-modal">
+            <div class="modal-header">
+                <h5 class="modal-title text-white" id="waMediaTitle">پخش فایل</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="waMediaBody"></div>
+        </div>
+    </div>
+</div>
+
+{# مودال تأیید حذف رکورد #}
+<div class="modal fade" id="waDeleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content wa-modal">
+            <div class="modal-header">
+                <h5 class="modal-title text-white"><i class="bi bi-trash3 text-danger me-2"></i>حذف دائمی خاطره</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-light">
+                <p class="mb-2">آیا مطمئن هستید که می‌خواهید خاطره با کد پیگیری <strong id="waDelCode" class="text-info"></strong> را برای همیشه حذف کنید؟</p>
+                <small class="text-white-50">این عملیات مستقیم در سرور اجرا می‌شود و قابل بازگشت نیست.</small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="wa-btn" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" class="wa-btn is-danger" id="waConfirmDeleteBtn">
+                    <i class="bi bi-trash3-fill"></i> بله، حذف شود
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# مودال فیلتر پیشرفته (کاملاً AJAX بدون ریلود صفحه) #}
+<div class="modal fade" id="waFilterModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content wa-modal">
+            <div class="modal-header">
+                <h5 class="modal-title text-white"><i class="bi bi-funnel-fill text-info me-2"></i>فیلتر پیشرفته خاطرات</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label text-white-50 small fw-bold">وضعیت بررسی</label>
+                        <select id="waFilterStatus" class="wa-select">
+                            <option value="all" {% if filters.status == 'all' or not filters.status %}selected{% endif %}>همه وضعیت‌ها</option>
+                            <option value="new" {% if filters.status == 'new' %}selected{% endif %}>در انتظار بررسی</option>
+                            <option value="approved" {% if filters.status == 'approved' %}selected{% endif %}>برگزیده سریال</option>
+                            <option value="rejected" {% if filters.status == 'rejected' %}selected{% endif %}>آرشیو شده</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label text-white-50 small fw-bold">قالب خاطره</label>
+                        <select id="waFilterMedia" class="wa-select">
+                            <option value="all" {% if filters.media_type == 'all' or not filters.media_type %}selected{% endif %}>همه قالب‌ها</option>
+                            <option value="text" {% if filters.media_type == 'text' %}selected{% endif %}>متن</option>
+                            <option value="voice" {% if filters.media_type == 'voice' %}selected{% endif %}>صوت / ویس</option>
+                            <option value="photo" {% if filters.media_type == 'photo' %}selected{% endif %}>تصویر</option>
+                            <option value="video" {% if filters.media_type == 'video' %}selected{% endif %}>ویدیو</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label text-white-50 small fw-bold">دسته‌بندی موضوعی</label>
+                        <select id="waFilterCategory" class="wa-select">
+                            <option value="all" {% if filters.category == 'all' or not filters.category %}selected{% endif %}>همه دسته‌بندی‌ها</option>
+                            {% for cat in categories_list %}
+                                <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label text-white-50 small fw-bold">استان</label>
+                        <select id="waFilterProvince" class="wa-select">
+                            <option value="all" {% if filters.province == 'all' or not filters.province %}selected{% endif %}>همه استان‌ها</option>
+                            {% for prov in provinces_list %}
+                                <option value="{{ prov }}" {% if filters.province == prov %}selected{% endif %}>{{ prov }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label text-white-50 small fw-bold">مرتب‌سازی</label>
+                        <select id="waFilterSort" class="wa-select">
+                            <option value="newest" {% if filters.sort != 'score_desc' %}selected{% endif %}>جدیدترین خاطرات</option>
+                            <option value="score_desc" {% if filters.sort == 'score_desc' %}selected{% endif %}>بالاترین امتیاز هوش مصنوعی</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label text-white-50 small fw-bold">حداقل امتیاز هوش مصنوعی</label>
+                        <select id="waFilterScore" class="wa-select">
+                            <option value="" {% if not filters.min_score %}selected{% endif %}>همه امتیازها</option>
+                            <option value="8" {% if filters.min_score == '8' %}selected{% endif %}>ممتاز (۸ به بالا)</option>
+                            <option value="6" {% if filters.min_score == '6' %}selected{% endif %}>خوب (۶ به بالا)</option>
+                            <option value="4" {% if filters.min_score == '4' %}selected{% endif %}>متوسط (۴ به بالا)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="wa-btn" id="waModalResetFiltersBtn">پاک کردن فیلترها</button>
+                <button type="button" class="wa-btn is-primary" id="waApplyFiltersBtn">
+                    <i class="bi bi-check2"></i> اعمال فیلترها
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
