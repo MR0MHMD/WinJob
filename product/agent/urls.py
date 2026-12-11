@@ -13,4 +13,8 @@ urlpatterns = [
     path('<slug:slug>/review/', views.dispatch_agent_review, name='review'),
     path('<slug:slug>/delete/', views.dispatch_agent_delete, name='delete'),
     path('<slug:slug>/media/', views.dispatch_agent_media, name='media'),
+    path('<slug:slug>/lottery/draw/', views.dispatch_agent_lottery_draw, name='lottery_draw'),
+    path('<slug:slug>/lottery/save/', views.dispatch_agent_lottery_save, name='lottery_save'),
+    path('<slug:slug>/lottery/notify/', views.dispatch_agent_lottery_notify, name='lottery_notify'),
+    path('<slug:slug>/lottery/delete-winner/', views.dispatch_agent_lottery_delete_winner, name='lottery_delete_winner'),
 ]

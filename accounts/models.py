@@ -237,10 +237,19 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
 
     @property
     def is_winforward_partner(self):
-        """آیا شریک تجاری (بازاریاب اصلی) فعال وین فوروارد است؟ (آماده اتصال به مدل افیلیت وین فوروارد)"""
+        """آیا شریک تجاری (بازاریاب اصلی) فعال وین فوروارد است؟"""
         try:
             ref = getattr(self, "winforward_referral_code", None)
             return bool(ref and ref.is_active and getattr(ref, "role", None) == "partner")
+        except Exception:
+            return False
+
+    @property
+    def is_winforward_affiliate(self):
+        """آیا شریک تجاری یا بازاریاب فعال وین فوروارد است؟"""
+        try:
+            ref = getattr(self, "winforward_referral_code", None)
+            return bool(ref and ref.is_active and getattr(ref, "role", None) in ("partner", "marketer"))
         except Exception:
             return False
 
@@ -277,7 +286,7 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
             return True
         if self.can_supply:
             return True
-        if self.is_windirect_affiliate:
+        if self.is_windirect_affiliate or self.is_winforward_affiliate:
             return True
         return False
 

@@ -9,10 +9,14 @@ from zoneinfo import ZoneInfo
 import jdatetime
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
+from django.contrib import messages
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
+from product.direct.common.cache_store import clear_page_meta_alert
+from product.direct.common.context import get_user_meta_alerts
+from product.direct.common.safety import get_safety_guide_url
 
 from product.direct.automations.models import (
     Automation,
@@ -301,6 +305,8 @@ def dashboard(request):
 
     context = {
         "noindex": True,
+        "safety_guide_url": get_safety_guide_url(),
+        "page_meta_alerts": get_user_meta_alerts(user),
         "persian_date": _persian_today_str(),
         "subscription": subscription,
         "subscription_days_left": subscription_days_left,
@@ -326,3 +332,17 @@ def dashboard(request):
         "recent_activities": recent_activities,
     }
     return render(request, "product/direct/common/dashboard.html", context)
+
+
+@login_required(login_url="accounts:login")
+@require_POST
+def dismiss_meta_alert(request, connection_id: int):
+    """بستن دستی هشدار متا روی پیج پس از بررسی Support Inbox توسط کاربر."""
+    conn = get_object_or_404(InstagramConnection, pk=connection_id, owner=request.user)
+    if conn.instagram_user_id:
+        clear_page_meta_alert(conn.instagram_user_id)
+    messages.info(request, f"هشدار متا برای پیج @{conn.username} بسته شد.")
+    next_url = (request.POST.get("next") or "").strip()
+    if next_url.startswith("/"):
+        return redirect(next_url)
+    return redirect("direct:dashboard")

@@ -1,27 +1,39 @@
-"""سرویس‌های هسته سیستم توکنی وین فوروارد — محاسبه نرخ، کسر/شارژ اتمیک، هدیه و خرید بسته."""
+"""سرویس‌های هسته سیستم توکنی وین فوروارد — محاسبه نرخ، کسر/شارژ اتمیک، کد معرف ۵ رقمی، هدیه +۱۰٪/+۵٪ و خرید بسته."""
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Optional
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from payment.constants import (
+    WINFORWARD_BUYER_GIFT_TOKEN_PERCENT,
+    WINFORWARD_REFERRER_GIFT_TOKEN_PERCENT,
+)
 from product.forward.constants import (
     MAX_FILE_SIZE_BYTES,
-    MAX_FILE_SIZE_MB,
     PRICING_CONFIG,
     TokenPricingConfig,
 )
 from .models import (
     FORWARD_PLATFORM_SLUGS,
+    ForwardReferralCode,
+    ForwardReferralRedemption,
     ForwardSubscriptionAccount,
     ForwardSubscriptionOrder,
     ForwardSubscriptionPlan,
     ForwardTokenTransaction,
 )
+
+_PERSIAN_ARABIC_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def normalize_referral_code(raw_code: str) -> str:
+    """تبدیل ارقام فارسی/عربی به لاتین و حذف فاصله‌های اضافه."""
+    return (raw_code or "").strip().translate(_PERSIAN_ARABIC_DIGITS)
 
 
 def account_for(user) -> ForwardSubscriptionAccount:
@@ -48,18 +60,7 @@ def calculate_delivery_token_cost(
     use_ai_watermark: bool = False,
     pricing: Optional[TokenPricingConfig] = None,
 ) -> int:
-    """محاسبه دقیق توکن مصرفی برای هر تحویل موفق در یک کانال طبق تعرفه وین فوروارد.
-
-    - متن ساده: ۲ توکن
-    - عکس: ۲ توکن (+۲ با کپشن = ۴)
-    - استیکر و گیف: ۳ توکن
-    - صوت، ویس، فایل، ویدیو:
-        زیر ۵ مگ: ۵ (+۲ با کپشن = ۷)
-        ۵ تا ۱۰ مگ: ۷ (+۲ با کپشن = ۹)
-        ۱۰ تا ۲۰ مگ: ۱۰ (+۲ با کپشن = ۱۲)
-    - افزونه هاب تیمی: +۲ توکن
-    - افزونه حذف واترمارک هوش مصنوعی: +۵ توکن
-    """
+    """محاسبه دقیق توکن مصرفی برای هر تحویل موفق در یک کانال طبق تعرفه وین فوروارد."""
     cfg = pricing or get_pricing_config()
     ctype = (content_type or "text").lower()
 
@@ -157,6 +158,75 @@ def _calculate_vat(subtotal: int) -> int:
         return int(round(subtotal * 0.10))
 
 
+def ensure_forward_customer_referral_code(user) -> ForwardReferralCode:
+    """تضمین وجود کد معرف ۵ رقمی یکتا برای کاربر وین فوروارد."""
+    existing = ForwardReferralCode.objects.filter(owner=user).first()
+    if existing:
+        return existing
+    return ForwardReferralCode.objects.create(
+        owner=user,
+        role=ForwardReferralCode.Role.CUSTOMER,
+        is_active=True,
+    )
+
+
+def validate_forward_referral_code(user, raw_code: str) -> ForwardReferralCode:
+    """اعتبارسنجی کد معرف ۵ رقمی وین فوروارد پیش از اعمال روی سفارش."""
+    code = normalize_referral_code(raw_code)
+    if len(code) != 5 or not code.isdigit():
+        raise ValidationError("کد معرف باید دقیقاً یک عدد ۵ رقمی باشد.")
+
+    referral = (
+        ForwardReferralCode.objects.select_related("owner", "parent_partner")
+        .filter(code=code, is_active=True)
+        .first()
+    )
+    if not referral:
+        raise ValidationError("کد معرف واردشده معتبر یا فعال نیست.")
+    if referral.owner_id == user.pk:
+        raise ValidationError("استفاده از کد معرف خودتان مجاز نیست.")
+    if ForwardReferralRedemption.objects.filter(buyer=user, referral=referral).exists():
+        raise ValidationError("شما قبلاً یک‌بار از این کد معرف استفاده کرده‌اید.")
+    return referral
+
+
+def calculate_referral_bonus_tokens(tokens_amount: int) -> tuple[int, int]:
+    """محاسبه دقیق توکن هدیه خریدار (+۱۰٪) و صاحب کد معرف (+۵٪)."""
+    qty = max(0, int(tokens_amount or 0))
+    buyer_bonus = qty * int(WINFORWARD_BUYER_GIFT_TOKEN_PERCENT) // 100
+    owner_bonus = qty * int(WINFORWARD_REFERRER_GIFT_TOKEN_PERCENT) // 100
+    return buyer_bonus, owner_bonus
+
+
+@transaction.atomic
+def update_forward_order_referral(
+    order: ForwardSubscriptionOrder,
+    user,
+    raw_code: str,
+) -> ForwardSubscriptionOrder:
+    """اعمال یا حذف کد معرف ۵ رقمی روی سفارش در انتظار پرداخت وین فوروارد."""
+    order = ForwardSubscriptionOrder.objects.select_for_update().get(
+        pk=order.pk,
+        user=user,
+        status=ForwardSubscriptionOrder.Status.PENDING,
+    )
+    code = normalize_referral_code(raw_code)
+    if not code:
+        order.referral = None
+        order.buyer_gift_tokens = 0
+        order.referrer_gift_tokens = 0
+        order.save(update_fields=["referral", "buyer_gift_tokens", "referrer_gift_tokens"])
+        return order
+
+    referral = validate_forward_referral_code(user, code)
+    buyer_bonus, owner_bonus = calculate_referral_bonus_tokens(order.tokens_amount)
+    order.referral = referral
+    order.buyer_gift_tokens = buyer_bonus
+    order.referrer_gift_tokens = owner_bonus
+    order.save(update_fields=["referral", "buyer_gift_tokens", "referrer_gift_tokens"])
+    return order
+
+
 @transaction.atomic
 def claim_free_gift_tokens(user, plan: Optional[ForwardSubscriptionPlan] = None) -> int:
     """اعطای یک‌بارمصرف هدیه ۳۵۰ توکن رایگان با کلیک کاربر."""
@@ -238,7 +308,7 @@ def create_token_order_with_invoice(user, plan: ForwardSubscriptionPlan):
 
 @transaction.atomic
 def fulfil_forward_order(order: ForwardSubscriptionOrder) -> None:
-    """اعمال و شارژ توکن‌های خریداری‌شده بلافاصله پس از پرداخت موفق از کیف پول یا درگاه زرین‌پال."""
+    """اعمال و شارژ توکن خریداری‌شده، هدیه +۱۰٪ خریدار و +۵٪ صاحب کد معرف، انتساب مادام‌العمر و ساخت کد معرف مشتری."""
     if order.status == ForwardSubscriptionOrder.Status.PAID:
         return
 
@@ -262,9 +332,69 @@ def fulfil_forward_order(order: ForwardSubscriptionOrder) -> None:
             description=f"شارژ {tokens_to_add:,} توکن از {order.plan.name} (سفارش #{order.pk})",
         )
 
+    buyer_gift = 0
+    owner_gift = 0
+    if order.referral_id and tokens_to_add > 0:
+        referral = ForwardReferralCode.objects.select_related("owner", "parent_partner").filter(
+            pk=order.referral_id
+        ).first()
+        if (
+            referral is not None
+            and referral.owner_id != order.user_id
+            and not ForwardReferralRedemption.objects.filter(buyer=order.user, referral=referral).exists()
+        ):
+            buyer_gift, owner_gift = calculate_referral_bonus_tokens(tokens_to_add)
+            ForwardReferralRedemption.objects.create(
+                buyer=order.user,
+                referral=referral,
+                order=order,
+                buyer_tokens=buyer_gift,
+                owner_tokens=owner_gift,
+            )
+
+            if buyer_gift > 0:
+                credit_tokens_atomic(
+                    order.user,
+                    buyer_gift,
+                    ForwardTokenTransaction.TxType.REFERRAL_BONUS,
+                    description=f"هدیه ۱۰٪ استفاده از کد معرف {referral.code} (سفارش #{order.pk})",
+                )
+
+            if owner_gift > 0:
+                credit_tokens_atomic(
+                    referral.owner,
+                    owner_gift,
+                    ForwardTokenTransaction.TxType.REFERRAL_BONUS,
+                    description=f"هدیه ۵٪ معرفی خریدار با کد {referral.code} (سفارش #{order.pk})",
+                )
+
+            # انتساب مادام‌العمر شریک تجاری فقط در جذب مستقیم توسط شریک تجاری یا بازاریاب زیرمجموعه (سقف ۱ نسل)
+            acc = ForwardSubscriptionAccount.objects.select_for_update().get(pk=acc.pk)
+            if not acc.acquired_by_partner_id:
+                if referral.role == ForwardReferralCode.Role.PARTNER:
+                    acc.acquired_by_partner = referral.owner
+                    acc.acquired_via_referral = referral
+                    acc.save(update_fields=["acquired_by_partner", "acquired_via_referral"])
+                elif referral.role == ForwardReferralCode.Role.MARKETER and referral.parent_partner_id:
+                    acc.acquired_by_partner = referral.parent_partner
+                    acc.acquired_by_marketer = referral.owner
+                    acc.acquired_via_referral = referral
+                    acc.save(
+                        update_fields=[
+                            "acquired_by_partner",
+                            "acquired_by_marketer",
+                            "acquired_via_referral",
+                        ]
+                    )
+
+    # ساخت خودکار کد معرف ۵ رقمی برای خریدار پس از اولین خرید موفق
+    ensure_forward_customer_referral_code(order.user)
+
+    order.buyer_gift_tokens = buyer_gift
+    order.referrer_gift_tokens = owner_gift
     order.status = ForwardSubscriptionOrder.Status.PAID
     order.paid_at = now
-    order.save(update_fields=["status", "paid_at"])
+    order.save(update_fields=["buyer_gift_tokens", "referrer_gift_tokens", "status", "paid_at"])
 
 
 @transaction.atomic
@@ -282,6 +412,6 @@ def cancel_pending_token_order(order: ForwardSubscriptionOrder, user) -> Forward
     if invoice and invoice.payments.filter(status=Payment.Status.PENDING).exists():
         invoice.payments.filter(status=Payment.Status.PENDING).update(status=Payment.Status.FAILED)
 
-    order.status = ForwardSubscriptionOrder.Status.CANCELED
+    order.status = ForwardSubscriptionOrder.Status.CANCELLED
     order.save(update_fields=["status"])
     return order

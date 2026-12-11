@@ -1,4 +1,4 @@
-"""ذخیره‌سازی سبک و اشتراکی بین ورکرهای Gunicorn برای پست‌ها، همگام‌سازی پیج‌ها و Idempotency وبهوک."""
+"""ذخیره‌سازی سبک و اشتراکی بین ورکرهای Gunicorn برای پست‌ها، همگام‌سازی پیج‌ها، Idempotency و هشدارهای متا."""
 
 from __future__ import annotations
 
@@ -10,7 +10,11 @@ from typing import Any, Optional
 from django.conf import settings
 from django.core.cache.backends.filebased import FileBasedCache
 
-from product.direct.constants import POSTS_CACHE_TTL, WEBHOOK_EVENT_DEDUP_TTL
+from product.direct.constants import (
+    META_ERROR_ALERT_TTL,
+    POSTS_CACHE_TTL,
+    WEBHOOK_EVENT_DEDUP_TTL,
+)
 
 _CACHE_INSTANCE: Optional[FileBasedCache] = None
 BOXAPI_ACCOUNTS_CACHE_KEY = "direct:boxapi_accounts_map"
@@ -181,3 +185,36 @@ def set_form_draft(
 
 def clear_form_draft(connection_id: int, sender_id: str) -> None:
     get_shared_cache().delete(_form_draft_key(connection_id, sender_id))
+
+
+# ==================== کش هشدار خطاهای جدی متا برای هر پیج (پنجره ۷ روزه) ====================
+
+
+def _page_meta_alert_key(account_id: str) -> str:
+    return f"direct:meta_alert:{account_id}"
+
+
+def get_page_meta_alert(account_id: str) -> Optional[dict[str, Any]]:
+    if not account_id:
+        return None
+    return get_shared_cache().get(_page_meta_alert_key(str(account_id)))
+
+
+def set_page_meta_alert(
+    account_id: str,
+    alert_data: dict[str, Any],
+    timeout: int = META_ERROR_ALERT_TTL,
+) -> None:
+    if not account_id:
+        return
+    key = _page_meta_alert_key(str(account_id))
+    existing = get_shared_cache().get(key)
+    count = int((existing or {}).get("count", 0)) + 1
+    payload = {**alert_data, "count": count}
+    get_shared_cache().set(key, payload, timeout=timeout)
+
+
+def clear_page_meta_alert(account_id: str) -> None:
+    if not account_id:
+        return
+    get_shared_cache().delete(_page_meta_alert_key(str(account_id)))

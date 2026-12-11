@@ -4,7 +4,7 @@
 {% block title %}{% if editing %}ویرایش پاسخ هوشمند{% else %}ساخت پاسخ هوشمند{% endif %} | وین دایرکت{% endblock %}
 
 {% block page_style %}
-<link rel="stylesheet" href="{% static 'direct/css/pages/automation_editor.css' %}?v=20261210">
+<link rel="stylesheet" href="{% static 'direct/css/pages/automation_editor.css' %}?v=20261210c">
 {% endblock %}
 
 {% block content %}
@@ -20,7 +20,10 @@
      data-min-replies="{{ min_replies|default:3 }}"
      data-max-replies="{{ max_replies|default:5 }}"
      data-max-items="{{ max_response_items }}"
-     data-max-buttons="{{ max_buttons }}">
+     data-max-buttons="{{ max_buttons }}"
+    data-meta-max-bytes="{{ meta_max_bytes|default:1000|stringformat:'d' }}"
+     data-auto-label="{{ auto_disclosure_label|default:'(پیام خودکار 🤖)' }}"
+     data-safety-guide-url="{{ safety_guide_url }}">
 
     <nav aria-label="breadcrumb" class="mb-3">
         <ol class="breadcrumb breadcrumb-light mb-0">
@@ -38,7 +41,10 @@
                 <p class="wd-page-subtitle">محرک، کلیدواژه‌ها و توالی پاسخ (متن، تصویر، ویدیو، ویس، PDF، ویترین یا فرم هوشمند) را با پیش‌نمایش زنده بسازید.</p>
             </div>
         </div>
-        <div class="wd-header-actions">
+        <div class="wd-header-actions d-flex flex-wrap gap-2">
+            <a href="{{ safety_guide_url }}" target="_blank" rel="noopener" class="btn btn-wd-ghost">
+                <i class="bi bi-shield-check text-success me-1"></i> راهنمای ایمنی و قوانین متا
+            </a>
             <a href="{% url 'direct:rules' %}" class="btn btn-wd-ghost">
                 <i class="bi bi-arrow-right me-1"></i> بازگشت به لیست
             </a>
@@ -68,6 +74,8 @@
         <input type="hidden" name="reply_channel" id="id_reply_channel" value="{{ form.reply_channel.value|default:'direct' }}">
         <input type="hidden" name="direct_message_kind" id="id_direct_message_kind" value="{{ form.direct_message_kind.value|default:'text' }}">
         <input type="hidden" name="direct_message_text" id="id_direct_message_text" value="{{ form.direct_message_text.value|default:'' }}">
+        <input type="hidden" name="follow_mode" id="id_follow_mode" value="{{ form.follow_mode.value|default:'none' }}">
+        <input type="checkbox" name="require_follow" id="id_require_follow" class="d-none" {% if form.require_follow.value or form.follow_mode.value == 'required' %}checked{% endif %}>
         <input type="hidden" name="response_items_json" id="wdResponseItemsJson">
         <div id="wdHiddenKeywordsWrap"></div>
 
@@ -297,20 +305,84 @@
                         </div>
                     </div>
 
-                    <!-- Follow Gate (Post + Direct/Both) -->
-                    <div class="wd-sub-panel mt-4" id="wdFollowGateBox">
-                        <div class="form-check form-switch mb-2">
-                            <input class="form-check-input" type="checkbox" role="switch" name="require_follow" id="id_require_follow" {% if form.require_follow.value %}checked{% endif %}>
-                            <label class="form-check-label fw-semibold text-white" for="id_require_follow">
-                                فعال‌سازی فالو اجباری پیش از ارسال محتوا
+                    <!-- Auto-Message Disclosure Toggle (Meta Transparency) -->
+                    <div class="wd-sub-panel mt-4" id="wdAutoLabelBox">
+                        <div class="form-check form-switch mb-1">
+                            <input class="form-check-input" type="checkbox" role="switch" name="append_auto_label" id="id_append_auto_label" {% if form.append_auto_label.value %}checked{% endif %}>
+                            <label class="form-check-label fw-semibold text-white" for="id_append_auto_label">
+                                درج برچسب شفاف‌سازی «{{ auto_disclosure_label|default:'(پیام خودکار 🤖)' }}» در انتهای پیام دایرکت
                             </label>
                         </div>
-                        <p class="small text-muted mb-0">اگر کاربر پیج شما را فالو نکرده باشد، ابتدا پیام دعوت به فالو با دکمه بررسی مجدد ارسال می‌شود.</p>
+                        <p class="small text-muted mb-0">طبق قوانین شفافیت متا، اعلام خودکار بودن پیام دایرکت باعث کاهش ریپورت اسپم و افزایش امنیت پیج می‌شود.</p>
+                    </div>
+
+                    <!-- Follow Mode Radio Cards (Post + Direct/Both) -->
+                    <div class="wd-sub-panel mt-4" id="wdFollowGateBox">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                            <div class="wd-sub-panel-title mb-0">
+                                <i class="bi bi-person-plus text-warning me-1"></i>
+                                <span>تنظیمات فالو کردن پیج</span>
+                            </div>
+                            <a href="{{ safety_guide_url }}" target="_blank" rel="noopener" class="small text-warning text-decoration-none">
+                                <i class="bi bi-shield-check me-1"></i>چرا «دعوت به فالو» ایمن‌تر است؟
+                            </a>
+                        </div>
+
+                        <div class="wd-follow-radio-grid" role="radiogroup" aria-label="حالت فالو کردن پیج">
+                            <button type="button" class="wd-follow-card" data-follow-mode-choice="none" role="radio" aria-checked="false">
+                                <div class="wd-follow-card-head">
+                                    <span class="wd-follow-card-ico is-neutral"><i class="bi bi-send-check"></i></span>
+                                    <span class="wd-follow-radio-dot"></span>
+                                </div>
+                                <strong class="wd-follow-card-title">ارسال مستقیم (بدون پیام فالو)</strong>
+                                <small class="wd-follow-card-desc">محتوای اصلی بدون هیچ پیام اضافه‌ای برای کاربر ارسال می‌شود.</small>
+                            </button>
+
+                            <button type="button" class="wd-follow-card is-safe" data-follow-mode-choice="invite" role="radio" aria-checked="false">
+                                <div class="wd-follow-card-head">
+                                    <span class="wd-follow-card-ico is-emerald"><i class="bi bi-shield-fill-check"></i></span>
+                                    <span class="wd-follow-card-badge is-safe">پیشنهادی و ایمن</span>
+                                    <span class="wd-follow-radio-dot"></span>
+                                </div>
+                                <strong class="wd-follow-card-title">دعوت به فالو (مطابق قوانین متا)</strong>
+                                <small class="wd-follow-card-desc">محتوا بدون شرط ارسال می‌شود و یک دعوت دوستانه به فالو به انتهای پیام اضافه می‌گردد.</small>
+                            </button>
+
+                            <button type="button" class="wd-follow-card is-danger" data-follow-mode-choice="required" role="radio" aria-checked="false">
+                                <div class="wd-follow-card-head">
+                                    <span class="wd-follow-card-ico is-rose"><i class="bi bi-exclamation-triangle-fill"></i></span>
+                                    <span class="wd-follow-card-badge is-danger">ریسک بالا</span>
+                                    <span class="wd-follow-radio-dot"></span>
+                                </div>
+                                <strong class="wd-follow-card-title">فالو اجباری (قفل محتوا)</strong>
+                                <small class="wd-follow-card-desc">تا کاربر پیج را فالو نکند، محتوای اصلی برایش ارسال نمی‌شود.</small>
+                            </button>
+                        </div>
+
+                        <!-- Invite Mode Editable Text -->
+                        <div class="mt-3 d-none" id="wdFollowInviteWrap">
+                            <label for="id_follow_invite_text" class="form-label d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <span>متن دعوت دوستانه به فالو (انتهای پیام دایرکت)</span>
+                                <span class="wd-byte-pill is-ok" id="wdFollowInviteBytes">0 / 300 بایت</span>
+                            </label>
+                            <textarea name="follow_invite_text" id="id_follow_invite_text" rows="2" class="form-control" maxlength="300" placeholder="{{ default_follow_invite_text }}">{{ form.follow_invite_text.value|default:default_follow_invite_text }}</textarea>
+                            <div class="form-text text-muted small">نکته: از جملات دعوت‌کننده استفاده کنید (نه شرطی) تا کاملاً منطبق با سیاست ضداسپم اینستاگرام بماند.</div>
+                        </div>
+
+                        <!-- Required Mode Persistent Warning + Fields -->
+                        <div class="wd-safety-alert-box is-danger mt-3 d-none" id="wdFollowRequiredWarningBox">
+                            <i class="bi bi-shield-exclamation"></i>
+                            <div>
+                                <strong>هشدار ریسک محدودیت اینستاگرام:</strong>
+                                طبق قوانین متا، مشروط کردن ارسال محتوا به فالو کردن می‌تواند منجر به افت ریچ یا محدود شدن دایرکت پیج شود.
+                                <a href="{{ safety_guide_url }}" target="_blank" rel="noopener" class="text-warning text-decoration-underline ms-1">مطالعه راهنمای قوانین متا</a>
+                            </div>
+                        </div>
 
                         <div class="row g-3 mt-2 d-none" id="wdFollowFieldsWrap">
                             <div class="col-12 col-md-8">
-                                <label for="id_follow_prompt_text" class="form-label">متن پیام دعوت به فالو <span class="text-danger">*</span></label>
-                                <textarea name="follow_prompt_text" id="id_follow_prompt_text" rows="2" class="form-control" maxlength="500" placeholder="مثلاً: باید اول پیجم رو فالو کنی رفیق 🙃">{{ form.follow_prompt_text.value|default:'' }}</textarea>
+                                <label for="id_follow_prompt_text" class="form-label">متن پیام فالو اجباری <span class="text-danger">*</span></label>
+                                <textarea name="follow_prompt_text" id="id_follow_prompt_text" rows="2" class="form-control" maxlength="500" placeholder="مثلاً: لطفاً اول پیجمون رو فالو کن 🙃">{{ form.follow_prompt_text.value|default:'' }}</textarea>
                             </div>
                             <div class="col-12 col-md-4">
                                 <label for="id_follow_prompt_button" class="form-label">متن دکمه بررسی فالو <span class="text-danger">*</span></label>
@@ -319,6 +391,18 @@
                         </div>
                     </div>
                 </section>
+
+                <!-- Live Non-Blocking Safety Warnings Box -->
+                <div class="wd-safety-alert-box is-warning d-none mb-3 wd-reveal" id="wdStudioSafetyWarnings" role="status">
+                    <i class="bi bi-shield-exclamation"></i>
+                    <div class="w-100">
+                        <div class="fw-bold mb-1">توصیه‌های سپر ایمنی متا قبل از ذخیره:</div>
+                        <ul class="mb-1 ps-3 small" id="wdStudioSafetyWarningsList"></ul>
+                        <a href="{{ safety_guide_url }}" target="_blank" rel="noopener" class="small text-warning text-decoration-none fw-semibold">
+                            <i class="bi bi-journal-text me-1"></i>مشاهده چک‌لیست کامل جلوگیری از بن شدن پیج ←
+                        </a>
+                    </div>
+                </div>
 
                 <div class="wd-studio-submit-bar wd-reveal">
                     <a href="{% url 'direct:rules' %}" class="btn btn-wd-ghost">انصراف</a>
@@ -360,6 +444,7 @@
 <script id="wdShowcasesData" type="application/json">{{ showcases_json|safe }}</script>
 <script id="wdFormsData" type="application/json">{{ forms_json|safe }}</script>
 <script id="wdConnectionsMeta" type="application/json">{{ connections_meta_json|safe }}</script>
+<script id="wdExistingActiveKeywords" type="application/json">{{ existing_active_keywords_json|safe }}</script>
 {% endblock %}
 
 {% block modals %}
@@ -465,11 +550,22 @@
                 <!-- Pane 1: Text + Buttons -->
                 <div id="wdPaneText" class="wd-msg-pane">
                     <div class="mb-3">
-                        <label for="wdMsgText" class="form-label d-flex justify-content-between">
+                        <label for="wdMsgText" class="form-label d-flex flex-wrap justify-content-between align-items-center gap-2">
                             <span>متن پیام <span class="text-danger">*</span></span>
-                            <span class="wd-char-counter" id="wdMsgTextCount">0 / 2000</span>
+                            <span class="wd-byte-pill is-ok" id="wdMsgTextCount">0 / 1000 بایت</span>
                         </label>
-                        <textarea id="wdMsgText" rows="4" class="form-control" maxlength="2000" placeholder="متن پیام دایرکت خود را اینجا بنویسید..."></textarea>
+                        <textarea id="wdMsgText" rows="4" class="form-control" placeholder="متن پیام دایرکت خود را اینجا بنویسید..."></textarea>
+                        <div class="wd-byte-meter mt-2" aria-hidden="true">
+                            <div class="wd-byte-meter-fill is-ok" id="wdMsgByteBarFill"></div>
+                        </div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mt-1 small text-muted">
+                            <span id="wdMsgByteHint">سقف رسمی متا: ۱۰۰۰ بایت (حدود ۴۵۰ تا ۴۸۰ حرف فارسی)</span>
+                            <span id="wdMsgByteLeft" class="fw-semibold">۱۰۰۰ بایت باقی‌مانده</span>
+                        </div>
+                        <div class="wd-safety-alert-box is-warning d-none mt-2" id="wdMsgModalSafetyWarn">
+                            <i class="bi bi-exclamation-triangle-fill"></i>
+                            <div class="small" id="wdMsgModalSafetyWarnText"></div>
+                        </div>
                     </div>
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <span class="form-label mb-0">دکمه‌های زیر پیام <small class="text-muted">(تا {{ max_buttons }} دکمه)</small></span>
@@ -574,8 +670,47 @@
         </div>
     </div>
 </div>
+<!-- Follow Required Risk Confirmation Modal -->
+<div class="modal fade wd-modal" id="wdFollowRequiredModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content wd-risk-modal-content">
+            <div class="modal-header border-bottom border-danger border-opacity-25">
+                <h5 class="modal-title text-white d-flex align-items-center gap-2">
+                    <span class="wd-risk-modal-ico"><i class="bi bi-shield-exclamation"></i></span>
+                    <span>هشدار مهم درباره «فالو اجباری»</span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-light mb-2">
+                    طبق سیاست‌های ضداسپم متا (اینستاگرام) در سال ۲۰۲۶، <strong>مشروط کردن ارسال محتوا یا لینک به فالو کردن پیج</strong> می‌تواند باعث:
+                </p>
+                <ul class="small text-light opacity-75 ps-3 mb-3">
+                    <li>کاهش شدید ریچ پست‌ها و اکسپلور</li>
+                    <li>محدود شدن موقت ارسال دایرکت (Action Block)</li>
+                    <li>در صورت تکرار، اخطار در Support Inbox یا محدودیت پیج</li>
+                </ul>
+                <div class="wd-risk-modal-tip mb-2">
+                    <i class="bi bi-shield-fill-check text-success"></i>
+                    <span>پیشنهاد ایمن وین دایرکت استفاده از حالت <strong>«دعوت به فالو»</strong> است؛ بدون قفل کردن محتوا و کاملاً مطابق قوانین متا.</span>
+                </div>
+                <a href="{{ safety_guide_url }}" target="_blank" rel="noopener" class="small text-warning text-decoration-none fw-semibold">
+                    <i class="bi bi-journal-text me-1"></i>مطالعه جزئیات کامل قوانین متا در بلاگ وین‌جاب ←
+                </a>
+            </div>
+            <div class="modal-footer d-flex flex-wrap justify-content-between gap-2">
+                <button type="button" class="btn btn-wd-primary" id="wdSwitchToInviteBtn">
+                    <i class="bi bi-shield-check me-1"></i> استفاده از دعوت به فالو (ایمن)
+                </button>
+                <button type="button" class="btn btn-wd-danger-ghost btn-sm" id="wdConfirmFollowRequiredBtn">
+                    متوجه ریسک هستم، فالو اجباری فعال شود
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block script %}
-<script src="{% static 'direct/js/automation_editor.js' %}"></script>
+<script src="{% static 'direct/js/automation_editor.js' %}?v=20261210c"></script>
 {% endblock %}

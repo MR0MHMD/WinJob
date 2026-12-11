@@ -32,8 +32,8 @@
             </div>
         </div>
     {% endif %}
-    <div class="col-6 col-xl-3">
-        <div class="sp-card">
+    <div class="{% if is_top_manager %}col-6 col-xl-3{% else %}col-6{% endif %}">
+        <div class="sp-card sp-card-stretch">
             <div class="sp-kpi">
                 <span class="sp-kpi-ico is-sky"><i class="bi bi-people-fill"></i></span>
                 <div>
@@ -44,8 +44,8 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-xl-3">
-        <div class="sp-card">
+    <div class="{% if is_top_manager %}col-6 col-xl-3{% else %}col-6{% endif %}">
+        <div class="sp-card sp-card-stretch">
             <div class="sp-kpi">
                 <span class="sp-kpi-ico is-orange"><i class="bi bi-headset"></i></span>
                 <div>
@@ -56,18 +56,20 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-xl-3">
-        <div class="sp-card">
-            <div class="sp-kpi">
-                <span class="sp-kpi-ico is-gold"><i class="bi bi-wallet2"></i></span>
-                <div>
-                    <div class="sp-kpi-lbl">مجموع کیف پول کاربران</div>
-                    <div class="sp-kpi-val">{{ total_wallets_balance|intcomma }} تومان</div>
-                    <div class="sp-kpi-sub">{{ pending_withdrawals_count }} برداشت در انتظار</div>
+    {% if is_top_manager %}
+        <div class="col-6 col-xl-3">
+            <div class="sp-card sp-card-stretch">
+                <div class="sp-kpi">
+                    <span class="sp-kpi-ico is-gold"><i class="bi bi-wallet2"></i></span>
+                    <div>
+                        <div class="sp-kpi-lbl">مجموع کیف پول کاربران</div>
+                        <div class="sp-kpi-val">{{ total_wallets_balance|intcomma }} تومان</div>
+                        <div class="sp-kpi-sub">{{ pending_withdrawals_count }} برداشت در انتظار</div>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    {% endif %}
 </div>
 
 {# ۲. کارت فرماندهی ۵ لاین وینجاب (ورود مستقیم به داشبورد و مالی هر لاین) #}
@@ -77,7 +79,7 @@
 
 <div class="row g-3 mb-4">
     {# لاین ۱: وین دایرکت #}
-    {% if is_top_manager %}
+    {% if can_see_windirect %}
         <div class="col-md-6 col-xl-4">
             <div class="sp-line-card">
                 <div class="d-flex align-items-center justify-content-between">
@@ -100,12 +102,15 @@
                 </div>
                 <div class="d-flex gap-2 mt-auto">
                     <a href="{% url 'support:windirect_dashboard' %}" class="sp-btn is-primary flex-fill">داشبورد لاین</a>
-                    <a href="{% url 'support:windirect_finance' %}" class="sp-btn">مالی</a>
+                    {% if is_top_manager %}<a href="{% url 'support:windirect_finance' %}" class="sp-btn">مالی</a>{% endif %}
                 </div>
             </div>
         </div>
 
-        {# لاین ۲: وین فوروارد #}
+        {% endif %}
+
+    {# لاین ۲: وین فوروارد #}
+    {% if can_see_forward %}
         <div class="col-md-6 col-xl-4">
             <div class="sp-line-card">
                 <div class="d-flex align-items-center justify-content-between">
@@ -128,13 +133,14 @@
                 </div>
                 <div class="d-flex gap-2 mt-auto">
                     <a href="{% url 'support:forward_dashboard' %}" class="sp-btn is-primary flex-fill">داشبورد لاین</a>
-                    <a href="{% url 'support:forward_finance' %}" class="sp-btn">مالی</a>
+                    {% if is_top_manager %}<a href="{% url 'support:forward_finance' %}" class="sp-btn">مالی</a>{% endif %}
                 </div>
             </div>
         </div>
     {% endif %}
 
     {# لاین ۳: وین ادز #}
+    {% if can_see_ads %}
     <div class="col-md-6 col-xl-4">
         <div class="sp-line-card">
             <div class="d-flex align-items-center justify-content-between">
@@ -162,7 +168,10 @@
         </div>
     </div>
 
+    {% endif %}
+
     {# لاین ۴: وین مدیا #}
+    {% if can_see_media %}
     <div class="col-md-6 col-xl-6">
         <div class="sp-line-card">
             <div class="d-flex align-items-center justify-content-between">
@@ -186,7 +195,10 @@
         </div>
     </div>
 
+    {% endif %}
+
     {# لاین ۵: وین مارکت #}
+    {% if can_see_market %}
     <div class="col-md-6 col-xl-6">
         <div class="sp-line-card">
             <div class="d-flex align-items-center justify-content-between">
@@ -209,6 +221,7 @@
             </div>
         </div>
     </div>
+    {% endif %}
 </div>
 
 {# ۳. نمودار درآمد ۵ لاین (فقط CEO/Dev) + آخرین تیکت‌های باز #}

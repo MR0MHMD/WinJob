@@ -7,7 +7,7 @@ from product.direct.connections.models import InstagramConnection
 
 
 class AutomationForm(forms.ModelForm):
-    """فرم اصلی ساخت/ویرایش پاسخ هوشمند (پست، لایو و دایرکت)."""
+    """فرم اصلی ساخت/ویرایش پاسخ هوشمند (پست، استوری و دایرکت)."""
 
     class Meta:
         model = Automation
@@ -21,9 +21,12 @@ class AutomationForm(forms.ModelForm):
             "reply_channel",
             "opening_prompt_text",
             "opening_prompt_button",
+            "follow_mode",
+            "follow_invite_text",
             "require_follow",
             "follow_prompt_text",
             "follow_prompt_button",
+            "append_auto_label",
             "direct_message_kind",
             "direct_message_text",
         )
@@ -55,12 +58,21 @@ class AutomationForm(forms.ModelForm):
                     "maxlength": 50,
                 }
             ),
+            "follow_mode": forms.HiddenInput(),
+            "follow_invite_text": forms.Textarea(
+                attrs={
+                    "class": "form-control form-control-light wd-input",
+                    "rows": 2,
+                    "placeholder": "اگر این محتوا برات مفید بود، خوشحال می‌شیم پیجمون رو فالو کنی 🤍",
+                    "maxlength": 300,
+                }
+            ),
             "require_follow": forms.CheckboxInput(attrs={"class": "form-check-input"}),
             "follow_prompt_text": forms.Textarea(
                 attrs={
                     "class": "form-control form-control-light wd-input",
                     "rows": 2,
-                    "placeholder": "مثلاً: باید اول پیجم رو فالو کنی رفیق 🙃",
+                    "placeholder": "مثلاً: لطفاً اول پیجمون رو فالو کن 🙃",
                     "maxlength": 500,
                 }
             ),
@@ -71,6 +83,7 @@ class AutomationForm(forms.ModelForm):
                     "maxlength": 50,
                 }
             ),
+            "append_auto_label": forms.CheckboxInput(attrs={"class": "form-check-input"}),
             "direct_message_kind": forms.HiddenInput(),
             "direct_message_text": forms.HiddenInput(),
         }

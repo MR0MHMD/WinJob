@@ -21,8 +21,10 @@ from product.direct.automations.models import (
 from product.direct.common.matching import _normalize
 from product.direct.common import boxapi
 from product.direct.connections.models import InstagramConnection
+from product.direct.common.safety import compose_safe_dm_text
 from product.direct.constants import (
     CONTENT_GATE_PAYLOAD_PREFIX,
+    DEFAULT_FOLLOW_INVITE_TEXT,
     DEFAULT_OPENING_BUTTON_TEXT,
     DEFAULT_OPENING_PROMPT_TEXT,
     INTERACTIVE_BUTTON_PREFIX,
@@ -36,6 +38,17 @@ MEDIA_PLACEHOLDER_TEXT = "فایل شما در حال ارسال است... 📎"
 
 
 # ==================== ابزارهای تطبیق و ساخت دکمه ====================
+
+
+def _get_dm_safety_suffix(automation: Automation | None) -> tuple[str, bool]:
+    """متن دعوت دوستانه به فالو و وضعیت درج برچسب «(پیام خودکار 🤖)» را از قانون استخراج می‌کند."""
+    if not automation:
+        return "", False
+    invite_text = ""
+    if getattr(automation, "follow_mode", None) == Automation.FollowMode.INVITE:
+        invite_text = (getattr(automation, "follow_invite_text", "") or "").strip() or DEFAULT_FOLLOW_INVITE_TEXT
+    append_auto = bool(getattr(automation, "append_auto_label", False))
+    return invite_text, append_auto
 
 
 def _pick_comment_reply(automation: Automation) -> str:
@@ -333,6 +346,30 @@ def send_response_items(
     if not steps:
         return False, []
 
+    # اعمال «دعوت نرم به فالو» و «(پیام خودکار 🤖)» روی آخرین پیام متنی (با تضمین سقف ۱۰۰۰ بایت)
+    automation_obj = getattr(items[0], "automation", None) if items else None
+    has_form_item = any(it.kind == Automation.DirectKind.FORM for it in items)
+    invite_text, append_auto = _get_dm_safety_suffix(automation_obj)
+    if (invite_text or append_auto) and not has_form_item:
+        last_text_idx = None
+        for idx, st in enumerate(steps):
+            if st.get("kind") == Automation.DirectKind.TEXT:
+                last_text_idx = idx
+        if last_text_idx is not None:
+            steps[last_text_idx]["text"] = compose_safe_dm_text(
+                steps[last_text_idx]["text"],
+                follow_invite_text=invite_text,
+                append_auto_label=append_auto,
+            )
+        elif invite_text:
+            steps.append(
+                {
+                    "kind": Automation.DirectKind.TEXT,
+                    "text": compose_safe_dm_text(invite_text, append_auto_label=append_auto),
+                    "buttons": None,
+                }
+            )
+
     # در حالت زنجیرهٔ وبهوک (سرور واقعی) و بیش از ۱ قدم:
     # ابتدا بقیه قدم‌ها را در صف می‌گذاریم، سپس قدم ۱ را می‌فرستیم تا به محض آمدن کال‌بک، قدم ۲ ارسال شود.
     if async_chain and len(steps) > 1:
@@ -379,14 +416,20 @@ def send_single_comment_item_via_private_reply(
         text_val = (item.text or "").strip()
         if not text_val:
             return False, {"kind": "text", "error": "empty_text"}
+        invite_text, append_auto = _get_dm_safety_suffix(getattr(item, "automation", None))
+        final_text = compose_safe_dm_text(
+            text_val,
+            follow_invite_text=invite_text,
+            append_auto_label=append_auto,
+        )
         buttons = build_boxapi_buttons(item.buttons)
         ok = boxapi.send_private_reply(
             account_id=account_id,
             comment_id=comment_id,
-            message=text_val,
+            message=final_text,
             buttons=buttons or None,
         )
-        return ok, {"kind": "text", "text": text_val[:200], "buttons_count": len(buttons), "send_success": ok}
+        return ok, {"kind": "text", "text": final_text[:200], "buttons_count": len(buttons), "send_success": ok}
 
     if item.kind == Automation.DirectKind.FORM:
         from product.direct.tools.forms_services import start_form

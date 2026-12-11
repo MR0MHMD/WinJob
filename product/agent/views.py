@@ -62,6 +62,8 @@ def dispatch_agent_users(request, slug):
 def dispatch_agent_review(request, slug):
     agent, can_manage = get_agent_for_request(request, slug, require_manage=True)
     plugin = get_plugin_views(agent.agent_key)
+    if not hasattr(plugin, 'review_action_view'):
+        raise Http404('این عملیات برای این ایجنت فعال نیست.')
     return plugin.review_action_view(request, agent=agent, can_manage=can_manage)
 
 
@@ -84,3 +86,39 @@ def dispatch_agent_export_excel(request, slug):
     agent, can_manage = get_agent_for_request(request, slug, require_manage=False)
     plugin = get_plugin_views(agent.agent_key)
     return plugin.export_excel_view(request, agent=agent, can_manage=can_manage)
+
+
+@login_required
+def dispatch_agent_lottery_draw(request, slug):
+    agent, can_manage = get_agent_for_request(request, slug, require_manage=True)
+    plugin = get_plugin_views(agent.agent_key)
+    if not hasattr(plugin, 'lottery_draw_view'):
+        raise Http404('قرعه‌کشی برای این ایجنت فعال نیست.')
+    return plugin.lottery_draw_view(request, agent=agent, can_manage=can_manage)
+
+
+@login_required
+def dispatch_agent_lottery_save(request, slug):
+    agent, can_manage = get_agent_for_request(request, slug, require_manage=True)
+    plugin = get_plugin_views(agent.agent_key)
+    if not hasattr(plugin, 'lottery_save_view'):
+        raise Http404('قرعه‌کشی برای این ایجنت فعال نیست.')
+    return plugin.lottery_save_view(request, agent=agent, can_manage=can_manage)
+
+
+@login_required
+def dispatch_agent_lottery_notify(request, slug):
+    agent, can_manage = get_agent_for_request(request, slug, require_manage=True)
+    plugin = get_plugin_views(agent.agent_key)
+    if not hasattr(plugin, 'lottery_notify_view'):
+        raise Http404('قرعه‌کشی برای این ایجنت فعال نیست.')
+    return plugin.lottery_notify_view(request, agent=agent, can_manage=can_manage)
+
+
+@login_required
+def dispatch_agent_lottery_delete_winner(request, slug):
+    agent, can_manage = get_agent_for_request(request, slug, require_manage=True)
+    plugin = get_plugin_views(agent.agent_key)
+    if not hasattr(plugin, 'lottery_delete_winner_view'):
+        raise Http404('قرعه‌کشی برای این ایجنت فعال نیست.')
+    return plugin.lottery_delete_winner_view(request, agent=agent, can_manage=can_manage)

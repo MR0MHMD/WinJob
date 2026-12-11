@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="{% static 'forward/css/forward.css' %}">
 <link rel="stylesheet" href="{% static 'forward/css/pages/plans.css' %}">
 <link rel="stylesheet" href="{% static 'forward/css/pages/messenger_channels.css' %}">
+<link rel="stylesheet" href="{% static 'forward/css/pages/affiliate_dashboard.css' %}?v=20261206">
 {% endblock %}
 
 {% block content %}
@@ -71,6 +72,39 @@
                     <i class="bi bi-stars"></i> دریافت {{ gift_plan.tokens_amount|intcomma }} توکن رایگان
                 </button>
             </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if user_referral %}
+    <div class="wf-aff-panel mb-4 wf-reveal">
+        <div class="row g-3 align-items-center">
+            <div class="col-lg-7">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <h5 class="h6 text-white fw-bold mb-0">
+                        <i class="bi bi-gift-fill text-warning ms-1"></i> کد معرف ۵ رقمی شما در وین فوروارد
+                    </h5>
+                    <span class="badge bg-warning bg-opacity-25 text-warning">{{ user_referral.get_role_display }}</span>
+                </div>
+                <p class="small text-white-50 mb-0">
+                    این کد را به دوستانتان بدهید: خریدار <strong>+۱۰٪ توکن هدیه</strong> می‌گیرد و <strong>+۵٪ توکن هدیه</strong> هم به کیف توکن شما اضافه می‌شود!
+                </p>
+            </div>
+            <div class="col-lg-5">
+                <div class="d-flex flex-wrap align-items-center justify-content-lg-end gap-2">
+                    <div class="wf-aff-code-box">
+                        <span class="wf-aff-code-text">{{ user_referral.code }}</span>
+                        <button type="button" class="btn btn-sm btn-warning fw-bold rounded-3" data-copy-code="{{ user_referral.code }}">
+                            <i class="bi bi-clipboard"></i> کپی کد
+                        </button>
+                    </div>
+                    {% if request.user.is_winforward_affiliate %}
+                        <a href="{% url 'forward_subscriptions:affiliate_dashboard' %}" class="btn btn-sm btn-outline-light rounded-pill px-3">
+                            <i class="bi bi-graph-up-arrow ms-1"></i> پنل بازاریابی
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
         </div>
     </div>
     {% endif %}
@@ -220,4 +254,8 @@
     </div>
 
 </div>
+{% endblock %}
+{% block script %}
+{{ block.super }}
+<script src="{% static 'forward/js/affiliate_dashboard.js' %}?v=20261206"></script>
 {% endblock %}

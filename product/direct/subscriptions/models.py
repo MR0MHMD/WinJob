@@ -1,3 +1,4 @@
+import secrets
 """مدل‌های اشتراک پویا (فالوورمحور)، کد معرف ۳ سطحی و دفتر تسهیم بازاریابی وین دایرکت."""
 
 from django.conf import settings
@@ -122,11 +123,13 @@ class ReferralCode(models.Model):
     )
     code = models.CharField(
         _("کد معرف"),
-        max_length=40,
+        max_length=5,
         unique=True,
+        blank=True,
+        help_text=_("دقیقاً ۵ رقم عددی؛ در صورت خالی گذاشتن، به‌صورت خودکار ساخته می‌شود."),
         validators=[
             RegexValidator(
-                r"^[A-Z0-9_-]+$", "حروف بزرگ انگلیسی، عدد، خط تیره یا زیرخط وارد کنید."
+                r"^\d{5}$", "کد معرف باید دقیقاً یک عدد ۵ رقمی (مثلاً 48291) باشد."
             )
         ],
     )
@@ -162,6 +165,27 @@ class ReferralCode(models.Model):
             raise ValidationError({"parent_partner": "کاربر نمی‌تواند شریک تجاری بالادستی خودش باشد."})
         if self.role != self.Role.MARKETER and self.parent_partner_id:
             self.parent_partner = None
+
+    @classmethod
+    def generate_unique_code(cls) -> str:
+        """تولید کد عددی تصادفی دقیقاً ۵ رقمی یکتا (۱۰۰۰۰ تا ۹۹۹۹۹) با بررسی عدم تکرار."""
+        for _ in range(300):
+            candidate = str(secrets.randbelow(90000) + 10000)
+            if not cls.objects.filter(code=candidate).exists():
+                return candidate
+        raise RuntimeError("ظرفیت کدهای معرف ۵ رقمی تکمیل شده یا تولید کد یکتا با خطا مواجه شد.")
+
+    def save(self, *args, **kwargs):
+        raw = (self.code or "").strip().translate(
+            str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+        )
+        if not raw:
+            self.code = self.generate_unique_code()
+        else:
+            if len(raw) != 5 or not raw.isdigit():
+                raise ValidationError({"code": "کد معرف باید دقیقاً یک عدد ۵ رقمی باشد."})
+            self.code = raw
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.code} ({self.get_role_display()})"

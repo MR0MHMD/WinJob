@@ -30,6 +30,7 @@ urlpatterns = [
     path("forward/channels/<int:pk>/", forward.ForwardChannelDetailView.as_view(), name="forward_channel_detail"),
     path("forward/hubs/", forward.ForwardHubsListView.as_view(), name="forward_hubs"),
     path("forward/tokens/", forward.ForwardTokenLedgerView.as_view(), name="forward_tokens"),
+    path("forward/affiliates/", forward.ForwardAffiliatesView.as_view(), name="forward_affiliates"),
     path("forward/orders/<int:pk>/", forward.ForwardOrderDetailView.as_view(), name="forward_order_detail"),
 
     # ==================== لاین ۳: وین ادز (WinAds) ====================

@@ -34,6 +34,11 @@ class Automation(models.Model):
         SHOWCASE = "showcase", _("ویترین (کارت اسلایدی)")
         FORM = "form", _("فرم هوشمند")
 
+    class FollowMode(models.TextChoices):
+        NONE = "none", _("بدون پیام فالو (ارسال مستقیم)")
+        INVITE = "invite", _("دعوت به فالو (پیشنهادی و ایمن)")
+        REQUIRED = "required", _("فالو اجباری (ریسک بالا)")
+
     # ==================== مالکیت و نام ====================
     connection = models.ForeignKey(
         "connections.InstagramConnection",
@@ -96,19 +101,37 @@ class Automation(models.Model):
         help_text=_("مثلاً: دریافت محتوا"),
     )
 
-    # ==================== فالو اجباری (فقط کامنت + دایرکت) ====================
+    # ==================== حالت فالو (بدون فالو / دعوت نرم / فالو اجباری) ====================
+    follow_mode = models.CharField(
+        _("حالت فالو"),
+        max_length=12,
+        choices=FollowMode.choices,
+        default=FollowMode.NONE,
+    )
+    follow_invite_text = models.TextField(
+        _("متن دعوت دوستانه به فالو"),
+        max_length=300,
+        blank=True,
+        default="",
+        help_text=_("در حالت «دعوت به فالو»، بدون شرط و قفل به انتهای پیام دایرکت اضافه می‌شود."),
+    )
     require_follow = models.BooleanField(_("فالو اجباری"), default=False)
     follow_prompt_text = models.TextField(
         _("متن پیام فالو"),
         max_length=500,
         blank=True,
-        help_text=_("مثلاً: باید اول پیجم رو فالو کنی رفیق 🙃"),
+        help_text=_("مثلاً: لطفاً اول پیجمون رو فالو کن 🙃"),
     )
     follow_prompt_button = models.CharField(
         _("متن دکمه فالو"),
         max_length=50,
         blank=True,
         help_text=_("مثلاً: فالو کردم"),
+    )
+    append_auto_label = models.BooleanField(
+        _("درج برچسب «(پیام خودکار 🤖)»"),
+        default=False,
+        help_text=_("درج عبارت کوتاه «(پیام خودکار 🤖)» در انتهای پیام دایرکت برای شفاف‌سازی طبق قوانین متا."),
     )
 
     # ==================== فیلدهای سازگاری با پیام اول (Legacy / Summary) ====================
@@ -155,9 +178,20 @@ class Automation(models.Model):
         """اعتبارسنجی‌های سطح مدل با پشتیبانی از محرک دایرکت و پاسخ‌های چندگانه."""
         super().clean()
 
+        # همگام‌سازی خودکار follow_mode و require_follow برای سازگاری کامل با کدهای قبلی
+        if self.follow_mode == self.FollowMode.REQUIRED:
+            self.require_follow = True
+        elif self.follow_mode in (self.FollowMode.NONE, self.FollowMode.INVITE):
+            if self.require_follow and self.follow_mode == self.FollowMode.NONE:
+                self.follow_mode = self.FollowMode.REQUIRED
+            else:
+                self.require_follow = False
+
         if self.target_type in (self.TargetType.DIRECT, self.TargetType.STORY):
             self.reply_channel = self.ReplyChannel.DIRECT
             self.require_follow = False
+            if self.follow_mode == self.FollowMode.REQUIRED:
+                self.follow_mode = self.FollowMode.NONE
             self.opening_prompt_text = ""
             self.opening_prompt_button = ""
             if self.target_type == self.TargetType.DIRECT:
@@ -166,6 +200,10 @@ class Automation(models.Model):
                     raise ValidationError(
                         {"match_type": "حالت پاسخ به هر متنی فقط برای کامنت پست و ریپلای استوری مجاز است."}
                     )
+
+        if self.reply_channel == self.ReplyChannel.COMMENT:
+            self.require_follow = False
+            self.follow_mode = self.FollowMode.NONE
 
         if self.require_follow:
             if self.target_type in (self.TargetType.DIRECT, self.TargetType.STORY):

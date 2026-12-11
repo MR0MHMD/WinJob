@@ -49,7 +49,7 @@ class SubscriptionOfferAdmin(admin.ModelAdmin):
 
 @admin.register(ReferralCode)
 class ReferralCodeAdmin(admin.ModelAdmin):
-    """مدیریت کدهای معرف ۳ سطحی (شریک تجاری، بازاریاب زیرمجموعه و مشتری)."""
+    """مدیریت کدهای معرف ۳ سطحی (کد ۵ رقمی خودکار؛ ویرایش کد فقط برای سوپریوزر مجاز است)."""
 
     list_display = ("id", "code", "role", "owner", "parent_partner", "is_active", "created_at")
     list_filter = ("role", "is_active")
@@ -58,6 +58,12 @@ class ReferralCodeAdmin(admin.ModelAdmin):
     list_select_related = ("owner", "parent_partner")
     list_editable = ("is_active",)
     readonly_fields = ("created_at",)
+
+    def get_readonly_fields(self, request, obj=None):
+        ro = list(super().get_readonly_fields(request, obj))
+        if not request.user.is_superuser and "code" not in ro:
+            ro.append("code")
+        return tuple(ro)
 
 
 class SubscriptionRecordAdmin(admin.ModelAdmin):

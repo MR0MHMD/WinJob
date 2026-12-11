@@ -1,0 +1,69 @@
+{% if stories %}
+<div class="row g-3" id="rmCardsView">
+    {% for m in stories %}
+        <div class="col-12 col-xl-6 wa-memory-col" data-tracking="{{ m.tracking_code }}">
+            <article class="wa-memory-card is-status-approved">
+                <div class="wa-mem-top">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <a href="{% url 'agent:memory_detail' slug=agent.slug tracking_code=m.tracking_code %}" class="wa-code text-decoration-none">{{ m.tracking_code }}</a>
+                        <span class="wa-badge {{ m.media_badge }}">
+                            <i class="bi {{ m.media_icon }}"></i> {{ m.media_label }}
+                        </span>
+                        {% if m.ai_score %}
+                            <span class="wa-score {{ m.score_tier }}"><i class="bi bi-star-fill"></i> {{ m.ai_score }}/10</span>
+                        {% endif %}
+                        {% if m.ai_category %}
+                            <span class="wa-cat">{{ m.ai_category }}</span>
+                        {% endif %}
+                    </div>
+                    {% if m.event_date %}
+                        <span class="wa-review-pill is-new"><i class="bi bi-calendar-event"></i> {{ m.event_date }}</span>
+                    {% endif %}
+                </div>
+
+                <div class="wa-sender-row">
+                    <span><i class="bi bi-person-fill"></i> <strong>{{ m.full_name }}</strong></span>
+                    <span dir="ltr"><i class="bi bi-telephone-fill"></i> {{ m.masked_phone }}</span>
+                    {% if m.province %}
+                        <span class="text-info"><i class="bi bi-geo-alt-fill"></i> {{ m.province }}{% if m.city and m.city != m.province %}، {{ m.city }}{% endif %}</span>
+                    {% endif %}
+                    <span class="wa-date"><i class="bi bi-clock"></i> {{ m.created_at_jalali }}</span>
+                </div>
+
+                {% if m.ai_summary %}
+                    <div class="wa-ai-summary">
+                        <i class="bi bi-stars text-info"></i>
+                        <span><strong>خلاصه AI:</strong> {{ m.ai_summary }}</span>
+                    </div>
+                {% endif %}
+
+                {% if m.transcript %}
+                    <div class="wa-mem-text">
+                        <small class="d-block text-info fw-bold mb-1"><i class="bi bi-mic-fill"></i> پیاده‌سازی هوشمند ویس:</small>
+                        {{ m.transcript|truncatechars:240|linebreaksbr }}
+                    </div>
+                {% elif m.text_or_caption %}
+                    <div class="wa-mem-text">{{ m.text_or_caption|truncatechars:240|linebreaksbr }}</div>
+                {% endif %}
+
+                <div class="wa-mem-actions">
+                    <a href="{% url 'agent:memory_detail' slug=agent.slug tracking_code=m.tracking_code %}" class="wa-act-btn is-detail">
+                        <i class="bi bi-eye-fill"></i> جزئیات کامل
+                    </a>
+                    {% if can_manage %}
+                        <button type="button" class="wa-act-btn is-delete ms-auto" onclick="rmDeleteStory('{{ m.tracking_code }}', this)">
+                            <i class="bi bi-trash3"></i> حذف
+                        </button>
+                    {% endif %}
+                </div>
+            </article>
+        </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="wa-empty">
+    <i class="bi bi-inbox"></i>
+    <h4>روایتی با این فیلتر پیدا نشد</h4>
+    <p>فیلترها را تغییر دهید یا منتظر ثبت روایت‌های جدید بمانید.</p>
+</div>
+{% endif %}

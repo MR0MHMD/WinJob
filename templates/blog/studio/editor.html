@@ -1,0 +1,410 @@
+{% extends 'parent/base.html' %}
+{% load static %}
+
+{% block title %}{% if is_edit %}ویرایش: {{ post.title }}{% else %}انتشار مقاله جدید | استودیوی بلاگ{% endif %}{% endblock %}
+
+{% block extra_style %}
+<link rel="stylesheet" href="{% static 'blog/css/blog.css' %}?v=20261212" />
+{% endblock %}
+
+{% block content %}
+<div class="wj-blog-page wj-studio-page"
+     id="wjStudioRoot"
+     data-preview-url="{% url 'blog:studio_preview' %}"
+     {% if post %}data-media-upload-url="{% url 'blog:studio_media_upload' post.id %}"{% endif %}>
+  <div class="container">
+    <!-- Studio Header -->
+    <header class="wj-studio-hero">
+      <div class="wj-studio-hero-main">
+        <a href="{% url 'blog:studio_list' %}" class="wj-studio-back">
+          <i class="bi bi-arrow-right"></i> بازگشت به لیست استودیو
+        </a>
+        <div class="wj-studio-title-row">
+          <span class="wj-studio-title-icon"><i class="bi bi-feather"></i></span>
+          <div>
+            <h1 class="wj-studio-title">
+              {% if is_edit %}ویرایش مقاله{% else %}استودیوی انتشار مقاله جدید{% endif %}
+            </h1>
+            {% if post %}
+              <div class="wj-studio-slug-path" dir="ltr">
+                <i class="bi bi-folder2-open"></i> media/blog/posts/{{ post.slug }}/
+              </div>
+            {% else %}
+              <p class="wj-studio-sub mb-0">مقاله تخصصی خود را با پیش‌نمایش زنده، آپلود درگ‌اند‌دراپ و برچسب‌گذاری هوشمند بسازید.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="wj-blog-hero-actions">
+        {% if post %}
+          <a href="{{ post.get_absolute_url }}" target="_blank" class="wj-blog-btn wj-blog-btn-ghost">
+            <i class="bi bi-box-arrow-up-left"></i>
+            <span>مشاهده در سایت</span>
+          </a>
+        {% endif %}
+        <button type="submit" form="wjStudioForm" name="submit_action" value="draft" class="wj-blog-btn wj-blog-btn-ghost">
+          <i class="bi bi-floppy"></i>
+          <span>ذخیره پیش‌نویس</span>
+        </button>
+        <button type="submit" form="wjStudioForm" name="submit_action" value="publish" class="wj-blog-btn wj-blog-btn-primary">
+          <i class="bi bi-rocket-takeoff-fill"></i>
+          <span>انتشار مقاله</span>
+        </button>
+      </div>
+    </header>
+
+    {% if form.errors %}
+      <div class="wj-studio-alert is-error mb-4">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <div>
+          <strong>لطفاً خطاهای زیر را اصلاح کنید:</strong>
+          <ul class="mb-0 mt-1">
+            {% for field, errs in form.errors.items %}
+              {% for err in errs %}<li>{{ err }}</li>{% endfor %}
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" id="wjStudioForm" class="wj-studio-grid">
+      {% csrf_token %}
+      {{ form.tags_payload }}
+
+      <!-- Main Column -->
+      <div class="wj-studio-main">
+        <!-- Identity Card -->
+        <div class="wj-studio-card">
+          <div class="wj-studio-card-head">
+            <span class="wj-step-badge">۱</span>
+            <h3>مشخصات اصلی مقاله</h3>
+          </div>
+          <div class="wj-studio-field">
+            <label for="id_title">عنوان مقاله *</label>
+            {{ form.title }}
+          </div>
+          <div class="wj-studio-row-2">
+            <div class="wj-studio-field">
+              <label for="id_slug">اسلاگ انگلیسی (آدرس URL و نام پوشه رسانه) *</label>
+              <div class="wj-slug-input-wrap">
+                {{ form.slug }}
+                <button type="button" id="wjFormatSlugBtn" class="wj-slug-clean-btn" title="مرتب‌سازی خودکار اسلاگ">
+                  <i class="bi bi-magic"></i>
+                </button>
+              </div>
+              <small>تمام تصاویر این مقاله داخل پوشه <code dir="ltr">blog/posts/<span id="wjSlugPreview">{{ post.slug|default:"your-slug" }}</span>/</code> ذخیره می‌شوند.</small>
+            </div>
+            <div class="wj-studio-field">
+              <label for="id_category">دسته‌بندی تخصصی</label>
+              {{ form.category }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Markdown Editor & Live Preview Card -->
+        <div class="wj-studio-card wj-editor-card">
+          <div class="wj-studio-card-head">
+            <span class="wj-step-badge">۲</span>
+            <h3>متن مقاله (Markdown) و پیش‌نمایش زنده</h3>
+            <div class="wj-md-mode-tabs ms-auto" role="tablist">
+              <button type="button" class="wj-mode-tab is-active" data-mode="write">
+                <i class="bi bi-pencil-fill"></i> نوشتن
+              </button>
+              <button type="button" class="wj-mode-tab" data-mode="split">
+                <i class="bi bi-layout-split"></i> همزمان
+              </button>
+              <button type="button" class="wj-mode-tab" data-mode="preview">
+                <i class="bi bi-eye-fill"></i> پیش‌نمایش زنده
+              </button>
+            </div>
+          </div>
+
+          <div class="wj-md-toolbar">
+            <div class="wj-md-tools">
+              <button type="button" data-md="h2" title="تیتر اصلی (H2)"><strong>H2</strong></button>
+              <button type="button" data-md="h3" title="زیرتیتر (H3)"><strong>H3</strong></button>
+              <span class="wj-md-sep"></span>
+              <button type="button" data-md="bold" title="بولد (Ctrl+B)"><i class="bi bi-type-bold"></i></button>
+              <button type="button" data-md="italic" title="ایتالیک (Ctrl+I)"><i class="bi bi-type-italic"></i></button>
+              <button type="button" data-md="quote" title="کادر نکته و نقل‌قول"><i class="bi bi-quote"></i></button>
+              <span class="wj-md-sep"></span>
+              <button type="button" data-md="list" title="فهرست نقطه‌ای"><i class="bi bi-list-ul"></i></button>
+              <button type="button" data-md="check" title="چک‌لیست کاربردی"><i class="bi bi-check2-square"></i></button>
+              <button type="button" data-md="table" title="جدول مقایسه‌ای"><i class="bi bi-table"></i></button>
+              <span class="wj-md-sep"></span>
+              <button type="button" data-md="link" title="درج لینک (Ctrl+K)"><i class="bi bi-link-45deg"></i></button>
+              <button type="button" data-md="code" title="کد درون‌خطی"><i class="bi bi-code-slash"></i></button>
+              <button type="button" data-md="hr" title="خط جداکننده"><i class="bi bi-hr"></i></button>
+            </div>
+            <div class="wj-editor-live-badges">
+              <span id="wjWordStat" class="wj-stat-pill"><i class="bi bi-file-text"></i> ۰ کلمه</span>
+              <span id="wjReadTimeStat" class="wj-stat-pill is-emerald"><i class="bi bi-clock"></i> ۱ دقیقه مطالعه</span>
+            </div>
+          </div>
+
+          <div class="wj-editor-workspace" id="wjEditorWorkspace" data-view-mode="write">
+            <div id="wjWritePane" class="wj-write-pane">
+              {{ form.content }}
+              {% if post %}
+                <div class="wj-textarea-drop-hint" id="wjTextareaDropHint">
+                  <i class="bi bi-cloud-arrow-up-fill"></i>
+                  <span>فایل را رها کنید تا خودکار آپلود و در متن درج شود</span>
+                </div>
+              {% endif %}
+            </div>
+            <div id="wjPreviewPane" class="wj-studio-preview d-none">
+              <div class="wj-preview-topbar">
+                <span><i class="bi bi-sparkles"></i> پیش‌نمایش واقعی مقاله (موتور رندر وینجاب)</span>
+                <button type="button" id="wjRefreshPreviewBtn" class="wj-mini-btn">
+                  <i class="bi bi-arrow-clockwise"></i> بروزرسانی
+                </button>
+              </div>
+              <div class="wj-md-prose wj-preview-body" id="wjPreviewHtml" dir="rtl"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Per-Post Drag & Drop Media Studio -->
+        <div class="wj-studio-card">
+          <div class="wj-studio-card-head">
+            <span class="wj-step-badge">۳</span>
+            <h3>رسانه‌های داخل مقاله (اینفوگرافیک .webp و گیف .gif)</h3>
+            {% if post %}
+              <span class="wj-media-count-pill ms-auto" id="wjMediaCountBadge">{{ media_items|length }} فایل</span>
+            {% endif %}
+          </div>
+
+          {% if post %}
+            <div class="wj-media-studio-controls">
+              <div class="wj-studio-field mb-3">
+                <label for="wjMediaAltInput">توضیح سئو تصویر (Alt Text — اختیاری)</label>
+                <input type="text"
+                       id="wjMediaAltInput"
+                       class="wj-studio-input"
+                       placeholder="اگر خالی بگذارید، از نام فایل یا عنوان مقاله ساخته می‌شود..." />
+              </div>
+
+              <!-- Multi-file Drag & Drop Zone -->
+              <div class="wj-dropzone wj-media-dropzone" id="wjMediaDropzone" tabindex="0" role="button" aria-label="آپلود تصاویر و گیف مقاله">
+                <input type="file"
+                       id="wjMediaFileInput"
+                       accept=".webp,.gif,.png,.jpg,.jpeg"
+                       multiple
+                       class="wj-hidden-file-input" />
+                <div class="wj-dropzone-icon">
+                  <i class="bi bi-cloud-arrow-up-fill"></i>
+                </div>
+                <div class="wj-dropzone-title">فایل‌های تصویر یا گیف را اینجا بکشید و رها کنید</div>
+                <div class="wj-dropzone-sub">
+                  یا <span>کلیک کنید</span> برای انتخاب همزمان چند فایل — فرمت‌های مجاز: <strong>WEBP, GIF, PNG, JPG</strong> (تا ۱۲ مگابایت)
+                </div>
+                <div class="wj-dropzone-path" dir="ltr">
+                  <i class="bi bi-folder-check"></i> blog/posts/{{ post.slug }}/
+                </div>
+              </div>
+
+              <div class="wj-upload-progress-wrap d-none" id="wjMediaProgressWrap">
+                <div class="wj-upload-progress-bar">
+                  <div class="wj-upload-progress-fill" id="wjMediaProgressFill"></div>
+                </div>
+                <span id="wjMediaUploadStatus" class="wj-upload-status-text"></span>
+              </div>
+            </div>
+
+            <div class="wj-media-grid" id="wjMediaGrid">
+              {% for m in media_items %}
+                <div class="wj-media-item" data-media-id="{{ m.id }}">
+                  <div class="wj-media-thumb-wrap">
+                    <img src="{{ m.url }}" alt="{{ m.alt_text }}" loading="lazy" />
+                    <span class="wj-media-ext-badge {% if m.ext == 'GIF' %}is-gif{% elif m.ext == 'WEBP' %}is-webp{% endif %}">{{ m.ext }}</span>
+                    <button type="button" class="wj-media-zoom-btn" data-zoom-src="{{ m.url }}" data-zoom-alt="{{ m.alt_text }}" title="بزرگ‌نمایی">
+                      <i class="bi bi-arrows-fullscreen"></i>
+                    </button>
+                  </div>
+                  <div class="wj-media-item-meta">
+                    <div class="wj-media-file-row">
+                      <span class="wj-media-name" dir="ltr" title="{{ m.filename }}">{{ m.filename }}</span>
+                      {% if m.size_kb %}
+                        <span class="wj-media-size" dir="ltr">{{ m.size_kb }} KB</span>
+                      {% endif %}
+                    </div>
+                    <div class="wj-media-actions">
+                      <button type="button" class="wj-mini-btn is-emerald" data-insert-md="{{ m.markdown }}">
+                        <i class="bi bi-plus-circle-fill"></i> درج در متن
+                      </button>
+                      <button type="button" class="wj-mini-btn" data-copy-md="{{ m.markdown }}">
+                        <i class="bi bi-clipboard"></i> کپی
+                      </button>
+                      <button type="button" class="wj-mini-btn is-danger" data-delete-media="{{ m.delete_url }}" title="حذف فایل">
+                        <i class="bi bi-trash3"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              {% empty %}
+                <div class="wj-media-empty" id="wjMediaEmpty">
+                  <i class="bi bi-images"></i>
+                  <p>هنوز تصویر یا گیفی برای این مقاله آپلود نشده است. فایل‌های خود را در کادر بالا رها کنید.</p>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="wj-studio-lock-notice">
+              <div class="wj-studio-lock-icon"><i class="bi bi-folder-plus"></i></div>
+              <div class="wj-studio-lock-body">
+                <strong>آپلودر اختصاصی پس از ثبت اولیه فعال می‌شود</strong>
+                <p>ابتدا عنوان و اسلاگ مقاله را وارد کرده و روی <strong>«ذخیره پیش‌نویس»</strong> کلیک کنید تا پوشه اختصاصی اسلاگ شما ساخته شود و بلافاصله بتوانید تصاویر <code>.webp</code> و گیف‌ها را با درگ‌اند‌دراپ آپلود و درج کنید.</p>
+              </div>
+              <button type="submit" name="submit_action" value="draft" class="wj-blog-btn wj-blog-btn-primary wj-btn-sm">
+                <i class="bi bi-floppy"></i> ذخیره سریع پیش‌نویس
+              </button>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Sidebar Column -->
+      <aside class="wj-studio-side">
+        <!-- Publish & Status -->
+        <div class="wj-studio-card">
+          <h3 class="wj-side-card-title"><i class="bi bi-sliders"></i> تنظیمات انتشار</h3>
+          <div class="wj-studio-field">
+            <label for="id_status">وضعیت نمایش</label>
+            {{ form.status }}
+          </div>
+          <div class="wj-studio-field">
+            <label for="id_read_time">زمان مطالعه (دقیقه — ۰ یعنی خودکار)</label>
+            {{ form.read_time }}
+          </div>
+          <label class="wj-switch-row">
+            {{ form.is_featured }}
+            <span class="wj-switch-track"></span>
+            <span class="wj-switch-label">نمایش به‌عنوان مقاله برگزیده (Featured)</span>
+          </label>
+          <div class="wj-studio-submit-stack">
+            <button type="submit" name="submit_action" value="publish" class="wj-blog-btn wj-blog-btn-primary w-100 justify-content-center">
+              <i class="bi bi-rocket-takeoff-fill"></i>
+              <span>انتشار مقاله</span>
+            </button>
+            <button type="submit" name="submit_action" value="draft" class="wj-blog-btn wj-blog-btn-ghost w-100 justify-content-center">
+              <i class="bi bi-floppy"></i>
+              <span>ذخیره به‌عنوان پیش‌نویس</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Cover Image Drag & Drop Card -->
+        <div class="wj-studio-card">
+          <h3 class="wj-side-card-title"><i class="bi bi-card-image"></i> تصویر کاور مقاله (16:9)</h3>
+
+          <!-- Hidden real Django file input + clear checkbox -->
+          <div class="d-none" id="wjCoverRealInputWrap">
+            {{ form.image }}
+          </div>
+
+          <div class="wj-dropzone wj-cover-dropzone {% if post and post.image %}has-image{% endif %}"
+               id="wjCoverDropzone"
+               tabindex="0"
+               role="button"
+               aria-label="آپلود تصویر کاور مقاله">
+            <img src="{% if post and post.image %}{{ post.image.url }}{% endif %}"
+                 alt="{{ post.title|default:'کاور مقاله' }}"
+                 id="wjCoverPreviewImg"
+                 class="wj-cover-preview-img {% if not post or not post.image %}d-none{% endif %}" />
+
+            <div class="wj-cover-empty-state {% if post and post.image %}d-none{% endif %}" id="wjCoverEmptyState">
+              <div class="wj-dropzone-icon is-sm">
+                <i class="bi bi-image-fill"></i>
+              </div>
+              <div class="wj-dropzone-title is-sm">کاور را بکشید و رها کنید</div>
+              <div class="wj-dropzone-sub is-sm">یا کلیک کنید (WEBP, JPG, PNG)</div>
+            </div>
+
+            <div class="wj-cover-overlay-actions {% if not post or not post.image %}d-none{% endif %}" id="wjCoverOverlayActions">
+              <button type="button" class="wj-mini-btn is-glass" id="wjCoverChangeBtn">
+                <i class="bi bi-arrow-repeat"></i> تغییر کاور
+              </button>
+              <button type="button" class="wj-mini-btn is-danger" id="wjCoverRemoveBtn">
+                <i class="bi bi-trash3"></i> حذف
+              </button>
+            </div>
+          </div>
+          <div class="wj-cover-file-meta d-none" id="wjCoverFileMeta" dir="ltr"></div>
+        </div>
+
+        <!-- Interactive Tag Chips Card -->
+        <div class="wj-studio-card">
+          <h3 class="wj-side-card-title">
+            <i class="bi bi-tags-fill"></i> برچسب‌ها
+            <span class="wj-tag-count-badge ms-auto" id="wjTagCountBadge">۰</span>
+          </h3>
+
+          <div class="wj-tag-editor" id="wjTagEditor" data-initial-tags='{{ selected_tags_json|escape }}'>
+            <div class="wj-tag-chips-box" id="wjTagChipsBox">
+              <div class="wj-tag-chips-list" id="wjTagChipsList"></div>
+              <div class="wj-tag-input-row">
+                <input type="text"
+                       id="wjTagTypeInput"
+                       class="wj-tag-type-input"
+                       placeholder="نام برچسب را بنویسید و Enter بزنید..."
+                       autocomplete="off" />
+                <button type="button" id="wjTagAddBtn" class="wj-tag-add-btn" title="افزودن برچسب">
+                  <i class="bi bi-plus-lg"></i>
+                </button>
+              </div>
+            </div>
+
+            {% if all_tags %}
+              <div class="wj-tag-suggestions-head">
+                <span><i class="bi bi-lightning-charge-fill"></i> برچسب‌های پیشنهادی (کلیک برای انتخاب)</span>
+              </div>
+              <div class="wj-tag-suggestions" id="wjTagSuggestions">
+                {% for tag_name in all_tags %}
+                  <button type="button" class="wj-tag-suggest-pill" data-tag-name="{{ tag_name }}">
+                    <i class="bi bi-plus"></i> {{ tag_name }}
+                  </button>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- SEO & Excerpt Card -->
+        <div class="wj-studio-card">
+          <h3 class="wj-side-card-title"><i class="bi bi-search-heart"></i> خلاصه و سئو (SEO)</h3>
+          <div class="wj-studio-field">
+            <div class="wj-label-row">
+              <label for="id_excerpt">خلاصه کوتاه کارت مقاله</label>
+              <span class="wj-char-counter" id="wjExcerptCounter">۰ / ۴۲۰</span>
+            </div>
+            {{ form.excerpt }}
+          </div>
+          <div class="wj-studio-field mb-0">
+            <div class="wj-label-row">
+              <label for="id_meta_description">توضیحات متا (گوگل)</label>
+              <span class="wj-char-counter" id="wjMetaCounter">۰ / ۱۶۰</span>
+            </div>
+            {{ form.meta_description }}
+            <div class="wj-seo-meter">
+              <div class="wj-seo-meter-fill" id="wjMetaMeterFill"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </form>
+  </div>
+</div>
+
+<!-- Studio Media Lightbox -->
+<div class="wj-lightbox" id="wjStudioLightbox" aria-hidden="true">
+  <button type="button" class="wj-lightbox-close" id="wjStudioLightboxClose" aria-label="بستن">
+    <i class="bi bi-x-lg"></i>
+  </button>
+  <img src="" alt="" id="wjStudioLightboxImg" />
+  <div class="wj-lightbox-caption" id="wjStudioLightboxCaption"></div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'blog/js/blog_studio.js' %}?v=20261212"></script>
+{% endblock %}

@@ -34,6 +34,15 @@ MAX_COMMENT_REPLIES: int = 5
 MAX_RESPONSE_ITEMS: int = 5
 MAX_BUTTONS_PER_MESSAGE: int = 3
 
+# ==================== سپر ایمنی متا و محدودیت‌های رسمی دایرکت ====================
+META_DM_MAX_UTF8_BYTES: int = 1000  # سقف رسمی متا: ۱۰۰۰ بایت UTF-8 (حدود ۴۵۰ تا ۴۸۰ حرف فارسی)
+AUTO_MESSAGE_DISCLOSURE_LABEL: str = "(پیام خودکار 🤖)"
+DEFAULT_FOLLOW_INVITE_TEXT: str = (
+    "اگر این محتوا برات مفید بود، خوشحال می‌شیم پیجمون رو فالو کنی 🤍"
+)
+META_ERROR_ALERT_TTL: int = 7 * 24 * 3600  # نگهداری هشدار خطای متا در پنجره طلایی ۷ روزه Support Inbox
+WINDIRECT_SAFETY_GUIDE_SLUG: str = "instagram-auto-dm-meta-rules-2026"
+
 # ==================== پیشوندهای Postback و متن‌های پیش‌فرض ====================
 CHECK_FOLLOW_PAYLOAD_PREFIX: str = "CHECK_FOLLOW_"
 CONTENT_GATE_PAYLOAD_PREFIX: str = "SEND_CONTENT_"

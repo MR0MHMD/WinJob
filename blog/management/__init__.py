@@ -1,1 +1,0 @@
-"""Blog management commands."""

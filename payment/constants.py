@@ -62,3 +62,9 @@ WINDIRECT_DEVELOPER_POOL_PERCENT = 50
 
 # واریز خودکار تسهیم درآمد اشتراک وین دایرکت به کیف پول‌ها (مدیرعامل، توسعه‌دهنده، شریک تجاری و بازاریاب)
 WINDIRECT_COMMISSION_PAYOUT_ENABLED = True
+
+# ==================== کد معرف، هدیه توکن و تسهیم درآمد وین فوروارد ====================
+WINFORWARD_BUYER_GIFT_TOKEN_PERCENT = 10      # +۱۰٪ توکن هدیه برای خریدار با کد معرف
+WINFORWARD_REFERRER_GIFT_TOKEN_PERCENT = 5    # +۵٪ توکن هدیه برای صاحب کد معرف
+WINFORWARD_SERVER_MAINTENANCE_PERCENT = 10    # ۱۰٪ هزینه نگهداری سیستم (بدون کسر هزینه API)
+WINFORWARD_COMMISSION_PAYOUT_ENABLED = True   # واریز خودکار تسهیم درآمد وین فوروارد به کیف پول‌ها

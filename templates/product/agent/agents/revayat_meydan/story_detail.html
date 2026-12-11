@@ -1,0 +1,140 @@
+{% extends "product/agent/base.html" %}
+{% load static %}
+
+{% block title %}روایت {{ story.tracking_code }} | {{ agent.title }}{% endblock %}
+
+{% block content %}
+<div class="wa-page">
+    <div class="container">
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 wa-anim">
+            <a href="{% url 'agent:detail' slug=agent.slug %}" class="wa-btn">
+                <i class="bi bi-arrow-right"></i> بازگشت به داشبورد روایت‌ها
+            </a>
+            {% if story.event_date %}
+                <span class="wa-review-pill is-new"><i class="bi bi-calendar-event"></i> تاریخ اتفاق: {{ story.event_date }}</span>
+            {% endif %}
+        </div>
+
+        <div class="row g-3 wa-anim wa-anim-d1">
+            {# ستون اصلی: محتوا، پلیر اختصاصی و دکمه حذف #}
+            <div class="col-lg-8">
+                <article class="wa-detail-card">
+                    <div class="wa-detail-head">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="wa-code">{{ story.tracking_code }}</span>
+                            <span class="wa-badge {{ story.media_badge }}">
+                                <i class="bi {{ story.media_icon }}"></i> {{ story.media_label }}
+                            </span>
+                            {% if story.ai_category %}
+                                <span class="wa-cat">{{ story.ai_category }}</span>
+                            {% endif %}
+                        </div>
+                        <span class="wa-date"><i class="bi bi-clock"></i> {{ story.created_at_jalali }}</span>
+                    </div>
+
+                    {% if story.ai_summary %}
+                        <div class="wa-ai-summary">
+                            <i class="bi bi-stars text-info"></i>
+                            <div>
+                                <strong>خلاصه و تحلیل هوش مصنوعی:</strong>
+                                <p class="mb-0 mt-1">{{ story.ai_summary }}</p>
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    {% if media_stream_url %}
+                        <div class="wa-detail-media-section">
+                            {% if story.media_type == 'photo' %}
+                                <div class="wa-photo-frame">
+                                    <img src="{{ media_stream_url }}" alt="تصویر روایت {{ story.tracking_code }}" class="img-fluid rounded-4">
+                                </div>
+                            {% elif story.media_type == 'video' %}
+                                <div class="wa-custom-player is-video" data-player-type="video" data-src="{{ media_stream_url }}"></div>
+                            {% else %}
+                                <div class="wa-custom-player is-audio" data-player-type="audio" data-src="{{ media_stream_url }}"></div>
+                            {% endif %}
+                            {% if media_download_url %}
+                                <div class="mt-2 d-flex justify-content-end">
+                                    <a href="{{ media_download_url }}" class="wa-btn is-sm">
+                                        <i class="bi bi-download"></i> دانلود فایل اصلی
+                                    </a>
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+
+                    {% if story.transcript %}
+                        <div class="wa-detail-text-box">
+                            <div class="wa-detail-label"><i class="bi bi-mic-fill text-info"></i> متن کامل پیاده‌سازی‌شده ویس</div>
+                            <div class="wa-detail-fulltext">{{ story.transcript|linebreaksbr }}</div>
+                        </div>
+                    {% endif %}
+
+                    {% if story.text_or_caption %}
+                        <div class="wa-detail-text-box">
+                            <div class="wa-detail-label"><i class="bi bi-chat-right-text"></i> متن / کپشن اصلی راوی</div>
+                            <div class="wa-detail-fulltext">{{ story.text_or_caption|linebreaksbr }}</div>
+                        </div>
+                    {% endif %}
+
+                    {% if can_manage %}
+                        <div class="wa-mem-actions mt-3 pt-3">
+                            <button type="button" class="wa-act-btn is-delete ms-auto" onclick="deleteThisStory()">
+                                <i class="bi bi-trash3"></i> حذف دائمی روایت
+                            </button>
+                        </div>
+                    {% endif %}
+                </article>
+            </div>
+
+            {# ستون کناری: امتیاز AI و مشخصات راوی #}
+            <div class="col-lg-4 d-flex flex-column gap-3">
+                <div class="wa-detail-card">
+                    <div class="wa-detail-label"><i class="bi bi-stars text-warning"></i> ارزیابی هوش مصنوعی</div>
+                    <div class="d-flex align-items-center justify-content-between mt-2 mb-2">
+                        <span class="fs-2 fw-bold text-white">{{ story.ai_score }}<small class="fs-6 text-white-50"> / ۱۰</small></span>
+                        <span class="wa-score {{ story.score_tier }}">{{ story.ai_category|default:"سایر" }}</span>
+                    </div>
+                    <div class="wa-progress">
+                        <div class="wa-progress-bar {{ story.score_tier }}" style="width: {% widthratio story.ai_score 10 100 %}%"></div>
+                    </div>
+                </div>
+
+                <div class="wa-detail-card">
+                    <div class="wa-detail-label mb-3"><i class="bi bi-person-badge-fill text-info"></i> مشخصات راوی</div>
+                    <ul class="wa-info-list">
+                        <li><span>نام و نام خانوادگی</span><strong>{{ story.full_name }}</strong></li>
+                        <li><span>شماره موبایل</span><strong dir="ltr">{{ story.phone|default:"—" }}</strong></li>
+                        <li><span>استان / شهر</span><strong>{{ story.province }}{% if story.city and story.city != story.province %}، {{ story.city }}{% endif %}</strong></li>
+                        <li><span>تاریخ اتفاق</span><strong>{{ story.event_date|default:"ثبت نشده" }}</strong></li>
+                        <li><span>کل روایت‌های این کاربر</span><strong class="text-info">{{ user_stories_count }} شانس قرعه‌کشی</strong></li>
+                        <li><span>زمان ثبت</span><strong>{{ story.created_at_jalali }}</strong></li>
+                    </ul>
+                    <a href="{% url 'agent:detail' slug=agent.slug %}?chat_id={{ story.chat_id }}" class="wa-btn w-100 justify-content-center mt-3">
+                        <i class="bi bi-collection"></i> مشاهده همه روایت‌های این کاربر
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block footer_wrapper %}
+{{ block.super }}
+<script>
+async function deleteThisStory() {
+    if (!confirm('آیا از حذف کامل روایت {{ story.tracking_code }} مطمئن هستید؟')) return;
+    const resp = await fetch('{{ delete_url }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: JSON.stringify({ tracking_code: '{{ story.tracking_code }}' })
+    });
+    const data = await resp.json();
+    if (data.ok) window.location.href = "{% url 'agent:detail' slug=agent.slug %}";
+    else alert(data.error || 'خطا در حذف');
+}
+</script>
+{% endblock %}

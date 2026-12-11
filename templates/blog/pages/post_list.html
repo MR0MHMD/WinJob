@@ -1,180 +1,273 @@
 {% extends 'parent/base.html' %}
-{% load static jformat %}
-{% block title %}لیست پست ها{% endblock %}
+{% load static jformat blog_tags %}
+
+{% block title %}{% if active_category %}{{ active_category.name }} | بلاگ وینجاب{% elif active_tag %}برچسب {{ active_tag.name }} | بلاگ وینجاب{% else %}بلاگ آموزشی و تخصصی وینجاب{% endif %}{% endblock %}
+{% block description %}جدیدترین مقالات تخصصی دایرکت هوشمند اینستاگرام، تبلیغات دیجیتال، رشد شبکه‌های اجتماعی، تولید محتوا و فروش آنلاین در بلاگ وینجاب.{% endblock %}
+{% block og_title %}بلاگ آموزشی و تخصصی وینجاب{% endblock %}
+{% block og_description %}مقالات کاربردی و به‌روز برای رشد کسب‌وکارهای آنلاین در اکوسیستم ۳۶۰ درجه وینجاب.{% endblock %}
+
 {% block extra_style %}
-    <link rel="stylesheet"
-          media="screen"
-          href="{% static 'finder/vendor/simplebar/dist/simplebar.min.css' %}" />
-    <style>
-        .blog-card img {
-            width: 100%;
-            height: 300px;
-            object-fit: cover;
-        }
-        
-        .blog-card-img img {
-            width: 100%;
-            height: 250px;
-            object-fit: cover;
-        }
-    </style>
+<link rel="stylesheet" href="{% static 'blog/css/blog.css' %}?v=20261212" />
 {% endblock %}
+
 {% block content %}
-    <div class="container pt-5 pb-lg-4 my-5">
-        <!-- Breadcrumb-->
-        <nav class="mb-3 pb-md-1 pt-md-3" aria-label="Breadcrumb">
+<div class="wj-blog-page">
+  <div class="container">
+    <!-- Ambient Luxury Hero -->
+    <section class="wj-blog-hero">
+      <div class="wj-blog-hero-top">
+        <div>
+          <nav class="mb-3 pb-md-1" aria-label="Breadcrumb">
             <ol class="breadcrumb breadcrumb-light m-0">
-                <li class="breadcrumb-item">
-                    <a href="{% url 'core:home' %}">خانه</a>
-                </li>
-                <li class="breadcrumb-item active" aria-current="page">اخبار و مقالات</li>
+              <li class="breadcrumb-item"><a href="{% url 'core:home' %}">خانه</a></li>
+              {% if active_category %}
+                <li class="breadcrumb-item"><a href="{% url 'blog:list' %}">بلاگ وینجاب</a></li>
+                <li class="breadcrumb-item active" aria-current="page">{{ active_category.name }}</li>
+              {% elif active_tag %}
+                <li class="breadcrumb-item"><a href="{% url 'blog:list' %}">بلاگ وینجاب</a></li>
+                <li class="breadcrumb-item active" aria-current="page">#{{ active_tag.name }}</li>
+              {% else %}
+                <li class="breadcrumb-item active" aria-current="page">بلاگ وینجاب</li>
+              {% endif %}
             </ol>
-        </nav>
-        <!-- Page title-->
-        <h1 class="text-light mb-4 h4 font-vazir">اخبار و مقالات</h1>
-        <!-- Sorting, filters and search-->
-        <div class="d-lg-flex pt-1 pb-4 mb-3">
-            <div class="d-flex mb-3 mb-lg-0 pe-lg-2">
-                <div class="d-flex flex-md-row flex-column align-items-md-center flex-grow-1 border-end-md border-light pe-md-4 me-md-4">
-                    <label class="d-inline-block text-light me-sm-2 mb-md-0 mb-2 text-nowrap"
-                           for="sortby">
-                        <i class="fi-arrows-sort mt-n1 me-2 align-middle opacity-70"></i>مرتب سازی براساس:
-                    </label>
-                    <select class="form-select form-select-light me-md-2" id="sortby">
-                        <option>جدیدترین</option>
-                        <option>قدیمی ترین</option>
-                        <option>پربازدید</option>
-                        <option>اسپانسری</option>
-                    </select>
-                </div>
-                <div class="d-flex flex-md-row flex-column align-items-md-center flex-grow-1 border-end-lg border-light ps-3 ps-md-2 pe-lg-4 me-lg-4">
-                    <label class="d-inline-block text-light me-sm-2 mb-md-0 mb-2 text-nowrap"
-                           for="categories">
-                        <i class="fi-align-left mt-n1 me-2 align-middle opacity-70"></i>دست بندی ها:
-                    </label>
-                    <select class="form-select form-select-light ms-lg-2" id="categories">
-                        <option>همه</option>
-                        {% for category in categories %}<option>{{ category.name }}</option>{% endfor %}
-                    </select>
-                </div>
-            </div>
-            <div class="position-relative flex-grow-1">
-                <input class="form-control form-control-light"
-                       type="text"
-                       placeholder="جستجو...">
-                <i class="fi-search position-absolute top-50 end-0 translate-middle-y text-light opacity-70 me-3"></i>
-            </div>
+          </nav>
+          <span class="wj-hero-eyebrow">
+            <i class="bi bi-stars"></i>
+            آکادمی و مجله تخصصی اکوسیستم وینجاب
+          </span>
+          <h1 class="wj-blog-hero-title">
+            {% if active_category %}
+              {{ active_category.name }}
+            {% elif active_tag %}
+              مقالات با برچسب <span class="wj-gradient-text">«{{ active_tag.name }}»</span>
+            {% elif query %}
+              نتایج جستجو برای <span class="wj-gradient-text">«{{ query }}»</span>
+            {% else %}
+              مجله آموزشی و <span class="wj-gradient-text">تخصصی وینجاب</span>
+            {% endif %}
+          </h1>
+          <p class="wj-blog-hero-sub">
+            {% if active_category and active_category.description %}
+              {{ active_category.description }}
+            {% else %}
+              راهنماهای عملی دایرکت هوشمند، رشد اینستاگرام، تبلیغات هدفمند، تولید محتوا و افزایش فروش آنلاین بر پایه تجربه واقعی کمپین‌ها
+            {% endif %}
+          </p>
         </div>
-        {% if hot_post %}
-        <!-- Featured article-->
-        <article class="row pb-2 pb-md-1 mb-4 mb-md-5">
-            <div class="col-md-7 col-lg-8 mb-lg-0 mb-3 mb-md-0">
-                <a class="d-block position-relative"
-                   href="{{ hot_post.get_absolute_url }}">
-                    <span class="badge bg-info position-absolute top-0 start-0 m-3 fs-sm">جدید</span>
-                    <img class="rounded-3"
-                         src="{% if hot_post.image %}{{ hot_post.image.url }}{% else %}{% static 'finder/img/car-finder/brands/honda.svg' %}{% endif %}"
-                         alt="Post image">
-                </a>
-            </div>
-            <div class="col-md-5 col-lg-4">
-                <a class="fs-sm text-uppercase text-decoration-none" href="#">{{ hot_post.category }}</a>
-                <h2 class="h6 text-light pt-1 font-nonBold">
-                    <a class="nav-link" href="{{ hot_post.get_absolute_url }}">{{ hot_post.title }}</a>
-                </h2>
-                <p class="d-md-none d-xl-block text-light opacity-70 mb-4 line-h18">{{ hot_post.content|truncatewords:100 }}</p>
-                <a class="d-flex align-items-center text-decoration-none"
-                   href="{% url 'blog:person_posts' hot_post.user.id %}">
-                    <img class="rounded-circle"
-                         src="{% if hot_post.user.avatar %}{{ hot_post.user.avatar.url }}{% else %}{% static 'finder/img/avatars/06.jpg' %}{% endif %}"
-                         width="48"
-                         alt="Kristin Watson">
-                    <div class="ps-2">
-                        <h6 class="fs-base text-light lh-base mb-1 fw-500">{{ hot_post.user.nickname }}</h6>
-                        <div class="d-flex fs-xs text-light opacity-70">
-                            <span class="me-2 pe-1"><i class="fi-calendar-alt opacity-70 mt-n1 me-1"></i>{{ hot_post.created_at|jformat:"%Y/%m/%d | %H:%M" }}</span>
-                            <span><i class="fi-chat-circle opacity-70 mt-n1 me-1"></i>{{ hot_post.comment_count }} نظر</span>
-                        </div>
-                    </div>
-                </a>
-            </div>
-        </article>
-        {% else %}
-        <p class="text-light" role="status">هنوز مقاله‌ای منتشر نشده است.</p>
+        {% if request.user.is_authenticated and request.user.is_superuser %}
+          <div class="wj-blog-hero-actions">
+            <a href="{% url 'blog:studio_list' %}" class="wj-blog-btn wj-blog-btn-ghost">
+              <i class="bi bi-grid-1x2-fill"></i>
+              <span>استودیوی بلاگ</span>
+            </a>
+            <a href="{% url 'blog:studio_create' %}" class="wj-blog-btn wj-blog-btn-primary">
+              <i class="bi bi-plus-lg"></i>
+              <span>انتشار مقاله جدید</span>
+            </a>
+          </div>
         {% endif %}
-        <!-- Latest articles (2 columns)-->
-        <div class="row row-cols-1 row-cols-md-2 gy-md-5 gy-4 mb-lg-5 mb-4">
-            {% if latest_post %}
-                {% for post in latest_post %}
-                    <article class="col pb-2 pb-md-1">
-                        <a class="blog-card d-block position-relative mb-3"
-                           href="{{ post.get_absolute_url }}">
-                            <span class="badge bg-info position-absolute top-0 start-0 m-3 fs-sm">جدید</span>
-                            <img class="card-img-top d-block rounded-3"
-                                 src="{% if post.image %}{{ post.image.url }}{% else %}{% static 'finder/img/car-finder/blog/02.jpg' %}{% endif %}"
-                                 alt="Post image"
-                                 style="object-fit: cover">
-                        </a>
-                        <a class="fs-sm text-uppercase text-decoration-none" href="#">{{ post.category }}</a>
-                        <h3 class="h6 font-nonBold text-light mb-2 pt-1">
-                            <a class="nav-link" href="{{ post.get_absolute_url }}">{{ post.title }}</a>
-                        </h3>
-                        <p class="text-light opacity-70 mb-3 line-h18">{{ post.content|truncatewords:30 }}</p>
-                        <a class="d-flex align-items-center text-decoration-none"
-                           href="{% url 'blog:person_posts' post.user.id %}">
-                            <img class="rounded-circle"
-                                 src="{% if post.user.avatar %}{{ post.user.avatar.url }}{% else %}{% static 'finder/img/avatars/07.jpg' %}{% endif %}"
-                                 width="48"
-                                 alt="Cody Fisher">
-                            <div class="ps-2">
-                                <h6 class="fs-base text-light lh-base mb-1 fw-500">{{ post.user.nickname }}</h6>
-                                <div class="d-flex fs-xs text-light opacity-70">
-                                    <span class="me-2 pe-1"><i class="fi-calendar-alt opacity-70 mt-n1 me-1 align-middle"></i>{{ post.created_at|jformat:"%Y/%m/%d | %H:%M" }}</span>
-                                    <span><i class="fi-chat-circle opacity-70 mt-n1 me-1 align-middle"></i>{{ post.comment_count }} نظر</span>
-                                </div>
-                            </div>
-                        </a>
-                    </article>
-                {% endfor %}
-            {% endif %}
+      </div>
+
+      <!-- Search & Sort Toolbar -->
+      <form method="get" action="{% url 'blog:list' %}" class="wj-blog-toolbar">
+        {% if active_category %}
+          <input type="hidden" name="category" value="{{ active_category.slug }}" />
+        {% endif %}
+        {% if active_tag %}
+          <input type="hidden" name="tag" value="{{ active_tag.slug }}" />
+        {% endif %}
+        <div class="wj-blog-search-wrap">
+          <i class="bi bi-search"></i>
+          <input type="search"
+                 name="q"
+                 value="{{ query }}"
+                 class="wj-blog-search-input"
+                 placeholder="جستجو در عنوان، متن یا برچسب مقالات..." />
         </div>
-        <!-- Latest articles (3 columns)-->
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 gx-3 gx-md-4 gy-md-5 gy-4 mb-lg-5 mb-4 blog-list">
-            {% if Controversial_post %}
-                {% for post in Controversial_post %}
-                    <article class="col pb-2 pb-md-1">
-                        <a class="blog-card-img d-block position-relative mb-3"
-                           href="{{ post.get_absolute_url }}">
-                            <span class="badge bg-info position-absolute top-0 start-0 m-3 fs-sm">جدید</span>
-                            <img class="d-block rounded-3"
-                                 src="{% if post.image %}{{ post.image.url }}{% else %}{% static 'finder/img/car-finder/blog/02.jpg' %}{% endif %}"
-                                 alt="Post image">
-                        </a>
-                        <a class="fs-sm text-uppercase text-decoration-none" href="#">{{ post.category }}</a>
-                        <h3 class="h6 font-nonBold text-light mb-2 pt-1">
-                            <a class="nav-link" href="{{ post.get_absolute_url }}">{{ post.title }}</a>
-                        </h3>
-                        <p class="text-light opacity-70 mb-3 line-h18">{{ post.content|truncatewords:30 }}</p>
-                        <a class="d-flex align-items-center text-decoration-none"
-                           href="{% url 'blog:person_posts' post.user.id %}">
-                            <img class="rounded-circle"
-                                 src="{% if post.user.avatar %}{{ post.user.avatar.url }}{% else %}{% static 'finder/img/avatars/07.jpg' %}{% endif %}"
-                                 width="48"
-                                 alt="Cody Fisher">
-                            <div class="ps-2">
-                                <h6 class="fs-base text-light lh-base mb-1 fw-500">{{ post.user.nickname }}</h6>
-                                <div class="d-flex fs-xs text-light opacity-70">
-                                    <span class="me-2 pe-1"><i class="fi-calendar-alt opacity-70 mt-n1 me-1 align-middle"></i>{{ post.created_at|jformat:"%Y/%m/%d | %H:%M" }}</span>
-                                    <span><i class="fi-chat-circle opacity-70 mt-n1 me-1 align-middle"></i>{{ post.comment_count }} نظر</span>
-                                </div>
-                            </div>
-                        </a>
-                    </article>
-                {% endfor %}
-            {% endif %}
+        <div class="wj-blog-sort-wrap">
+          <label for="wjBlogSort" class="wj-blog-sort-label">
+            <i class="bi bi-funnel"></i>
+            <span>مرتب‌سازی:</span>
+          </label>
+          <select name="sort" id="wjBlogSort" class="wj-blog-sort-select" onchange="this.form.submit()">
+            <option value="latest" {% if sort_by == 'latest' %}selected{% endif %}>جدیدترین</option>
+            <option value="popular" {% if sort_by == 'popular' %}selected{% endif %}>پربازدیدترین</option>
+            <option value="discussed" {% if sort_by == 'discussed' %}selected{% endif %}>پربحث‌ترین</option>
+            <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>قدیمی‌ترین</option>
+          </select>
         </div>
-    </div>
-{% endblock %}
-{% block script %}
-    <script src="{% static 'finder/vendor/simplebar/dist/simplebar.min.js' %}"></script>
+        <button type="submit" class="wj-blog-btn wj-blog-btn-primary">
+          <i class="bi bi-search"></i>
+          <span>جستجو</span>
+        </button>
+        {% if is_filtered %}
+          <a href="{% url 'blog:list' %}" class="wj-blog-btn wj-blog-btn-ghost">
+            <i class="bi bi-x-lg"></i>
+            <span>حذف فیلترها</span>
+          </a>
+        {% endif %}
+      </form>
+
+      <!-- Categories Strip -->
+      <div class="wj-blog-cats" role="navigation" aria-label="دسته‌بندی مقالات">
+        <a href="{% url 'blog:list' %}" class="wj-blog-cat-chip {% if not active_category %}is-active{% endif %}">
+          <i class="bi bi-collection-fill"></i>
+          <span>همه مقالات</span>
+          <span class="wj-cat-count">{{ total_published }}</span>
+        </a>
+        {% for cat in categories %}
+          <a href="{% url 'blog:list' %}?category={{ cat.slug }}"
+             class="wj-blog-cat-chip {% if active_category and active_category.pk == cat.pk %}is-active{% endif %}">
+            <i class="bi {{ cat.icon|default:'bi-journal-text' }}"></i>
+            <span>{{ cat.name }}</span>
+            {% if cat.published_count %}
+              <span class="wj-cat-count">{{ cat.published_count }}</span>
+            {% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Featured Post -->
+    {% if featured_post %}
+      <article class="wj-blog-featured">
+        <a href="{{ featured_post.get_absolute_url }}" class="wj-blog-featured-media">
+          {% if featured_post.image %}
+            <img src="{{ featured_post.image.url }}" alt="{{ featured_post.title }}" />
+          {% else %}
+            <div class="wj-blog-cover-fallback">
+              <i class="bi bi-journal-richtext"></i>
+            </div>
+          {% endif %}
+          <span class="wj-featured-badge">
+            <i class="bi bi-stars"></i>
+            مقاله برگزیده
+          </span>
+        </a>
+        <div class="wj-blog-featured-body">
+          <div class="wj-blog-card-top">
+            {% if featured_post.category %}
+              <a href="{% url 'blog:list' %}?category={{ featured_post.category.slug }}" class="wj-blog-cat-pill">
+                <i class="bi {{ featured_post.category.icon|default:'bi-bookmark-fill' }}"></i>
+                {{ featured_post.category.name }}
+              </a>
+            {% endif %}
+            <span class="wj-blog-brand-chip">
+              <i class="bi bi-patch-check-fill"></i>
+              انتشار رسمی وینجاب
+            </span>
+          </div>
+          <h2 class="wj-blog-featured-title">
+            <a href="{{ featured_post.get_absolute_url }}">{{ featured_post.title }}</a>
+          </h2>
+          <p class="wj-blog-featured-excerpt">{{ featured_post.short_excerpt }}</p>
+          <div class="wj-blog-meta-row">
+            <span><i class="bi bi-calendar3"></i> {{ featured_post.created_at|jformat:"%Y/%m/%d" }}</span>
+            <span><i class="bi bi-clock"></i> {{ featured_post.read_time }} دقیقه مطالعه</span>
+            <span><i class="bi bi-eye"></i> {{ featured_post.views_count }} بازدید</span>
+            <span><i class="bi bi-chat-dots"></i> {{ featured_post.active_comments_count }} دیدگاه</span>
+          </div>
+          <a href="{{ featured_post.get_absolute_url }}" class="wj-blog-btn wj-blog-btn-primary wj-blog-read-cta">
+            <span>مطالعه کامل مقاله</span>
+            <i class="bi bi-arrow-left"></i>
+          </a>
+        </div>
+      </article>
+    {% endif %}
+
+    <!-- Articles Grid -->
+    {% if posts %}
+      <section class="wj-blog-grid">
+        {% for post in posts %}
+          <article class="wj-blog-card">
+            <a href="{{ post.get_absolute_url }}" class="wj-blog-card-media">
+              {% if post.image %}
+                <img src="{{ post.image.url }}" alt="{{ post.title }}" loading="lazy" />
+              {% else %}
+                <div class="wj-blog-cover-fallback">
+                  <i class="bi bi-journal-text"></i>
+                </div>
+              {% endif %}
+              {% if post.category %}
+                <span class="wj-card-cat-overlay">
+                  <i class="bi {{ post.category.icon|default:'bi-bookmark-fill' }}"></i>
+                  {{ post.category.name }}
+                </span>
+              {% endif %}
+            </a>
+            <div class="wj-blog-card-body">
+              <h3 class="wj-blog-card-title">
+                <a href="{{ post.get_absolute_url }}">{{ post.title }}</a>
+              </h3>
+              <p class="wj-blog-card-excerpt">{{ post.short_excerpt }}</p>
+              <div class="wj-blog-card-footer">
+                <div class="wj-blog-meta-row">
+                  <span><i class="bi bi-calendar3"></i> {{ post.created_at|jformat:"%Y/%m/%d" }}</span>
+                  <span><i class="bi bi-clock"></i> {{ post.read_time }} دقیقه</span>
+                  <span><i class="bi bi-eye"></i> {{ post.views_count }}</span>
+                </div>
+                <a href="{{ post.get_absolute_url }}" class="wj-blog-card-link" aria-label="مطالعه {{ post.title }}">
+                  <span>مطالعه</span>
+                  <i class="bi bi-arrow-left"></i>
+                </a>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </section>
+    {% elif not featured_post %}
+      <div class="wj-blog-empty">
+        <i class="bi bi-journal-x"></i>
+        <h3>مقاله‌ای با این مشخصات پیدا نشد</h3>
+        <p>فیلترها را تغییر دهید یا همه مقالات بلاگ وینجاب را مشاهده کنید.</p>
+        <a href="{% url 'blog:list' %}" class="wj-blog-btn wj-blog-btn-primary">مشاهده همه مقالات</a>
+      </div>
+    {% endif %}
+
+    <!-- Pagination -->
+    {% if page_obj.paginator.num_pages > 1 %}
+      <nav class="wj-blog-pagination" aria-label="صفحه‌بندی مقالات">
+        {% if page_obj.has_previous %}
+          <a class="wj-page-btn" href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if active_category %}&category={{ active_category.slug }}{% endif %}{% if active_tag %}&tag={{ active_tag.slug }}{% endif %}{% if sort_by != 'latest' %}&sort={{ sort_by }}{% endif %}">
+            <i class="bi bi-chevron-right"></i>
+            قبلی
+          </a>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+          {% if num == page_obj.number %}
+            <span class="wj-page-btn is-current">{{ num }}</span>
+          {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+            <a class="wj-page-btn" href="?page={{ num }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if active_category %}&category={{ active_category.slug }}{% endif %}{% if active_tag %}&tag={{ active_tag.slug }}{% endif %}{% if sort_by != 'latest' %}&sort={{ sort_by }}{% endif %}">{{ num }}</a>
+          {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+          <a class="wj-page-btn" href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if active_category %}&category={{ active_category.slug }}{% endif %}{% if active_tag %}&tag={{ active_tag.slug }}{% endif %}{% if sort_by != 'latest' %}&sort={{ sort_by }}{% endif %}">
+            بعدی
+            <i class="bi bi-chevron-left"></i>
+          </a>
+        {% endif %}
+      </nav>
+    {% endif %}
+
+    <!-- Popular Tags -->
+    {% if popular_tags %}
+      <section class="wj-blog-tags-strip">
+        <div class="wj-blog-tags-title">
+          <i class="bi bi-tags-fill"></i>
+          <span>برچسب‌های پرتکرار</span>
+        </div>
+        <div class="wj-blog-tags-list">
+          {% for t in popular_tags %}
+            <a href="{% url 'blog:list' %}?tag={{ t.slug }}"
+               class="wj-blog-tag-pill {% if active_tag and active_tag.pk == t.pk %}is-active{% endif %}">
+              #{{ t.name }}
+            </a>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  </div>
+</div>
 {% endblock %}

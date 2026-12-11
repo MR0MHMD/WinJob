@@ -71,7 +71,24 @@
             <div class="wj-sidebar-group">
                 <span class="wj-sidebar-group-title">پنل وین ادز</span>
                 <ul class="wj-sidebar-list">
-                    {% if request.user.is_advertiser %}
+                    {% if request.user.is_advertiser and request.user.is_influencer %}
+                        {% if url_ns == 'influencers' %}
+                            <li class="wj-sidebar-item">
+                                <a href="{% url 'advertisers:dashboard' %}" class="wj-sidebar-link">
+                                    <span class="wj-sidebar-icon"><i class="bi bi-arrow-left-right text-warning"></i></span>
+                                    <span class="wj-sidebar-text text-warning fw-bold">ورود به پنل تبلیغ‌دهنده</span>
+                                </a>
+                            </li>
+                        {% else %}
+                            <li class="wj-sidebar-item">
+                                <a href="{% url 'influencers:dashboard' %}" class="wj-sidebar-link">
+                                    <span class="wj-sidebar-icon"><i class="bi bi-arrow-left-right text-warning"></i></span>
+                                    <span class="wj-sidebar-text text-warning fw-bold">ورود به پنل ناشر</span>
+                                </a>
+                            </li>
+                        {% endif %}
+                    {% endif %}
+                    {% if request.user.is_advertiser and url_ns != 'influencers' %}
                         <li class="wj-sidebar-item">
                             <a href="{% url 'advertisers:dashboard' %}"
                                class="wj-sidebar-link {% if url_ns == 'advertisers' and url_name == 'dashboard' %}active{% endif %}">
@@ -94,7 +111,7 @@
                             </a>
                         </li>
                     {% endif %}
-                    {% if request.user.is_influencer %}
+                    {% if request.user.is_influencer and url_ns == 'influencers' or request.user.is_influencer and not request.user.is_advertiser %}
                         <li class="wj-sidebar-item">
                             <a href="{% url 'influencers:dashboard' %}"
                                class="wj-sidebar-link {% if url_ns == 'influencers' and url_name == 'dashboard' %}active{% endif %}">
@@ -247,7 +264,15 @@
                         <li class="wj-sidebar-item">
                             <a href="{% url 'direct:affiliate_dashboard' %}" class="wj-sidebar-link">
                                 <span class="wj-sidebar-icon"><i class="bi bi-graph-up-arrow"></i></span>
-                                <span class="wj-sidebar-text">پنل بازاریابی</span>
+                                <span class="wj-sidebar-text">بازاریابی وین دایرکت</span>
+                            </a>
+                        </li>
+                    {% endif %}
+                    {% if request.user.is_winforward_affiliate %}
+                        <li class="wj-sidebar-item">
+                            <a href="{% url 'forward_subscriptions:affiliate_dashboard' %}" class="wj-sidebar-link">
+                                <span class="wj-sidebar-icon"><i class="bi bi-rocket-takeoff"></i></span>
+                                <span class="wj-sidebar-text">بازاریابی وین فوروارد</span>
                             </a>
                         </li>
                     {% endif %}

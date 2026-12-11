@@ -15,6 +15,7 @@ from payment.models import Transaction, Wallet, Invoice, CommissionSplit
 from payment.services.commission import (
     calculate_commission_breakdown,
     calculate_subscription_breakdown,
+    calculate_forward_subscription_breakdown,
     CommissionCalculationError,
 )
 
@@ -126,6 +127,8 @@ def payout_commission(
     try:
         if invoice.type == Invoice.Type.WINDIRECT:
             breakdown = calculate_subscription_breakdown(invoice)
+        elif invoice.type == Invoice.Type.WINFORWARD:
+            breakdown = calculate_forward_subscription_breakdown(invoice)
         elif invoice.campaign_id:
             breakdown = calculate_commission_breakdown(source_id=invoice.campaign_id, source_type='campaign')
         elif invoice.content_order_id:
@@ -166,7 +169,10 @@ def payout_commission(
         )
         result.add_transaction(tx, 'developer')
 
-    # شریک تجاری وین دایرکت
+    # شریک تجاری (وین دایرکت / وین فوروارد)
+    _is_wf = invoice.type == Invoice.Type.WINFORWARD
+    _aff_prefix = "wf" if _is_wf else "wd"
+    _aff_product_fa = "وین فوروارد" if _is_wf else "وین دایرکت"
     if breakdown.partner_amount > 0 and breakdown.partner_user_id:
         partner_user = CustomUser.objects.filter(pk=breakdown.partner_user_id, is_active=True).first()
         if partner_user:
@@ -174,17 +180,17 @@ def payout_commission(
                 user=partner_user,
                 amount=breakdown.partner_amount,
                 transaction_type=Transaction.Type.DEPOSIT,
-                reference_id=f"{reference_base}-wd-partner",
-                description=_(f"پورسانت شریک تجاری وین دایرکت — فاکتور {invoice.invoice_number}"),
+                reference_id=f"{reference_base}-{_aff_prefix}-partner",
+                description=_(f"پورسانت شریک تجاری {_aff_product_fa} — فاکتور {invoice.invoice_number}"),
                 campaign=campaign,
                 invoice=invoice,
             )
-            result.add_transaction(tx, 'windirect_partner')
+            result.add_transaction(tx, f'{_aff_prefix}_partner')
         else:
             site_maintenance_final += breakdown.partner_amount
-            result.add_skipped('windirect_partner', 'کاربر شریک تجاری یافت نشد یا غیرفعال است')
+            result.add_skipped(f'{_aff_prefix}_partner', 'کاربر شریک تجاری یافت نشد یا غیرفعال است')
 
-    # بازاریاب زیرمجموعه وین دایرکت
+    # بازاریاب زیرمجموعه (وین دایرکت / وین فوروارد)
     if breakdown.marketer_amount > 0 and breakdown.marketer_user_id:
         marketer_user = CustomUser.objects.filter(pk=breakdown.marketer_user_id, is_active=True).first()
         if marketer_user:
@@ -192,15 +198,15 @@ def payout_commission(
                 user=marketer_user,
                 amount=breakdown.marketer_amount,
                 transaction_type=Transaction.Type.DEPOSIT,
-                reference_id=f"{reference_base}-wd-marketer",
-                description=_(f"پورسانت بازاریابی وین دایرکت — فاکتور {invoice.invoice_number}"),
+                reference_id=f"{reference_base}-{_aff_prefix}-marketer",
+                description=_(f"پورسانت بازاریابی {_aff_product_fa} — فاکتور {invoice.invoice_number}"),
                 campaign=campaign,
                 invoice=invoice,
             )
-            result.add_transaction(tx, 'windirect_marketer')
+            result.add_transaction(tx, f'{_aff_prefix}_marketer')
         else:
             site_maintenance_final += breakdown.marketer_amount
-            result.add_skipped('windirect_marketer', 'کاربر بازاریاب یافت نشد یا غیرفعال است')
+            result.add_skipped(f'{_aff_prefix}_marketer', 'کاربر بازاریاب یافت نشد یا غیرفعال است')
 
     # مدیر نشر
     if breakdown.publish_manager_amount > 0:
@@ -297,6 +303,11 @@ def payout_commission(
         from product.direct.subscriptions.models import AffiliateCommission
 
         AffiliateCommission.objects.filter(order_id=invoice.subscription_order_id).update(paid_out=True)
+
+    if invoice.type == Invoice.Type.WINFORWARD and invoice.forward_subscription_order_id:
+        from product.forward.subscriptions.models import ForwardAffiliateCommission
+
+        ForwardAffiliateCommission.objects.filter(order_id=invoice.forward_subscription_order_id).update(paid_out=True)
 
     invoice.commission_paid_at = timezone.now()
     invoice.save(update_fields=['commission_paid_at'])

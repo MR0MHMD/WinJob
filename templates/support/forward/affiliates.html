@@ -1,0 +1,67 @@
+{% extends 'support/base.html' %}
+{% load humanize jformat %}
+
+{% block title %}شبکه بازاریابی و افیلیت وین فوروارد{% endblock %}
+
+{% block content %}
+<div class="sp-sec-head">
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-people-fill"></i> شبکه بازاریابی و افیلیت وین فوروارد</h1>
+        <p class="text-white-50 small mb-0 mt-1">
+            {% if is_top_manager %}نمای کل شرکای تجاری و بازاریابان زیرمجموعه وین فوروارد{% else %}نمای اختصاصی شبکه فروش و بازاریابان زیرمجموعه شما{% endif %}
+        </p>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-sky"><i class="bi bi-upc-scan"></i></span><div><div class="sp-kpi-lbl">کدهای معرف ۵ رقمی</div><div class="sp-kpi-val">{{ codes_count|intcomma }} کد</div></div></div></div></div>
+    <div class="col-md-4"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-emerald"><i class="bi bi-cash-coin"></i></span><div><div class="sp-kpi-lbl">مجموع سهم شریک تجاری</div><div class="sp-kpi-val">{{ partner_sum|intcomma }} تومان</div></div></div></div></div>
+    <div class="col-md-4"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-gold"><i class="bi bi-graph-up-arrow"></i></span><div><div class="sp-kpi-lbl">مجموع سهم بازاریابان</div><div class="sp-kpi-val">{{ marketer_sum|intcomma }} تومان</div></div></div></div></div>
+</div>
+
+<div class="sp-card mb-4">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-upc-scan"></i> کدهای معرف و اعضای شبکه</h2></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>کد معرف</th><th>صاحب کد</th><th>نقش</th><th>شریک بالادستی</th><th>وضعیت</th></tr></thead>
+            <tbody>
+                {% for rc in referral_codes %}
+                    <tr>
+                        <td class="font-monospace fw-bold text-warning">{{ rc.code }}</td>
+                        <td class="text-white">{{ rc.owner.nickname|default:rc.owner.phone_number }}</td>
+                        <td><span class="badge bg-light bg-opacity-10 text-white">{{ rc.get_role_display }}</span></td>
+                        <td class="text-white-50">{% if rc.parent_partner %}{{ rc.parent_partner.nickname|default:rc.parent_partner.phone_number }}{% else %}—{% endif %}</td>
+                        <td><span class="badge {% if rc.is_active %}bg-success{% else %}bg-secondary{% endif %}">{% if rc.is_active %}فعال{% else %}غیرفعال{% endif %}</span></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-white-50 py-4">کد معرفی برای وین فوروارد ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-journal-check"></i> تاریخچه پورسانت‌های ثبت‌شده ({{ commissions_count|intcomma }})</h2></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>سفارش</th><th>خریدار</th><th>سناریو</th><th>سود خالص (۹۰٪)</th><th>سهم شریک</th><th>سهم بازاریاب</th><th>تاریخ</th></tr></thead>
+            <tbody>
+                {% for c in commissions %}
+                    <tr>
+                        <td>#{{ c.order_id }}</td>
+                        <td class="text-white">{{ c.order.user.nickname|default:c.order.user.phone_number }}</td>
+                        <td><span class="badge bg-light bg-opacity-10 text-white">{{ c.get_scenario_display }}</span></td>
+                        <td>{{ c.net_profit|intcomma }}</td>
+                        <td class="fw-bold text-info">{{ c.partner_amount|intcomma }}</td>
+                        <td class="fw-bold text-success">{{ c.marketer_amount|intcomma }}</td>
+                        <td class="text-white-50">{{ c.created_at|jformat:"%Y/%m/%d" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="text-center text-white-50 py-4">هنوز پورسانتی ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

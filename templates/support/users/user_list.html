@@ -1,50 +1,191 @@
 {% extends 'support/base.html' %}
 {% load humanize jformat %}
 
-{% block title %}مدیریت کاربران وینجاب{% endblock %}
+{% block title %}{{ page_title|default:"مدیریت کاربران وینجاب" }}{% endblock %}
 
 {% block content %}
 <div class="sp-sec-head">
-    <h1 class="sp-sec-title fs-4"><i class="bi bi-people-fill"></i> مدیریت کاربران ({{ total_users|intcomma }})</h1>
-    <a href="{% url 'support:dashboard' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> دفتر مرکزی</a>
+    <div>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-people-fill"></i> {{ page_title }} ({{ total_users|intcomma }})</h1>
+        <p class="text-white-50 small mb-0 mt-1">
+            {% if active_line == 'windirect' %}
+                لیست کل کاربران سایت به همراه وضعیت فعال‌سازی پیج و اشتراک در وین دایرکت
+            {% elif active_line == 'forward' %}
+                لیست کل کاربران سایت به همراه وضعیت فعال‌سازی کانال و موجودی توکن در وین فوروارد
+            {% elif active_line == 'ads' %}
+                تفکیک کامل تبلیغ‌دهندگان، ناشران و کاربرانی که هر دو بخش وین ادز را همزمان فعال کرده‌اند
+            {% else %}
+                نمای جامع همه کاربران ثبت‌نام‌شده و وضعیت فعال‌سازی وین دایرکت، وین فوروارد و وین ادز
+            {% endif %}
+        </p>
+    </div>
+    <a href="{% url back_url_name %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت</a>
 </div>
 
+{# KPIهای پویا بر اساس لاین مبدا #}
 <div class="row g-3 mb-4">
-    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">کل کاربران</div><div class="sp-kpi-val mt-1">{{ total_users|intcomma }}</div></div></div>
-    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">تبلیغ‌دهندگان</div><div class="sp-kpi-val text-info mt-1">{{ advertisers_count|intcomma }}</div></div></div>
-    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">ناشران</div><div class="sp-kpi-val text-warning mt-1">{{ influencers_count|intcomma }}</div></div></div>
-    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">اعضای تیم محتوا</div><div class="sp-kpi-val text-success mt-1">{{ team_members_count|intcomma }}</div></div></div>
+    {% if active_line == 'windirect' %}
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">کل کاربران سایت</div><div class="sp-kpi-val mt-1">{{ total_users|intcomma }}</div></div></div>
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وین دایرکت فعال</div><div class="sp-kpi-val text-success mt-1">{{ wd_active_total|intcomma }}</div><div class="sp-kpi-sub">{{ wd_connected_users|intcomma }} کاربر با پیج متصل</div></div></div>
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">دارای اشتراک فعال</div><div class="sp-kpi-val text-info mt-1">{{ wd_active_sub_users|intcomma }}</div></div></div>
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">هنوز فعال نکرده‌اند</div><div class="sp-kpi-val text-warning mt-1">{{ wd_inactive_total|intcomma }}</div></div></div>
+    {% elif active_line == 'forward' %}
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">کل کاربران سایت</div><div class="sp-kpi-val mt-1">{{ total_users|intcomma }}</div></div></div>
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">وین فوروارد فعال</div><div class="sp-kpi-val text-success mt-1">{{ wf_active_total|intcomma }}</div><div class="sp-kpi-sub">{{ wf_channels_users|intcomma }} کاربر با کانال فعال</div></div></div>
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">دارای توکن / خرید</div><div class="sp-kpi-val text-warning mt-1">{{ wf_token_users|intcomma }}</div></div></div>
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">هنوز فعال نکرده‌اند</div><div class="sp-kpi-val text-white-50 mt-1">{{ wf_inactive_total|intcomma }}</div></div></div>
+    {% elif active_line == 'ads' %}
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">کل کاربران وین ادز</div><div class="sp-kpi-val mt-1">{{ wa_active_total|intcomma }}</div></div></div>
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">فقط تبلیغ‌دهنده</div><div class="sp-kpi-val text-info mt-1">{{ wa_adv_only_users|intcomma }}</div></div></div>
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">فقط ناشر</div><div class="sp-kpi-val text-warning mt-1">{{ wa_inf_only_users|intcomma }}</div></div></div>
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">هر دو (تبلیغ‌دهنده + ناشر)</div><div class="sp-kpi-val text-success mt-1">{{ wa_both_users|intcomma }}</div></div></div>
+    {% else %}
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">کل کاربران وینجاب</div><div class="sp-kpi-val mt-1">{{ total_users|intcomma }}</div></div></div>
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">فعال در وین دایرکت</div><div class="sp-kpi-val text-info mt-1">{{ wd_active_total|intcomma }}</div></div></div>
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">فعال در وین فوروارد</div><div class="sp-kpi-val text-warning mt-1">{{ wf_active_total|intcomma }}</div></div></div>
+        <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi-lbl">فعال در وین ادز</div><div class="sp-kpi-val text-success mt-1">{{ wa_active_total|intcomma }}</div><div class="sp-kpi-sub">تبلیغ‌دهنده: {{ wa_adv_only_users }} · ناشر: {{ wa_inf_only_users }} · هر دو: {{ wa_both_users }}</div></div></div>
+    {% endif %}
 </div>
 
+{# جست‌وجو و فیلتر پویا #}
 <div class="sp-card mb-3">
-    <form method="get" class="row g-2">
-        <div class="col-md-8"><input type="text" name="q" value="{{ current_search }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="جست‌وجوی نام، نام مستعار یا شماره موبایل..."></div>
-        <div class="col-md-2"><button type="submit" class="sp-btn is-primary w-100">جست‌وجو</button></div>
-        <div class="col-md-2"><a href="{% url 'support:user_list' %}" class="sp-btn w-100">ریست</a></div>
+    <form method="get" class="row g-2 align-items-center">
+        <input type="hidden" name="line" value="{{ active_line }}">
+        <div class="col-md-5">
+            <input type="text" name="q" value="{{ current_search }}" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="جست‌وجوی نام، نام مستعار یا شماره موبایل...">
+        </div>
+        <div class="col-md-3">
+            <select name="service" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">همه کاربران</option>
+                {% if active_line == 'windirect' %}
+                    <option value="wd_active" {% if current_service == 'wd_active' %}selected{% endif %}>وین دایرکت فعال</option>
+                    <option value="wd_inactive" {% if current_service == 'wd_inactive' %}selected{% endif %}>وین دایرکت غیرفعال</option>
+                {% elif active_line == 'forward' %}
+                    <option value="wf_active" {% if current_service == 'wf_active' %}selected{% endif %}>وین فوروارد فعال</option>
+                    <option value="wf_inactive" {% if current_service == 'wf_inactive' %}selected{% endif %}>وین فوروارد غیرفعال</option>
+                {% elif active_line == 'ads' %}
+                    <option value="wa_advertiser" {% if current_service == 'wa_advertiser' %}selected{% endif %}>فقط تبلیغ‌دهنده</option>
+                    <option value="wa_influencer" {% if current_service == 'wa_influencer' %}selected{% endif %}>فقط ناشر</option>
+                    <option value="wa_both" {% if current_service == 'wa_both' %}selected{% endif %}>هر دو (تبلیغ‌دهنده + ناشر)</option>
+                {% else %}
+                    <option value="wd_active" {% if current_service == 'wd_active' %}selected{% endif %}>فعال در وین دایرکت</option>
+                    <option value="wf_active" {% if current_service == 'wf_active' %}selected{% endif %}>فعال در وین فوروارد</option>
+                    <option value="wa_active" {% if current_service == 'wa_active' %}selected{% endif %}>فعال در وین ادز (همه)</option>
+                    <option value="wa_advertiser" {% if current_service == 'wa_advertiser' %}selected{% endif %}>وین ادز: فقط تبلیغ‌دهنده</option>
+                    <option value="wa_influencer" {% if current_service == 'wa_influencer' %}selected{% endif %}>وین ادز: فقط ناشر</option>
+                    <option value="wa_both" {% if current_service == 'wa_both' %}selected{% endif %}>وین ادز: هر دو همزمان</option>
+                {% endif %}
+            </select>
+        </div>
+        <div class="col-md-2"><button type="submit" class="sp-btn is-primary w-100">اعمال فیلتر</button></div>
+        <div class="col-md-2"><a href="{% url 'support:user_list' %}?line={{ active_line }}" class="sp-btn w-100">ریست</a></div>
     </form>
 </div>
 
 <div class="sp-card">
     <div class="sp-table-scroll">
         <table class="sp-table">
-            <thead><tr><th>کاربر</th><th>شماره موبایل</th><th>نقش سازمانی</th><th>تاریخ عضویت</th><th>وضعیت</th><th>پرونده ۳۶۰°</th></tr></thead>
+            <thead>
+                <tr>
+                    <th>کاربر</th>
+                    <th>شماره موبایل</th>
+                    {% if active_line == 'windirect' %}
+                        <th>وضعیت وین دایرکت</th>
+                        <th>پیج متصل / اشتراک</th>
+                    {% elif active_line == 'forward' %}
+                        <th>وضعیت وین فوروارد</th>
+                        <th>کانال / موجودی توکن</th>
+                    {% elif active_line == 'ads' %}
+                        <th>نوع فعالیت در وین ادز</th>
+                        <th>کمپین / کانال ثبت‌شده</th>
+                    {% else %}
+                        <th>سرویس‌های فعال</th>
+                    {% endif %}
+                    <th>تاریخ عضویت</th>
+                    <th>پرونده ۳۶۰°</th>
+                </tr>
+            </thead>
             <tbody>
                 {% for u in users %}
                     <tr>
                         <td>
                             <div class="sp-entity">
                                 {% if u.avatar %}<img src="{{ u.avatar.url }}" alt="{{ u.nickname|default:u.phone_number }}" class="sp-avatar">{% else %}<span class="sp-avatar-fallback"><i class="bi bi-person-fill"></i></span>{% endif %}
-                                <a href="{% url 'support:user_detail' u.pk %}" class="fw-bold text-white text-decoration-none">{{ u.nickname|default:"کاربر وینجاب" }}</a>
+                                <a href="{% url 'support:user_detail' u.pk %}?line={{ active_line }}" class="fw-bold text-white text-decoration-none">{{ u.nickname|default:"کاربر وینجاب" }}</a>
                             </div>
                         </td>
                         <td class="font-monospace text-white-50">{{ u.phone_number }}</td>
-                        <td><span class="sp-badge is-purple">{{ u.get_role_display }}</span></td>
+
+                        {% if active_line == 'windirect' %}
+                            <td>
+                                {% if u.wd_pages_count > 0 or u.wd_active_subs_count > 0 %}
+                                    <span class="sp-badge is-success"><i class="bi bi-check-circle-fill"></i> فعال</span>
+                                {% else %}
+                                    <span class="sp-badge is-muted">غیرفعال</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-white-50">
+                                {{ u.wd_pages_count }} پیج متصل ·
+                                {% if u.wd_active_subs_count > 0 %}<span class="text-success fw-bold">اشتراک فعال</span>{% else %}بدون اشتراک{% endif %}
+                            </td>
+
+                        {% elif active_line == 'forward' %}
+                            <td>
+                                {% if u.wf_channels_count > 0 or u.wf_paid_orders_count > 0 or u.forward_subscription_account and u.forward_subscription_account.token_balance > 0 %}
+                                    <span class="sp-badge is-success"><i class="bi bi-check-circle-fill"></i> فعال</span>
+                                {% else %}
+                                    <span class="sp-badge is-muted">غیرفعال</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-white-50">
+                                {{ u.wf_channels_count }} کانال ·
+                                <span class="text-warning fw-bold">{% if u.forward_subscription_account %}{{ u.forward_subscription_account.token_balance|intcomma }}{% else %}0{% endif %} توکن</span>
+                            </td>
+
+                        {% elif active_line == 'ads' %}
+                            <td>
+                                {% if u.is_advertiser and u.is_influencer %}
+                                    <span class="sp-badge is-success"><i class="bi bi-intersect"></i> هر دو (تبلیغ‌دهنده + ناشر)</span>
+                                {% elif u.is_advertiser %}
+                                    <span class="sp-badge is-info"><i class="bi bi-building"></i> تبلیغ‌دهنده</span>
+                                {% elif u.is_influencer %}
+                                    <span class="sp-badge is-warning"><i class="bi bi-star-fill"></i> ناشر</span>
+                                {% else %}
+                                    <span class="sp-badge is-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-white-50">
+                                {{ u.wa_campaigns_count|intcomma }} کمپین · {{ u.wa_channels_count|intcomma }} کانال
+                            </td>
+
+                        {% else %}
+                            <td>
+                                <div class="d-flex flex-wrap gap-1">
+                                    {% if u.wd_pages_count > 0 or u.wd_active_subs_count > 0 %}
+                                        <span class="sp-badge is-info">وین دایرکت</span>
+                                    {% endif %}
+                                    {% if u.wf_channels_count > 0 or u.wf_paid_orders_count > 0 or u.forward_subscription_account and u.forward_subscription_account.token_balance > 0 %}
+                                        <span class="sp-badge is-warning">وین فوروارد</span>
+                                    {% endif %}
+                                    {% if u.is_advertiser and u.is_influencer %}
+                                        <span class="sp-badge is-success">وین ادز (تبلیغ‌دهنده + ناشر)</span>
+                                    {% elif u.is_advertiser %}
+                                        <span class="sp-badge is-purple">وین ادز (تبلیغ‌دهنده)</span>
+                                    {% elif u.is_influencer %}
+                                        <span class="sp-badge is-purple">وین ادز (ناشر)</span>
+                                    {% endif %}
+                                    {% if u.wd_pages_count == 0 and u.wd_active_subs_count == 0 and u.wf_channels_count == 0 and u.wf_paid_orders_count == 0 and not u.is_advertiser and not u.is_influencer %}
+                                        <span class="sp-badge is-muted">بدون سرویس فعال</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        {% endif %}
+
                         <td class="small text-white-50">{{ u.created_at|jformat:"%Y/%m/%d" }}</td>
-                        <td><span class="sp-badge {% if u.is_active %}is-success{% else %}is-danger{% endif %}">{% if u.is_active %}فعال{% else %}غیرفعال{% endif %}</span></td>
-                        <td><a href="{% url 'support:user_detail' u.pk %}" class="sp-btn is-primary"><i class="bi bi-person-vcard"></i> پرونده</a></td>
+                        <td><a href="{% url 'support:user_detail' u.pk %}?line={{ active_line }}" class="sp-btn is-primary"><i class="bi bi-person-vcard"></i> پرونده</a></td>
                     </tr>
                 {% empty %}
-                    <tr><td colspan="6" class="text-center text-white-50 py-4">کاربری یافت نشد.</td></tr>
+                    <tr><td colspan="6" class="text-center text-white-50 py-4">کاربری با این مشخصات یافت نشد.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

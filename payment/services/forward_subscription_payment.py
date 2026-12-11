@@ -1,4 +1,4 @@
-"""سرویس پرداخت اشتراک وین فوروارد با کیف پول و درگاه زرین‌پال (سندباکس و واقعی) + تسهیم اختیاری."""
+"""سرویس پرداخت اشتراک وین فوروارد با کیف پول و درگاه زرین‌پال (سندباکس و واقعی) + تسهیم ۵ حالته و افیلیت."""
 
 import logging
 
@@ -10,6 +10,7 @@ from django.db.models import F
 from django.utils import timezone
 from django_iranian_payment.contrib.django import services as gateway
 
+from payment.constants import WINFORWARD_COMMISSION_PAYOUT_ENABLED
 from payment.models import (
     CommissionSplit,
     Invoice,
@@ -17,29 +18,39 @@ from payment.models import (
     Transaction,
     Wallet,
 )
-from payment.services.commission import calculate_subscription_breakdown
+from payment.services.commission import calculate_forward_subscription_breakdown
 from payment.services.payout import PayoutError, payout_commission
 from payment.services.zarinpal_flow import callback_url, is_allowed_gateway_url
-from product.forward.subscriptions.models import ForwardSubscriptionOrder
+from product.forward.subscriptions.models import (
+    ForwardAffiliateCommission,
+    ForwardSubscriptionAccount,
+    ForwardSubscriptionOrder,
+)
 from product.forward.subscriptions.services import fulfil_forward_order
 
 logger = logging.getLogger(__name__)
 
 
-def _lock_user_and_admin_wallets(buyer_user_id: int) -> Wallet:
-    """قفل کردن کیف پول خریدار (و در صورت فعال بودن تسهیم، کیف پول مدیران) به ترتیب ثابت.
+def _lock_user_and_admin_wallets(order: ForwardSubscriptionOrder) -> Wallet:
+    """قفل کردن کیف پول خریدار، مدیران، شریک تجاری و بازاریاب به ترتیب ثابت برای جلوگیری از Deadlock."""
+    user_ids = {order.user_id}
+    admin_ids = (
+        get_user_model()
+        .objects.filter(role__in=["ceo", "developer"], is_active=True)
+        .values_list("pk", flat=True)
+    )
+    user_ids.update(admin_ids)
 
-    :param buyer_user_id: شناسه کاربری خریدار.
-    :return: آبجکت قفل‌شده Wallet متعلق به خریدار.
-    """
-    user_ids = {buyer_user_id}
-    if getattr(settings, "FORWARD_ENABLE_COMMISSION_SPLIT", False):
-        admin_ids = (
-            get_user_model()
-            .objects.filter(role__in=["ceo", "developer"], is_active=True)
-            .values_list("pk", flat=True)
-        )
-        user_ids.update(admin_ids)
+    if order.referral_id:
+        ref = getattr(order, "referral", None)
+        if ref is not None:
+            user_ids.add(ref.owner_id)
+            if ref.parent_partner_id:
+                user_ids.add(ref.parent_partner_id)
+
+    buyer_acc = ForwardSubscriptionAccount.objects.filter(user_id=order.user_id).first()
+    if buyer_acc and buyer_acc.acquired_by_partner_id:
+        user_ids.add(buyer_acc.acquired_by_partner_id)
 
     for uid in sorted(user_ids):
         Wallet.objects.get_or_create(user_id=uid)
@@ -49,33 +60,53 @@ def _lock_user_and_admin_wallets(buyer_user_id: int) -> Wallet:
         .filter(user_id__in=user_ids)
         .order_by("user_id")
     )
-    return next(w for w in wallets if w.user_id == buyer_user_id)
+    return next(w for w in wallets if w.user_id == order.user_id)
 
 
 def _record_forward_success(order: ForwardSubscriptionOrder, invoice: Invoice) -> None:
-    """ثبت پرداخت موفق فاکتور، اعطای دسترسی پلتفرم‌ها و اجرای اختیاری تسهیم مدیران.
-
-    :param order: سفارش اشتراک وین فوروارد.
-    :param invoice: فاکتور متناظر در اپ payment.
-    """
+    """ثبت پرداخت موفق فاکتور، شارژ توکن + هدایای کد معرف (+۱۰٪ / +۵٪)، ثبت دفتر افیلیت و واریز تسهیم ۵ حالته."""
     invoice.is_paid = True
     invoice.paid_at = timezone.now()
     invoice.save(update_fields=["is_paid", "paid_at"])
 
     fulfil_forward_order(order)
 
-    # قابلیت تسهیم آماده است و با تنظیم FORWARD_ENABLE_COMMISSION_SPLIT = True در settings فعال می‌شود
-    if getattr(settings, "FORWARD_ENABLE_COMMISSION_SPLIT", False):
-        breakdown = calculate_subscription_breakdown(invoice)
-        CommissionSplit.objects.get_or_create(
-            invoice=invoice,
-            defaults={
-                "ceo_amount": breakdown.ceo_amount,
-                "developer_amount": breakdown.developer_amount,
-                "site_maintenance_amount": breakdown.site_maintenance_amount,
-                "snapshot": breakdown.setting_snapshot,
-            },
-        )
+    breakdown = calculate_forward_subscription_breakdown(invoice)
+
+    ForwardAffiliateCommission.objects.update_or_create(
+        order=order,
+        defaults={
+            "invoice_id": invoice.pk,
+            "scenario": breakdown.scenario or ForwardAffiliateCommission.Scenario.ORGANIC,
+            "net_amount": breakdown.total_commission,
+            "server_maintenance": breakdown.server_maintenance,
+            "net_profit": breakdown.net_profit,
+            "ceo_amount": breakdown.ceo_amount,
+            "developer_amount": breakdown.developer_amount,
+            "partner_user_id": breakdown.partner_user_id,
+            "partner_amount": breakdown.partner_amount,
+            "marketer_user_id": breakdown.marketer_user_id,
+            "marketer_amount": breakdown.marketer_amount,
+            "paid_out": False,
+        },
+    )
+
+    CommissionSplit.objects.update_or_create(
+        invoice=invoice,
+        defaults={
+            "ceo_amount": breakdown.ceo_amount,
+            "developer_amount": breakdown.developer_amount,
+            "site_maintenance_amount": breakdown.site_maintenance_amount,
+            "snapshot": breakdown.setting_snapshot,
+        },
+    )
+
+    payout_enabled = getattr(
+        settings,
+        "WINFORWARD_COMMISSION_PAYOUT_ENABLED",
+        WINFORWARD_COMMISSION_PAYOUT_ENABLED,
+    )
+    if payout_enabled:
         try:
             payout_commission(invoice)
         except PayoutError as error:
@@ -84,15 +115,10 @@ def _record_forward_success(order: ForwardSubscriptionOrder, invoice: Invoice) -
 
 @transaction.atomic
 def pay_forward_subscription_wallet(order: ForwardSubscriptionOrder, user) -> ForwardSubscriptionOrder:
-    """پرداخت اتمیک سفارش اشتراک وین فوروارد از کیف پول کاربر و فعال‌سازی پلتفرم‌ها.
-
-    :param order: سفارش اشتراک در انتظار پرداخت.
-    :param user: کاربر مالک سفارش.
-    :return: سفارش به‌روزرسانی‌شده با وضعیت PAID.
-    """
+    """پرداخت اتمیک سفارش بسته توکن وین فوروارد از کیف پول کاربر، شارژ توکن و تسهیم آنی."""
     order = (
         ForwardSubscriptionOrder.objects.select_for_update()
-        .select_related("plan")
+        .select_related("plan", "referral")
         .get(pk=order.pk, user=user)
     )
     invoice = Invoice.objects.select_for_update().get(forward_subscription_order=order)
@@ -102,7 +128,7 @@ def pay_forward_subscription_wallet(order: ForwardSubscriptionOrder, user) -> Fo
     if invoice.payments.filter(status=Payment.Status.PENDING).exists():
         raise ValidationError("این سفارش دارای پرداخت در حال انجام در درگاه است. لطفاً ابتدا وضعیت آن را بررسی کنید.")
 
-    wallet = _lock_user_and_admin_wallets(order.user_id)
+    wallet = _lock_user_and_admin_wallets(order)
     amount = invoice.payable_amount
     if wallet.balance < amount:
         raise ValidationError("موجودی کیف پول شما برای پرداخت این سفارش کافی نیست.")
@@ -136,16 +162,11 @@ def pay_forward_subscription_wallet(order: ForwardSubscriptionOrder, user) -> Fo
 
 
 def start_forward_subscription_gateway(order: ForwardSubscriptionOrder, user) -> str:
-    """شروع پرداخت آنلاین سفارش وین فوروارد از طریق درگاه زرین‌پال (سندباکس یا واقعی).
-
-    :param order: سفارش اشتراک وین فوروارد.
-    :param user: کاربر مالک سفارش.
-    :return: آدرس درگاه پرداخت زرین‌پال برای هدایت کاربر.
-    """
+    """شروع پرداخت آنلاین سفارش وین فوروارد از طریق درگاه زرین‌پال (سندباکس یا واقعی)."""
     with transaction.atomic():
         order = (
             ForwardSubscriptionOrder.objects.select_for_update()
-            .select_related("plan")
+            .select_related("plan", "referral")
             .get(pk=order.pk, user=user)
         )
         if order.status == ForwardSubscriptionOrder.Status.PAID:
@@ -197,18 +218,16 @@ def start_forward_subscription_gateway(order: ForwardSubscriptionOrder, user) ->
 
 @transaction.atomic
 def settle_forward_subscription_gateway(payment: Payment, record) -> ForwardSubscriptionOrder:
-    """نهایی‌سازی اتمیک پرداخت درگاه زرین‌پال، ثبت تراکنش و فعال‌سازی اشتراک وین فوروارد.
-
-    :param payment: رکورد Payment در وضعیت در انتظار.
-    :param record: نتیجه تاییدشده از gateway.verify_payment.
-    :return: سفارش پرداخت‌شده ForwardSubscriptionOrder.
-    """
+    """نهایی‌سازی اتمیک پرداخت درگاه زرین‌پال، ثبت تراکنش، شارژ توکن و تسهیم آنی وین فوروارد."""
     payment = Payment.objects.select_for_update().select_related(
-        "invoice__forward_subscription_order__plan"
+        "invoice__forward_subscription_order__plan",
+        "invoice__forward_subscription_order__referral",
     ).get(pk=payment.pk)
     invoice = Invoice.objects.select_for_update().get(pk=payment.invoice_id)
-    order = ForwardSubscriptionOrder.objects.select_for_update().select_related("plan").get(
-        pk=invoice.forward_subscription_order_id
+    order = (
+        ForwardSubscriptionOrder.objects.select_for_update()
+        .select_related("plan", "referral")
+        .get(pk=invoice.forward_subscription_order_id)
     )
 
     if payment.status == Payment.Status.SUCCESS:
@@ -224,7 +243,7 @@ def settle_forward_subscription_gateway(payment: Payment, record) -> ForwardSubs
     ):
         raise ValidationError("اطلاعات تایید پرداخت با سفارش و مبلغ ثبت‌شده مطابقت ندارد.")
 
-    _lock_user_and_admin_wallets(order.user_id)
+    _lock_user_and_admin_wallets(order)
     payment.status = Payment.Status.SUCCESS
     payment.ref_id = record.reference_id
     payment.save(update_fields=["status", "ref_id"])
@@ -244,11 +263,7 @@ def settle_forward_subscription_gateway(payment: Payment, record) -> ForwardSubs
 
 
 def verify_forward_subscription_gateway(payment: Payment) -> ForwardSubscriptionOrder:
-    """استعلام تایید تراکنش از سرور زرین‌پال و تسویه سفارش اشتراک وین فوروارد.
-
-    :param payment: رکورد Payment دارای authority.
-    :return: سفارش تکمیل‌شده ForwardSubscriptionOrder.
-    """
+    """استعلام تایید تراکنش از سرور زرین‌پال و تسویه سفارش وین فوروارد."""
     record = gateway.verify_payment(slug="zarinpal", authority=payment.authority)
     if record is None or str(record.status).lower() != "complete":
         raise ValidationError("پرداخت هنوز توسط درگاه تایید نشده است. می‌توانید دوباره بررسی کنید.")

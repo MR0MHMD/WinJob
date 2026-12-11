@@ -183,16 +183,70 @@ class AdsSupportDashboardView(PublishManagerRequiredMixin, TemplateView):
     template_name = "support/lines/ads_dashboard.html"
 
     def get_context_data(self, **kwargs):
+        from accounts.models import CustomUser
+        from core.models import Platform
+        from influencers.models import ChannelBooking
+        from support.utils import scope_support_queryset
+
         context = super().get_context_data(**kwargs)
+        user = self.request.user
+
+        camps_qs = scope_support_queryset(user, Campaign.objects.all())
+        chans_qs = scope_support_queryset(user, Channel.objects.all())
+        reps_qs = scope_support_queryset(user, CampaignReport.objects.all())
+        books_qs = scope_support_queryset(user, ChannelBooking.objects.all())
+        plats_qs = scope_support_queryset(user, Platform.objects.filter(is_active=True)).order_by("id")
+
+        if user.is_regional_manager and user.province_id:
+            camps_qs = camps_qs.filter(advertiser__user__province=user.province)
+            chans_qs = chans_qs.filter(province=user.province)
+            books_qs = books_qs.filter(channel__province=user.province)
+
+        # کارت‌های وضعیت ۶ پلتفرم در اسکوپ مدیر فعلی
+        platform_cards = []
+        for plat in plats_qs:
+            p_chans = chans_qs.filter(platform=plat)
+            p_camps = camps_qs.filter(platform=plat)
+            p_reps = reps_qs.filter(campaign_influencer__campaign__platform=plat, status="pending")
+            platform_cards.append({
+                "platform": plat,
+                "approved_channels": p_chans.filter(status="approved", is_active=True).count(),
+                "pending_channels": p_chans.filter(status="pending").count(),
+                "total_campaigns": p_camps.count(),
+                "pending_campaigns": p_camps.filter(status="pending").count(),
+                "pending_reports": p_reps.count(),
+            })
+
+        # تفکیک کاربران فعال وین ادز (تبلیغ‌دهنده، ناشر، هر دو)
+        if user.is_top_manager:
+            wa_users_qs = CustomUser.objects.filter(
+                Q(advertiser_profile__isnull=False) | Q(influencer_profile__isnull=False)
+            )
+        else:
+            wa_users_qs = scope_support_queryset(user, CustomUser.objects.all())
+            if user.is_regional_manager and user.province_id:
+                wa_users_qs = wa_users_qs.filter(province=user.province)
+
+        wa_adv_only = wa_users_qs.filter(advertiser_profile__isnull=False, influencer_profile__isnull=True).count()
+        wa_inf_only = wa_users_qs.filter(influencer_profile__isnull=False, advertiser_profile__isnull=True).count()
+        wa_both = wa_users_qs.filter(advertiser_profile__isnull=False, influencer_profile__isnull=False).count()
+
         context.update({
-            "is_top_manager": self.request.user.is_top_manager,
-            "total_campaigns": Campaign.objects.count(),
-            "pending_campaigns": Campaign.objects.filter(status="pending").count(),
-            "active_channels": Channel.objects.filter(status="approved", is_active=True).count(),
-            "pending_channels": Channel.objects.filter(status="pending").count(),
-            "pending_reports": CampaignReport.objects.filter(status="pending").count(),
-            "recent_campaigns": list(Campaign.objects.select_related("advertiser__user", "platform").order_by("-created_at")[:15]),
-            "recent_channels": list(Channel.objects.select_related("influencer__user", "platform").filter(status="pending").order_by("-created_at")[:10]),
+            "is_top_manager": user.is_top_manager,
+            "total_campaigns": camps_qs.count(),
+            "pending_campaigns": camps_qs.filter(status="pending").count(),
+            "active_channels": chans_qs.filter(status="approved", is_active=True).count(),
+            "pending_channels": chans_qs.filter(status="pending").count(),
+            "pending_reports": reps_qs.filter(status="pending").count(),
+            "open_bookings": books_qs.filter(status="pending").count(),
+            "platform_cards": platform_cards,
+            "wa_adv_only": wa_adv_only,
+            "wa_inf_only": wa_inf_only,
+            "wa_both": wa_both,
+            "wa_total_users": wa_adv_only + wa_inf_only + wa_both,
+            "recent_campaigns": list(camps_qs.select_related("advertiser__user", "platform").order_by("-created_at")[:15]),
+            "recent_channels": list(chans_qs.select_related("influencer__user", "platform").filter(status="pending").order_by("-created_at")[:12]),
+            "recent_reports": list(reps_qs.select_related("campaign_influencer__campaign__platform", "campaign_influencer__channel").filter(status="pending").order_by("-created_at")[:12]),
         })
         return context
 

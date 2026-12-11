@@ -293,11 +293,18 @@
                     {% if url_ns == 'advertisers' or url_ns == 'influencers' or url_ns == 'campaigns' %}
                         <div class="wj-drawer-label">پنل وین ادز</div>
                         <ul class="wj-drawer-list">
-                            {% if request.user.is_advertiser %}
+                            {% if request.user.is_advertiser and request.user.is_influencer %}
+                                {% if url_ns == 'influencers' %}
+                                    <li><a href="{% url 'advertisers:dashboard' %}" class="wj-drawer-link text-warning fw-bold"><span class="wj-drawer-link-ico"><i class="bi bi-arrow-left-right text-warning"></i></span>ورود به پنل تبلیغ‌دهنده</a></li>
+                                {% else %}
+                                    <li><a href="{% url 'influencers:dashboard' %}" class="wj-drawer-link text-warning fw-bold"><span class="wj-drawer-link-ico"><i class="bi bi-arrow-left-right text-warning"></i></span>ورود به پنل ناشر</a></li>
+                                {% endif %}
+                            {% endif %}
+                            {% if request.user.is_advertiser and url_ns != 'influencers' %}
                                 <li><a href="{% url 'advertisers:dashboard' %}" class="wj-drawer-link {% if url_ns == 'advertisers' and url_name == 'dashboard' %}active{% endif %}"><span class="wj-drawer-link-ico"><i class="bi bi-speedometer2"></i></span>داشبورد تبلیغ‌دهنده</a></li>
                                 <li><a href="{% url 'advertisers:campaigns_list' %}" class="wj-drawer-link {% if url_ns == 'advertisers' and url_name == 'campaigns_list' %}active{% endif %}"><span class="wj-drawer-link-ico"><i class="bi bi-megaphone"></i></span>تبلیغات من</a></li>
                             {% endif %}
-                            {% if request.user.is_influencer %}
+                            {% if request.user.is_influencer and url_ns == 'influencers' or request.user.is_influencer and not request.user.is_advertiser %}
                                 <li><a href="{% url 'influencers:dashboard' %}" class="wj-drawer-link {% if url_ns == 'influencers' and url_name == 'dashboard' %}active{% endif %}"><span class="wj-drawer-link-ico"><i class="bi bi-star-fill"></i></span>داشبورد ناشر</a></li>
                                 <li><a href="{% url 'influencers:order_list' %}" class="wj-drawer-link {% if url_ns == 'influencers' and url_name == 'order_list' %}active{% endif %}"><span class="wj-drawer-link-ico"><i class="bi bi-bag-check"></i></span>سفارشات ناشر</a></li>
                                 <li><a href="{% url 'influencers:influencer_channels' %}" class="wj-drawer-link {% if url_ns == 'influencers' and url_name == 'influencer_channels' %}active{% endif %}"><span class="wj-drawer-link-ico"><i class="bi bi-broadcast"></i></span>مدیریت کانال‌ها</a></li>
@@ -324,6 +331,9 @@
                         <li><a href="{% url 'core:home' %}" class="wj-drawer-link {% if url_ns == 'core' and url_name == 'home' %}active{% endif %}"><span class="wj-drawer-link-ico"><i class="bi bi-house-door"></i></span>صفحه اصلی</a></li>
                         {% if request.user.is_windirect_affiliate %}
                             <li><a href="{% url 'direct:affiliate_dashboard' %}" class="wj-drawer-link {% if url_ns == 'direct' and url_name == 'affiliate_dashboard' %}active{% endif %}"><span class="wj-drawer-link-ico"><i class="bi bi-graph-up-arrow"></i></span>پنل بازاریابی وین دایرکت</a></li>
+                        {% endif %}
+                        {% if request.user.is_winforward_affiliate %}
+                            <li><a href="{% url 'forward_subscriptions:affiliate_dashboard' %}" class="wj-drawer-link {% if url_ns == 'forward_subscriptions' and url_name == 'affiliate_dashboard' %}active{% endif %}"><span class="wj-drawer-link-ico"><i class="bi bi-rocket-takeoff"></i></span>پنل بازاریابی وین فوروارد</a></li>
                         {% endif %}
                         {% if request.user.has_support_access %}
                             <li><a href="{% url 'support:dashboard' %}" class="wj-drawer-link {% if url_ns == 'support' %}active{% endif %}"><span class="wj-drawer-link-ico"><i class="bi bi-shield-lock-fill"></i></span>پنل پشتیبانی مدیران</a></li>

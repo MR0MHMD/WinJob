@@ -5,6 +5,7 @@ from importlib import import_module
 # بسازید و کلید آن را در این دیکشنری ثبت کنید.
 AGENT_PLUGINS = {
     'zire_derakhtan': 'product.agent.agents.zire_derakhtan.views',
+    'revayat_meydan': 'product.agent.agents.revayat_meydan.views',
 }
 
 

@@ -493,6 +493,8 @@
         const maxReplies = parseInt(root.getAttribute("data-max-replies") || "5", 10);
         const maxItems = parseInt(root.getAttribute("data-max-items") || "5", 10);
         const maxButtons = parseInt(root.getAttribute("data-max-buttons") || "3", 10);
+        const metaMaxBytes = parseInt(root.getAttribute("data-meta-max-bytes") || "1000", 10);
+        const autoDisclosureLabel = root.getAttribute("data-auto-label") || "(پیام خودکار 🤖)";
 
         const connInput = document.getElementById("id_connection");
         const targetInput = document.getElementById("id_target_type");
@@ -500,7 +502,11 @@
         const channelInput = document.getElementById("id_reply_channel");
         const itemsJsonInput = document.getElementById("wdResponseItemsJson");
         const hiddenKeywordsWrap = document.getElementById("wdHiddenKeywordsWrap");
+        const followModeInput = document.getElementById("id_follow_mode");
         const requireFollowInput = document.getElementById("id_require_follow");
+        const followInviteInput = document.getElementById("id_follow_invite_text");
+        const followInviteBytesEl = document.getElementById("wdFollowInviteBytes");
+        const appendAutoLabelInput = document.getElementById("id_append_auto_label");
         const matchTypeSelect = document.getElementById("id_match_type");
         const matchAnyOpt = document.getElementById("wdMatchAnyOpt");
         const kwInputCol = document.getElementById("wdKwInputCol");
@@ -517,6 +523,86 @@
         const showcasesData = parseJsonScript("wdShowcasesData", []);
         const formsData = parseJsonScript("wdFormsData", []);
         const connectionsMeta = parseJsonScript("wdConnectionsMeta", {});
+        const existingActiveKeywordsMap = parseJsonScript("wdExistingActiveKeywords", {});
+
+        /* ---- Meta Safety Helpers (UTF-8 Bytes, URLs, Card Numbers, Shorteners) ---- */
+        const utf8Encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+        function utf8ByteLength(str) {
+            const s = String(str || "");
+            if (utf8Encoder) return utf8Encoder.encode(s).length;
+            return unescape(encodeURIComponent(s)).length;
+        }
+
+        function clampToMaxUtf8Bytes(str, maxBytes) {
+            const s = String(str || "");
+            if (utf8ByteLength(s) <= maxBytes) return s;
+            const chars = Array.from(s);
+            let out = "";
+            let used = 0;
+            for (let i = 0; i < chars.length; i++) {
+                const chBytes = utf8ByteLength(chars[i]);
+                if (used + chBytes > maxBytes) break;
+                out += chars[i];
+                used += chBytes;
+            }
+            return out;
+        }
+
+        function applyByteStateClass(el, bytes, maxBytes) {
+            if (!el) return;
+            const ratio = maxBytes > 0 ? (bytes / maxBytes) : 0;
+            el.classList.remove("is-ok", "is-warn", "is-over");
+            if (ratio >= 0.92 || bytes > maxBytes) {
+                el.classList.add("is-over");
+            } else if (ratio >= 0.75) {
+                el.classList.add("is-warn");
+            } else {
+                el.classList.add("is-ok");
+            }
+        }
+
+        const URL_IN_COMMENT_RE = /(?:https?:\/\/\S+|www\.\S+|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|ir|net|org|io|me|co|ly|gg|shop|store|site|online|app|dev|ai|tv|cc|info|biz|pro|xyz|link|in|to)(?:\/\S*)?)/i;
+        const SHORTENER_RE = /(?:https?:\/\/)?(?:www\.)?(bit\.ly|tinyurl\.com|yun\.ir|b2n\.ir|zil\.ink|cutt\.ly|rb\.gy|is\.gd|shorturl\.at|t\.ly|ow\.ly|goo\.gl|plink\.ir|rizy\.ir|opizo\.com|t\.co|s\.id|gg\.gg|lnkd\.in|tiny\.cc|rebrand\.ly|bl\.ink|v\.gd)(?:\/|)/i;
+        const CARD_NUMBER_RE = /(?<!\d)(?:\d{4}[\s\-‌]?){3}\d{4}(?!\d)/;
+
+        function normalizeDigits(str) {
+            return String(str || "")
+                .replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 1776); })
+                .replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); });
+        }
+
+        function hasCardNumber(str) {
+            return CARD_NUMBER_RE.test(normalizeDigits(str));
+        }
+
+        function hasShortener(str) {
+            return SHORTENER_RE.test(String(str || ""));
+        }
+
+        function normKw(str) {
+            return String(str || "").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\s+/g, " ").trim().toLowerCase();
+        }
+
+        function composePreviewText(rawText, isLastTextItem) {
+            let result = String(rawText || "").trim();
+            if (!result || !isLastTextItem) return result;
+            const target = targetInput ? targetInput.value : "post";
+            const channel = channelInput ? channelInput.value : "direct";
+            const isPostWithDirect = target === "post" && (channel === "direct" || channel === "both");
+            const fMode = followModeInput ? followModeInput.value : "none";
+            if (isPostWithDirect && fMode === "invite") {
+                const inv = (followInviteInput ? followInviteInput.value : "").trim() || "اگر این محتوا برات مفید بود، خوشحال می‌شیم پیجمون رو فالو کنی 🤍";
+                if (inv && result.indexOf(inv) === -1) {
+                    const cand = result + "\n\n" + inv;
+                    if (utf8ByteLength(cand) <= metaMaxBytes) result = cand;
+                }
+            }
+            if (appendAutoLabelInput && appendAutoLabelInput.checked && result.indexOf(autoDisclosureLabel) === -1) {
+                const cand = result + "\n\n" + autoDisclosureLabel;
+                if (utf8ByteLength(cand) <= metaMaxBytes) result = cand;
+            }
+            return result;
+        }
 
         while (commentReplies.length < minReplies) commentReplies.push("");
 
@@ -582,7 +668,79 @@
         const directSequenceSection = document.getElementById("wdDirectSequenceSection");
         const openingGateBox = document.getElementById("wdOpeningGateBox");
         const followGateBox = document.getElementById("wdFollowGateBox");
+        const followInviteWrap = document.getElementById("wdFollowInviteWrap");
+        const followRequiredWarningBox = document.getElementById("wdFollowRequiredWarningBox");
         const followFieldsWrap = document.getElementById("wdFollowFieldsWrap");
+        const followRequiredModalEl = document.getElementById("wdFollowRequiredModal");
+        const switchToInviteBtn = document.getElementById("wdSwitchToInviteBtn");
+        const confirmFollowRequiredBtn = document.getElementById("wdConfirmFollowRequiredBtn");
+        const safetyWarningsBox = document.getElementById("wdStudioSafetyWarnings");
+        const safetyWarningsList = document.getElementById("wdStudioSafetyWarningsList");
+
+        function getFollowMode() {
+            if (followModeInput && followModeInput.value) return followModeInput.value;
+            return (requireFollowInput && requireFollowInput.checked) ? "required" : "none";
+        }
+
+        function setFollowMode(mode) {
+            const safeMode = (mode === "invite" || mode === "required") ? mode : "none";
+            if (followModeInput) followModeInput.value = safeMode;
+            if (requireFollowInput) requireFollowInput.checked = (safeMode === "required");
+            syncTriggerAndChannelUI();
+        }
+
+        function evaluateSafetyWarnings() {
+            if (!safetyWarningsBox || !safetyWarningsList) return;
+            const warns = [];
+            const target = targetInput ? targetInput.value : "post";
+            const channel = channelInput ? channelInput.value : "direct";
+            const cid = connInput ? String(connInput.value || "").trim() : "";
+            const hasSpecificMedia = Boolean(postMediaInput && postMediaInput.value.trim());
+            const mType = matchTypeSelect ? matchTypeSelect.value : "contains";
+
+            // ۱) تداخل کلیدواژه با قوانین فعال دیگر همین پیج
+            if (mType !== "any" && cid && existingActiveKeywordsMap[cid] && keywords.length) {
+                const otherSet = new Set(existingActiveKeywordsMap[cid].map(normKw));
+                const dups = keywords.filter(function (k) { return otherSet.has(normKw(k)); });
+                if (dups.length) {
+                    warns.push("کلیدواژه «" + dups.join("، ") + "» در یکی دیگر از قوانین فعال این پیج هم استفاده شده است؛ برای جلوگیری از پاسخ‌های تکراری یا بی‌ربط، بهتر است کلیدواژه‌ها متمایز باشند.");
+                }
+            }
+
+            // ۲) تطبیق گسترده روی «همه پست‌ها»
+            if (target === "post" && !hasSpecificMedia && (mType === "any" || mType === "contains")) {
+                warns.push("این قانون روی «همه پست‌ها» و با حالت تطبیق گسترده تنظیم شده است. برای جلوگیری از ریپورت اسپم کاربران، در حالت همه پست‌ها بهتر است از کلیدواژه‌های خاص با حالت «دقیقاً برابر باشد» استفاده کنید.");
+            }
+
+            // ۳) بررسی متن پیام‌های دایرکت از نظر شماره کارت و لینک کوتاه‌شده
+            if (target !== "post" || channel !== "comment") {
+                let cardFound = false;
+                let shortFound = false;
+                responseItems.forEach(function (it) {
+                    if (it.kind === "text") {
+                        if (hasCardNumber(it.text)) cardFound = true;
+                        if (hasShortener(it.text)) shortFound = true;
+                        (it.buttons || []).forEach(function (b) {
+                            if (b.url && hasShortener(b.url)) shortFound = true;
+                        });
+                    }
+                });
+                if (cardFound) {
+                    warns.push("در متن دایرکت شماره کارت ۱۶ رقمی تشخیص داده شد. طبق قوانین متا، ارسال شماره کارت در دایرکت خودکار پرریسک است؛ بهتر است لینک درگاه پرداخت یا صفحه سایت را ارسال کنید.");
+                }
+                if (shortFound) {
+                    warns.push("در متن یا دکمه‌های دایرکت از لینک کوتاه‌شده (مثل bit.ly یا yun.ir) استفاده شده است. متا روی لینک‌های کوتاه‌شده حساس است؛ لینک مستقیم دامنه خودتان را قرار دهید.");
+                }
+            }
+
+            if (warns.length) {
+                safetyWarningsList.innerHTML = warns.map(function (w) { return "<li>" + escapeHtml(w) + "</li>"; }).join("");
+                safetyWarningsBox.classList.remove("d-none");
+            } else {
+                safetyWarningsBox.classList.add("d-none");
+                safetyWarningsList.innerHTML = "";
+            }
+        }
 
         function syncTriggerAndChannelUI() {
             const target = targetInput ? targetInput.value : "post";
@@ -628,12 +786,26 @@
             }
 
             const isPostWithDirect = target === "post" && (channel === "direct" || channel === "both");
+            const fMode = getFollowMode();
+            if (requireFollowInput) requireFollowInput.checked = isPostWithDirect && (fMode === "required");
+
             if (followGateBox) followGateBox.classList.toggle("d-none", !isPostWithDirect);
-            if (followFieldsWrap && requireFollowInput) {
-                followFieldsWrap.classList.toggle("d-none", !requireFollowInput.checked);
+            document.querySelectorAll("[data-follow-mode-choice]").forEach(function (card) {
+                const active = card.getAttribute("data-follow-mode-choice") === fMode;
+                card.classList.toggle("is-active", active);
+                card.setAttribute("aria-checked", active ? "true" : "false");
+            });
+            if (followInviteWrap) followInviteWrap.classList.toggle("d-none", !(isPostWithDirect && fMode === "invite"));
+            if (followRequiredWarningBox) followRequiredWarningBox.classList.toggle("d-none", !(isPostWithDirect && fMode === "required"));
+            if (followFieldsWrap) followFieldsWrap.classList.toggle("d-none", !(isPostWithDirect && fMode === "required"));
+            if (followInviteInput && followInviteBytesEl) {
+                const invBytes = utf8ByteLength(followInviteInput.value);
+                followInviteBytesEl.textContent = invBytes + " / 300 بایت";
+                applyByteStateClass(followInviteBytesEl, invBytes, 300);
             }
+
             if (openingGateBox) {
-                const showOpening = isPostWithDirect && responseItems.length > 1 && !(requireFollowInput && requireFollowInput.checked);
+                const showOpening = isPostWithDirect && responseItems.length > 1 && fMode !== "required";
                 openingGateBox.classList.toggle("d-none", !showOpening);
             }
 
@@ -650,6 +822,7 @@
                 if (anyMatchBanner) anyMatchBanner.classList.toggle("d-none", !isAny);
             }
 
+            evaluateSafetyWarnings();
             renderPhonePreview();
         }
 
@@ -676,6 +849,59 @@
             });
         }
 
+        document.querySelectorAll("[data-follow-mode-choice]").forEach(function (card) {
+            card.addEventListener("click", function () {
+                const chosen = card.getAttribute("data-follow-mode-choice") || "none";
+                if (chosen === "required" && getFollowMode() !== "required" && followRequiredModalEl && window.bootstrap) {
+                    window.bootstrap.Modal.getOrCreateInstance(followRequiredModalEl).show();
+                    return;
+                }
+                setFollowMode(chosen);
+            });
+        });
+
+        if (switchToInviteBtn) {
+            switchToInviteBtn.addEventListener("click", function () {
+                setFollowMode("invite");
+                if (followRequiredModalEl && window.bootstrap) {
+                    const inst = window.bootstrap.Modal.getInstance(followRequiredModalEl);
+                    if (inst) inst.hide();
+                }
+            });
+        }
+
+        if (confirmFollowRequiredBtn) {
+            confirmFollowRequiredBtn.addEventListener("click", function () {
+                setFollowMode("required");
+                if (followRequiredModalEl && window.bootstrap) {
+                    const inst = window.bootstrap.Modal.getInstance(followRequiredModalEl);
+                    if (inst) inst.hide();
+                }
+            });
+        }
+
+        if (appendAutoLabelInput) appendAutoLabelInput.addEventListener("change", renderPhonePreview);
+        if (followInviteInput) {
+            followInviteInput.addEventListener("input", function () {
+                const clamped = clampToMaxUtf8Bytes(followInviteInput.value, 300);
+                if (clamped !== followInviteInput.value) {
+                    followInviteInput.value = clamped;
+                }
+                const invBytes = utf8ByteLength(followInviteInput.value);
+                if (followInviteBytesEl) {
+                    followInviteBytesEl.textContent = invBytes + " / 300 بایت";
+                    applyByteStateClass(followInviteBytesEl, invBytes, 300);
+                }
+                renderPhonePreview();
+            });
+        }
+        [followPromptInput, openingPromptInput].forEach(function (inp) {
+            if (!inp) return;
+            inp.addEventListener("input", function () {
+                const clamped = clampToMaxUtf8Bytes(inp.value, metaMaxBytes);
+                if (clamped !== inp.value) inp.value = clamped;
+            });
+        });
         if (requireFollowInput) requireFollowInput.addEventListener("change", syncTriggerAndChannelUI);
         if (matchTypeSelect) matchTypeSelect.addEventListener("change", syncTriggerAndChannelUI);
         [followPromptInput, followBtnInput, openingPromptInput, openingBtnInput].forEach(function (el) {
@@ -895,6 +1121,7 @@
                     }).join("");
                 }
             }
+            evaluateSafetyWarnings();
             renderPhonePreview();
         }
 
@@ -944,6 +1171,15 @@
             "پاسخ ۵ (اختیاری): مثلاً اطلاعات کامل رو براتون فرستادم 🌟",
         ];
 
+        function syncCommentReplyLinkError(rowEl, textVal) {
+            if (!rowEl) return;
+            const inp = rowEl.querySelector('input[name="comment_replies[]"]');
+            const errEl = rowEl.querySelector(".wd-reply-link-err");
+            const hasUrl = URL_IN_COMMENT_RE.test(String(textVal || ""));
+            if (inp) inp.classList.toggle("is-invalid", hasUrl);
+            if (errEl) errEl.classList.toggle("d-none", !hasUrl);
+        }
+
         function renderCommentReplies() {
             const filledCount = commentReplies.filter(function (s) { return s.trim(); }).length;
             if (replyCountBadge) replyCountBadge.textContent = filledCount + " / " + maxReplies;
@@ -951,12 +1187,19 @@
             if (!repliesListEl) return;
             repliesListEl.innerHTML = commentReplies.map(function (txt, idx) {
                 const ph = REPLY_PLACEHOLDERS[idx] || ("پاسخ کامنت شماره " + (idx + 1));
+                const hasUrl = URL_IN_COMMENT_RE.test(String(txt || ""));
                 return (
-                    '<div class="wd-comment-reply-row" data-ridx="' + idx + '">' +
-                        '<input type="text" name="comment_replies[]" class="form-control" maxlength="500" value="' + escapeHtml(txt) + '" placeholder="' + escapeHtml(ph) + '">' +
-                        (commentReplies.length > minReplies
-                            ? '<button type="button" class="btn btn-wd-danger-ghost btn-sm" data-rm-reply="' + idx + '" title="حذف"><i class="bi bi-trash3"></i></button>'
-                            : '') +
+                    '<div class="wd-comment-reply-item" data-ridx="' + idx + '">' +
+                        '<div class="wd-comment-reply-row">' +
+                            '<input type="text" name="comment_replies[]" class="form-control' + (hasUrl ? ' is-invalid' : '') + '" maxlength="500" value="' + escapeHtml(txt) + '" placeholder="' + escapeHtml(ph) + '">' +
+                            (commentReplies.length > minReplies
+                                ? '<button type="button" class="btn btn-wd-danger-ghost btn-sm" data-rm-reply="' + idx + '" title="حذف"><i class="bi bi-trash3"></i></button>'
+                                : '') +
+                        '</div>' +
+                        '<div class="wd-reply-link-err' + (hasUrl ? '' : ' d-none') + '">' +
+                            '<i class="bi bi-exclamation-octagon-fill"></i>' +
+                            '<span>قرار دادن لینک در پاسخ عمومی زیر کامنت خلاف قوانین ضداسپم متاست؛ لینک‌ها را فقط در پیام دایرکت قرار دهید.</span>' +
+                        '</div>' +
                     '</div>'
                 );
             }).join("");
@@ -968,6 +1211,7 @@
                 const row = e.target.closest("[data-ridx]");
                 if (!row) return;
                 commentReplies[parseInt(row.getAttribute("data-ridx"), 10)] = e.target.value;
+                syncCommentReplyLinkError(row, e.target.value);
                 if (replyCountBadge) {
                     const filledCount = commentReplies.filter(function (s) { return s.trim(); }).length;
                     replyCountBadge.textContent = filledCount + " / " + maxReplies;
@@ -1113,15 +1357,36 @@
                     html += '<div class="wd-chat-bubble is-bot">' + escapeHtml(oTxt) + '<div class="wd-chat-btn-pill">' + escapeHtml(oBtn) + '</div></div>';
                 }
 
+                const isPostWithDirectNow = target === "post" && (channel === "direct" || channel === "both");
+                const curFollowMode = getFollowMode();
+                const showInvitePreview = isPostWithDirectNow && curFollowMode === "invite";
+                const showAutoTagPreview = Boolean(appendAutoLabelInput && appendAutoLabelInput.checked);
+                const invitePreviewText = (followInviteInput ? followInviteInput.value : "").trim() || "اگر این محتوا برات مفید بود، خوشحال می‌شیم پیجمون رو فالو کنی 🤍";
+
                 if (!responseItems.length) {
-                    html += '<div class="wd-chat-bubble is-bot text-muted">پیام‌های دایرکت پس از افزودن اینجا نمایش داده می‌شوند...</div>';
+                    let placeholderBody = "پیام‌های دایرکت پس از افزودن اینجا نمایش داده می‌شوند...";
+                    if (showInvitePreview || showAutoTagPreview) {
+                        const extraParts = [];
+                        if (showInvitePreview) extraParts.push(invitePreviewText);
+                        if (showAutoTagPreview) extraParts.push(autoDisclosureLabel);
+                        html += '<div class="wd-chat-bubble is-bot"><span class="text-muted">' + escapeHtml(placeholderBody) + '</span>\n\n' + escapeHtml(extraParts.join("\n\n")) + '</div>';
+                    } else {
+                        html += '<div class="wd-chat-bubble is-bot text-muted">' + escapeHtml(placeholderBody) + '</div>';
+                    }
                 } else {
-                    responseItems.forEach(function (it) {
+                    let lastTextIndex = -1;
+                    let hasFormInSeq = false;
+                    responseItems.forEach(function (x, i) {
+                        if (x.kind === "text") lastTextIndex = i;
+                        if (x.kind === "form") hasFormInSeq = true;
+                    });
+                    responseItems.forEach(function (it, itIdx) {
                         if (it.kind === "text") {
                             const btnsHtml = (it.buttons || []).map(function (b) {
                                 return '<div class="wd-chat-btn-pill">' + escapeHtml(b.title) + '</div>';
                             }).join("");
-                            html += '<div class="wd-chat-bubble is-bot">' + escapeHtml(it.text) + btnsHtml + '</div>';
+                            const shownText = composePreviewText(it.text, itIdx === lastTextIndex);
+                            html += '<div class="wd-chat-bubble is-bot">' + escapeHtml(shownText) + btnsHtml + '</div>';
                         } else if (it.kind === "image" && it.media && it.media.url) {
                             html += '<div class="wd-chat-bubble is-bot p-1"><img src="' + escapeHtml(it.media.url) + '" class="wd-chat-img" alt=""></div>';
                         } else if (it.kind === "video") {
@@ -1198,6 +1463,12 @@
                             }
                         }
                     });
+                    if (lastTextIndex === -1 && !hasFormInSeq && showInvitePreview) {
+                        const standaloneInvite = showAutoTagPreview
+                            ? (invitePreviewText + "\n\n" + autoDisclosureLabel)
+                            : invitePreviewText;
+                        html += '<div class="wd-chat-bubble is-bot">' + escapeHtml(standaloneInvite) + '</div>';
+                    }
                 }
             }
             phoneBodyEl.innerHTML = html;
@@ -1240,6 +1511,51 @@
 
         const msgTextInp = document.getElementById("wdMsgText");
         const msgTextCount = document.getElementById("wdMsgTextCount");
+        const msgByteBarFill = document.getElementById("wdMsgByteBarFill");
+        const msgByteLeft = document.getElementById("wdMsgByteLeft");
+        const msgModalSafetyWarn = document.getElementById("wdMsgModalSafetyWarn");
+        const msgModalSafetyWarnText = document.getElementById("wdMsgModalSafetyWarnText");
+
+        function updateMsgTextByteCounter() {
+            if (!msgTextInp || !msgTextCount) return;
+            const clamped = clampToMaxUtf8Bytes(msgTextInp.value, metaMaxBytes);
+            if (clamped !== msgTextInp.value) {
+                msgTextInp.value = clamped;
+                if (typeof window.wdToast === "function") {
+                    window.wdToast("به سقف ۱۰۰۰ بایت رسمی متا رسیدید؛ امکان نوشتن کاراکتر بیشتر نیست.");
+                }
+            }
+            const bytes = utf8ByteLength(msgTextInp.value);
+            const left = Math.max(0, metaMaxBytes - bytes);
+            const pct = Math.min(100, Math.round((bytes / metaMaxBytes) * 100));
+
+            msgTextCount.textContent = bytes + " / " + metaMaxBytes + " بایت";
+            applyByteStateClass(msgTextCount, bytes, metaMaxBytes);
+
+            if (msgByteBarFill) {
+                msgByteBarFill.style.width = pct + "%";
+                applyByteStateClass(msgByteBarFill, bytes, metaMaxBytes);
+            }
+            if (msgByteLeft) {
+                msgByteLeft.textContent = left > 0 ? (left + " بایت باقی‌مانده") : "سقف مجاز تکمیل شد";
+            }
+
+            if (msgModalSafetyWarn && msgModalSafetyWarnText) {
+                const hints = [];
+                if (hasCardNumber(msgTextInp.value)) {
+                    hints.push("شماره کارت ۱۶ رقمی در دایرکت خودکار خلاف قوانین متاست؛ لینک درگاه پرداخت بفرستید.");
+                }
+                if (hasShortener(msgTextInp.value)) {
+                    hints.push("لینک کوتاه‌شده ریسک اسپم دارد؛ بهتر است لینک مستقیم دامنه خودتان را بگذارید.");
+                }
+                if (hints.length) {
+                    msgModalSafetyWarnText.textContent = hints.join(" | ");
+                    msgModalSafetyWarn.classList.remove("d-none");
+                } else {
+                    msgModalSafetyWarn.classList.add("d-none");
+                }
+            }
+        }
         const msgButtonsWrap = document.getElementById("wdMsgButtonsWrap");
         const msgAddBtnRow = document.getElementById("wdMsgAddBtnRow");
         const msgSaveBtn = document.getElementById("wdMsgModalSaveBtn");
@@ -1454,7 +1770,7 @@
         }
         if (msgTextInp) {
             msgTextInp.addEventListener("input", function () {
-                if (msgTextCount) msgTextCount.textContent = msgTextInp.value.length + " / 2000";
+                updateMsgTextByteCounter();
             });
         }
 
@@ -1715,7 +2031,7 @@
             draftKind = existing ? (existing.kind || "text") : "text";
             if (msgTextInp) {
                 msgTextInp.value = existing ? (existing.text || "") : "";
-                if (msgTextCount) msgTextCount.textContent = msgTextInp.value.length + " / 2000";
+                updateMsgTextByteCounter();
             }
             draftButtons = existing ? JSON.parse(JSON.stringify(existing.buttons || [])) : [];
             draftMedia = existing && existing.media ? JSON.parse(JSON.stringify(existing.media)) : null;
@@ -1749,6 +2065,11 @@
                 if (draftKind === "text") {
                     const t = (msgTextInp ? msgTextInp.value : "").trim();
                     if (!t) { showModalError("متن پیام نمی‌تواند خالی باشد."); return; }
+                    const bLen = utf8ByteLength(t);
+                    if (bLen > metaMaxBytes) {
+                        showModalError("حجم متن پیام (" + bLen + " بایت) از سقف رسمی متا (" + metaMaxBytes + " بایت ≈ ۴۵۰ حرف فارسی) بیشتر است؛ لطفاً متن را کوتاه‌تر کنید.");
+                        return;
+                    }
                     const cleanBtns = [];
                     for (let i = 0; i < draftButtons.length; i++) {
                         const bt = (draftButtons[i].title || "").trim();
@@ -1779,6 +2100,7 @@
                 else responseItems.push(item);
 
                 renderResponseItems();
+                evaluateSafetyWarnings();
                 if (msgModalEl && window.bootstrap) {
                     const inst = window.bootstrap.Modal.getInstance(msgModalEl);
                     if (inst) inst.hide();
@@ -1819,6 +2141,13 @@
                     window.wdToast("متن‌های پاسخ کامنت نباید تکراری باشند؛ تمام پیام‌های ضداسپم باید با هم متفاوت باشند.");
                     return;
                 }
+                for (let rIdx = 0; rIdx < validReplies.length; rIdx++) {
+                    if (URL_IN_COMMENT_RE.test(validReplies[rIdx])) {
+                        e.preventDefault();
+                        window.wdToast("در پاسخ عمومی کامنت شماره " + (rIdx + 1) + " لینک وجود دارد. طبق قوانین ضداسپم متا، لینک را فقط در دایرکت قرار دهید.");
+                        return;
+                    }
+                }
             }
             if (itemsJsonInput) itemsJsonInput.value = JSON.stringify(responseItems);
         });
@@ -1828,6 +2157,7 @@
         renderKeywords();
         renderCommentReplies();
         renderResponseItems();
+        evaluateSafetyWarnings();
     }
 
     document.addEventListener("DOMContentLoaded", function () {

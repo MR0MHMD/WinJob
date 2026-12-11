@@ -334,3 +334,128 @@ def calculate_subscription_breakdown(invoice: Invoice) -> CommissionBreakdown:
             'rounding': 'remainder_to_developer',
         },
     )
+
+
+def calculate_forward_subscription_breakdown(invoice: Invoice) -> CommissionBreakdown:
+    """
+    تسهیم درآمد ۵ حالته + تمدید مادام‌العمر وین فوروارد (مالیات خارج از تسهیم است):
+    - هزینه نگهداری سیستم: دقیقاً ۱۰٪ از مبلغ خالص فاکتور (بدون کسر هزینه API)
+    - سود خالص قابل تقسیم: ۹۰٪ باقی‌مانده
+    ۱) مستقیم (بدون کد معرف): ۵۰٪ مدیرعامل / ۵۰٪ توسعه‌دهنده
+    ۲) کد مشتری مستقیم: ۵۰٪ مدیرعامل / ۵۰٪ توسعه‌دهنده
+    ۳) کد شریک تجاری: ۵۰٪ شریک تجاری / ۲۵٪ مدیرعامل / ۲۵٪ توسعه‌دهنده
+    ۴) کد بازاریاب زیرمجموعه: ۳۰٪ بازاریاب / ۲۰٪ شریک تجاری / ۲۵٪ مدیرعامل / ۲۵٪ توسعه‌دهنده
+    ۵) کد مشتری جذب‌شده توسط شبکه (۱ نسل): ۲۰٪ شریک تجاری / ۴۰٪ مدیرعامل / ۴۰٪ توسعه‌دهنده
+    ۶) خریدهای بعدی مادام‌العمر مشتری جذب‌شده: ۲۰٪ شریک تجاری / ۴۰٪ مدیرعامل / ۴۰٪ توسعه‌دهنده
+    """
+    from product.forward.subscriptions.models import (
+        ForwardReferralCode,
+        ForwardSubscriptionAccount,
+    )
+
+    if invoice.type != Invoice.Type.WINFORWARD or not invoice.is_paid:
+        raise CommissionCalculationError('فاکتور وین فوروارد باید پرداخت شده باشد.')
+
+    order = invoice.forward_subscription_order
+    if order is None:
+        raise CommissionCalculationError('سفارش وین فوروارد متصل به فاکتور یافت نشد.')
+
+    total_net = int(invoice.plan_cost or order.subtotal_amount or 0)
+    if total_net <= 0:
+        raise CommissionCalculationError('مبلغ خالص فاکتور وین فوروارد صفر یا نامعتبر است.')
+
+    maint_pct = int(getattr(constants, 'WINFORWARD_SERVER_MAINTENANCE_PERCENT', 10))
+    server_maintenance = total_net * maint_pct // 100
+    net_profit = total_net - server_maintenance
+
+    buyer_account = ForwardSubscriptionAccount.objects.filter(user_id=order.user_id).first()
+    buyer_partner_id = buyer_account.acquired_by_partner_id if buyer_account else None
+
+    referral = None
+    if order.referral_id:
+        referral = (
+            ForwardReferralCode.objects.select_related('owner', 'parent_partner')
+            .filter(pk=order.referral_id)
+            .first()
+        )
+
+    scenario = 'organic'
+    partner_user_id: Optional[int] = None
+    marketer_user_id: Optional[int] = None
+    partner_amount = 0
+    marketer_amount = 0
+
+    if referral is not None and referral.role == ForwardReferralCode.Role.PARTNER:
+        scenario = 'partner_direct'
+        partner_user_id = referral.owner_id
+        partner_amount = net_profit * 50 // 100
+
+    elif (
+        referral is not None
+        and referral.role == ForwardReferralCode.Role.MARKETER
+        and referral.parent_partner_id
+    ):
+        scenario = 'marketer_sub'
+        partner_user_id = referral.parent_partner_id
+        marketer_user_id = referral.owner_id
+        marketer_amount = net_profit * 30 // 100
+        partner_amount = net_profit * 20 // 100
+
+    elif referral is not None and referral.role == ForwardReferralCode.Role.CUSTOMER:
+        ref_owner_account = ForwardSubscriptionAccount.objects.filter(user_id=referral.owner_id).first()
+        ref_owner_partner_id = ref_owner_account.acquired_by_partner_id if ref_owner_account else None
+        if ref_owner_partner_id:
+            scenario = 'customer_from_network'
+            partner_user_id = ref_owner_partner_id
+            partner_amount = net_profit * 20 // 100
+        elif buyer_partner_id:
+            scenario = 'lifetime_renewal'
+            partner_user_id = buyer_partner_id
+            partner_amount = net_profit * 20 // 100
+        else:
+            scenario = 'customer_organic'
+    else:
+        if buyer_partner_id:
+            scenario = 'lifetime_renewal'
+            partner_user_id = buyer_partner_id
+            partner_amount = net_profit * 20 // 100
+        else:
+            scenario = 'organic'
+
+    winjob_pool = net_profit - partner_amount - marketer_amount
+    ceo_amount = winjob_pool // 2
+    developer_amount = winjob_pool - ceo_amount
+
+    return CommissionBreakdown(
+        total_commission=total_net,
+        campaign_type='winforward',
+        advertiser_province_id=None,
+        ceo_amount=ceo_amount,
+        developer_amount=developer_amount,
+        partner_amount=partner_amount,
+        marketer_amount=marketer_amount,
+        site_maintenance_amount=server_maintenance,
+        partner_user_id=partner_user_id,
+        marketer_user_id=marketer_user_id,
+        scenario=scenario,
+        api_cost=0,
+        server_maintenance=server_maintenance,
+        net_profit=net_profit,
+        setting_snapshot={
+            'source': 'winforward_v1',
+            'scenario': scenario,
+            'net': total_net,
+            'excluded_vat': int(invoice.plan_vat or 0),
+            'api_cost': 0,
+            'server_maintenance': server_maintenance,
+            'server_maintenance_percent': maint_pct,
+            'net_profit': net_profit,
+            'partner_user_id': partner_user_id,
+            'partner_amount': partner_amount,
+            'marketer_user_id': marketer_user_id,
+            'marketer_amount': marketer_amount,
+            'ceo_amount': ceo_amount,
+            'developer_amount': developer_amount,
+            'rounding': 'remainder_to_developer',
+        },
+    )

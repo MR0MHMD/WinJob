@@ -225,10 +225,12 @@ class HQDashboardView(BaseSupportMixin, TemplateView):
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated and not request.user.is_top_manager:
-            if request.user.is_windirect_partner:
-                return redirect("support:windirect_dashboard")
-            if request.user.is_winforward_partner:
-                return redirect("support:forward_dashboard")
+            from support.navigation import get_accessible_lines
+
+            acc = get_accessible_lines(request.user)
+            acc_keys = [ln["key"] for ln in acc]
+            if "hq" not in acc_keys and acc:
+                return redirect(acc[0]["url_name"])
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
@@ -251,9 +253,13 @@ class HQDashboardView(BaseSupportMixin, TemplateView):
         wf_broken_channels = BroadcastChannel.objects.filter(is_active=True, bot_is_admin=False).count()
         wf_jobs_total = BroadcastJob.objects.count()
 
-        wa_pending_campaigns = Campaign.objects.filter(status="pending").count()
-        wa_pending_channels = Channel.objects.filter(status="pending").count()
-        wa_pending_reports = CampaignReport.objects.filter(status="pending").count()
+        from support.navigation import get_accessible_lines
+        from support.utils import scope_support_queryset
+
+        acc_keys = {ln["key"] for ln in get_accessible_lines(user)}
+        wa_pending_campaigns = scope_support_queryset(user, Campaign.objects.filter(status="pending")).count()
+        wa_pending_channels = scope_support_queryset(user, Channel.objects.filter(status="pending")).count()
+        wa_pending_reports = scope_support_queryset(user, CampaignReport.objects.filter(status="pending")).count()
 
         wm_active_teams = ContentTeam.objects.filter(is_active=True).count()
         wm_total_orders = ContentOrder.objects.count()
@@ -265,6 +271,11 @@ class HQDashboardView(BaseSupportMixin, TemplateView):
 
         context.update({
             "is_top_manager": user.is_top_manager,
+            "can_see_windirect": "windirect" in acc_keys,
+            "can_see_forward": "forward" in acc_keys,
+            "can_see_ads": "ads" in acc_keys,
+            "can_see_media": "media" in acc_keys,
+            "can_see_market": "market" in acc_keys,
             "total_users": total_users,
             "new_users_7d": new_users_7d,
             "open_tickets_count": open_tickets_count,

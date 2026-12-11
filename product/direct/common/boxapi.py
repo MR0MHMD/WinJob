@@ -541,10 +541,44 @@ def ensure_page_slot_available() -> dict[str, Any]:
             "ok": True,
             "skipped": False,
             "increased": False,
+            "reclaimed": 0,
             "page_limit": page_limit,
             "pages_used": pages_used,
             "balance": int(data.get("balance") or 0),
         }
+
+    # لایه ۱ (Just-In-Time Reclaim): پیش از پرداخت هزینه افزایش سقف، پیج‌های اشتراک منقضی‌شده را آزاد می‌کنیم
+    reclaimed = 0
+    try:
+        from product.direct.connections.services import disconnect_expired_subscription_connections
+
+        reclaim_res = disconnect_expired_subscription_connections(dry_run=False)
+        reclaimed = int(reclaim_res.get("disconnected") or 0)
+    except Exception:
+        logger.exception("WinDirect JIT expired-page reclaim failed before page_limit increase")
+
+    if reclaimed > 0:
+        refreshed_res = get_page_limit()
+        if refreshed_res.get("ok"):
+            refreshed_data = refreshed_res.get("data") or {}
+            page_limit = int(refreshed_data.get("page_limit") or page_limit)
+            pages_used = int(refreshed_data.get("pages_used") or 0)
+            if pages_used < page_limit:
+                logger.info(
+                    "WinDirect JIT reclaim freed %d expired slot(s); reused slot without increase (used=%d, limit=%d)",
+                    reclaimed,
+                    pages_used,
+                    page_limit,
+                )
+                return {
+                    "ok": True,
+                    "skipped": False,
+                    "increased": False,
+                    "reclaimed": reclaimed,
+                    "page_limit": page_limit,
+                    "pages_used": pages_used,
+                    "balance": int(refreshed_data.get("balance") or 0),
+                }
 
     inc_res = change_page_limit("increase", 1)
     if inc_res.get("ok"):

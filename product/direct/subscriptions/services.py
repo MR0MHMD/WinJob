@@ -339,7 +339,7 @@ def validate_referral_code(user, raw_code: str) -> Optional[ReferralCode]:
     - بازاریاب زیرمجموعه نمی‌تواند کد شریک تجاری بالادستی خودش را بزند.
     - هر کاربر از هر کد معرف فقط یک‌بار می‌تواند استفاده کند.
     """
-    code = (raw_code or "").strip().upper()
+    code = (raw_code or "").strip().translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")).upper()
     if not code:
         return None
     referral = (
@@ -364,24 +364,13 @@ def validate_referral_code(user, raw_code: str) -> Optional[ReferralCode]:
 
 
 def ensure_customer_referral_code(user) -> ReferralCode:
-    """پس از اولین خرید موفق مشتری، در صورت نبود کد معرف، یک کد اختصاصی خودکار می‌سازد."""
+    """پس از اولین خرید موفق مشتری، در صورت نبود کد معرف، یک کد عددی ۵ رقمی یکتا به‌صورت خودکار می‌سازد."""
     existing = ReferralCode.objects.filter(owner=user).first()
     if existing:
         return existing
-    alphabet = string.ascii_uppercase + string.digits
-    for _ in range(12):
-        suffix = "".join(secrets.choice(alphabet) for _ in range(4))
-        candidate = f"WD{user.pk}{suffix}"
-        if not ReferralCode.objects.filter(code=candidate).exists():
-            return ReferralCode.objects.create(
-                owner=user,
-                code=candidate,
-                role=ReferralCode.Role.CUSTOMER,
-                is_active=True,
-            )
     return ReferralCode.objects.create(
         owner=user,
-        code=f"WD{user.pk}{secrets.token_hex(3).upper()}",
+        code=ReferralCode.generate_unique_code(),
         role=ReferralCode.Role.CUSTOMER,
         is_active=True,
     )

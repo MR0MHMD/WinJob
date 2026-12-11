@@ -18,6 +18,7 @@ from product.direct.common.boxapi import (
     get_profile,
     get_service_info,
 )
+from product.direct.common.cache_store import clear_page_meta_alert
 from product.direct.connections.services import (
     active_connections_count,
     connect_official_account,
@@ -132,6 +133,7 @@ def instagram_callback(request):
     connection.save(
         update_fields=["token_refreshed_at", "token_expires_at", "followers_synced_at", "updated_at"]
     )
+    clear_page_meta_alert(account_id)
     get_profile(account_id)
 
     logger.info(
@@ -142,6 +144,6 @@ def instagram_callback(request):
     )
     messages.success(
         request,
-        f"حساب @{connection.username} متصل شد؛ اطلاعات پروفایل و تعداد فالوور تا چند ثانیه دیگر همگام‌سازی می‌شود.",
+        f"حساب @{connection.username} با موفقیت متصل شد! برای امنیت کامل پیج، حتماً قبل از ساخت اولین پاسخ هوشمند، راهنمای «سپر ایمنی قوانین متا» در همین صفحه را مطالعه کنید.",
     )
     return redirect("direct:connections")

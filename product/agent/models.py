@@ -6,8 +6,8 @@ from django.utils.translation import gettext_lazy as _
 
 class CustomAgent(models.Model):
     """
-    شناسنامه و تنظیمات اتصال هر ربات/ایجنت اختصاصی به n8n.
-    دیتای عملیاتی هر ایجنت کاملاً در n8n نگهداری می‌شود و جنگو صرفاً
+    شناسنامه و تنظیمات اتصال هر ربات/ایجنت اختصاصی به سرور آنلاین.
+    دیتای عملیاتی هر ایجنت کاملاً روی سرور ایجنت نگهداری می‌شود و جنگو صرفاً
     لایه نمایش، مانیتورینگ و مدیریت امن است.
     """
 
@@ -25,6 +25,7 @@ class CustomAgent(models.Model):
 
     class AgentKey(models.TextChoices):
         ZIRE_DERAKHTAN = 'zire_derakhtan', _('سریال زیر درختان شهر (خاطرات بله)')
+        REVAYAT_MEYDAN = 'revayat_meydan', _('روایت میدان (خاطرات و گزارش‌های شبانه + قرعه‌کشی)')
 
     title = models.CharField(_('عنوان ایجنت'), max_length=160)
     subtitle = models.CharField(_('زیرعنوان کوتاه'), max_length=200, blank=True, default='')
@@ -41,38 +42,37 @@ class CustomAgent(models.Model):
     description = models.TextField(_('توضیحات ایجنت'), blank=True, default='')
     bot_link = models.URLField(_('لینک مستقیم ربات'), blank=True, default='', help_text='مثلاً https://ble.ir/your_bot')
 
-    # --- تنظیمات اتصال API به n8n ---
     n8n_dashboard_url = models.URLField(
         _('آدرس وب‌هوک داشبورد (GET)'),
-        help_text='مثلاً https://n8n.winjob.ir/webhook/api/zire-derakhtan/dashboard',
+        help_text='مثلاً https://server.winjob.ir/webhook/api/revayat-meydan/dashboard',
     )
     n8n_review_url = models.URLField(
-        _('آدرس وب‌هوک تغییر وضعیت (POST)'),
+        _('آدرس وب‌هوک عملیات اختصاصی / قرعه‌کشی (POST)'),
         blank=True,
         default='',
-        help_text='مثلاً https://n8n.winjob.ir/webhook/api/zire-derakhtan/review',
+        help_text='برای روایت میدان آدرس /lottery (در صورت خالی بودن خودکار از آدرس داشبورد ساخته می‌شود).',
     )
     n8n_delete_url = models.URLField(
         _('آدرس وب‌هوک حذف رکورد (POST)'),
         blank=True,
         default='',
-        help_text='مثلاً https://n8n.winjob.ir/webhook/api/zire-derakhtan/delete',
+        help_text='مثلاً https://server.winjob.ir/webhook/api/revayat-meydan/delete',
     )
     n8n_media_url = models.URLField(
         _('آدرس وب‌هوک پروکسی مدیا (GET)'),
         blank=True,
         default='',
-        help_text='مثلاً https://n8n.winjob.ir/webhook/api/zire-derakhtan/media',
+        help_text='مثلاً https://server.winjob.ir/webhook/api/revayat-meydan/media',
     )
     n8n_api_key = models.CharField(
         _('کلید امنیتی API (X-API-Key)'),
         max_length=255,
-        help_text=_('باید دقیقاً برابر expected_api_key در ورک‌فلو API n8n باشد.'),
+        help_text=_('باید دقیقاً برابر expected_api_key در تنظیمات سرور ایجنت باشد.'),
     )
     cache_ttl_seconds = models.PositiveIntegerField(
         _('مدت کش داشبورد (ثانیه)'),
         default=30,
-        help_text=_('برای جلوگیری از فشار به n8n در رفرش‌های پی‌درپی؛ ۰ یعنی بدون کش.'),
+        help_text=_('برای جلوگیری از فشار به سرور در رفرش‌های پی‌درپی؛ ۰ یعنی بدون کش.'),
     )
 
     is_active = models.BooleanField(_('فعال در سیستم'), default=True)
@@ -92,14 +92,9 @@ class CustomAgent(models.Model):
 
 
 class AgentMembership(models.Model):
-    """
-    تخصیص کاربران مجاز به هر ایجنت از پنل ادمین.
-    مدیرعامل (CEO) و توسعه‌دهنده (DEVELOPER) بدون نیاز به عضویت به همه ایجنت‌ها دسترسی کامل دارند.
-    """
-
     class AccessLevel(models.TextChoices):
         VIEWER = 'viewer', _('مشاهده‌گر (فقط نمایش)')
-        MANAGER = 'manager', _('مدیر ایجنت (تغییر وضعیت و حذف)')
+        MANAGER = 'manager', _('مدیر ایجنت (مدیریت، قرعه‌کشی و حذف)')
 
     agent = models.ForeignKey(
         CustomAgent,

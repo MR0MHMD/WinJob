@@ -6,6 +6,7 @@
 {% block extra_style %}
 <link rel="stylesheet" href="{% static 'forward/css/pages/order_detail.css' %}">
 <link rel="stylesheet" href="{% static 'forward/css/forward.css' %}">
+<link rel="stylesheet" href="{% static 'forward/css/pages/affiliate_dashboard.css' %}?v=20261206">
 {% endblock %}
 
 {% block content %}
@@ -52,7 +53,7 @@
                     </div>
                     {% if order.status == 'paid' %}
                         <span class="wf-pill-tag is-emerald"><i class="bi bi-check2-circle"></i> پرداخت و شارژ شده</span>
-                    {% elif order.status == 'canceled' %}
+                    {% elif order.status == 'cancelled' %}
                         <span class="wf-pill-tag is-danger"><i class="bi bi-x-circle"></i> لغو شده</span>
                     {% else %}
                         <span class="wf-pill-tag is-gold"><i class="bi bi-hourglass-split"></i> در انتظار پرداخت</span>
@@ -73,6 +74,11 @@
                         <div class="wf-pkg-tokens">
                             <div class="wf-pkg-tokens-num">+{{ order.tokens_amount|intcomma }}</div>
                             <div class="wf-pkg-tokens-lbl">توکن دائمی وین‌فوروارد</div>
+                            {% if active_buyer_gift > 0 %}
+                                <div class="badge bg-warning text-dark rounded-pill mt-1">
+                                    <i class="bi bi-gift-fill"></i> +{{ active_buyer_gift|intcomma }} توکن هدیه کد معرف
+                                </div>
+                            {% endif %}
                         </div>
                     </div>
 
@@ -228,7 +234,7 @@
                         <div class="p-3 rounded-3 mb-3" style="background:rgba(7,201,139,0.1);border:1px solid rgba(7,201,139,0.28);">
                             <div class="text-success fw-bold mb-2">
                                 <i class="bi bi-patch-check-fill me-1"></i>
-                                {{ order.tokens_amount|intcomma }} توکن با موفقیت شارژ شد!
+                                {{ order.tokens_amount|intcomma }} توکن{% if order.buyer_gift_tokens > 0 %} + {{ order.buyer_gift_tokens|intcomma }} توکن هدیه کد معرف{% endif %} با موفقیت شارژ شد!
                             </div>
                             {% if latest_payment %}
                                 <div class="d-flex justify-content-between fs-xs text-light mb-1">
@@ -261,7 +267,7 @@
                             {% endif %}
                         </div>
 
-                    {% elif order.status == 'canceled' %}
+                    {% elif order.status == 'cancelled' %}
                         <div class="p-3 rounded-3 mb-3 text-center" style="background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.25);color:#fca5a5;">
                             <i class="bi bi-x-circle-fill fs-3 d-block mb-1"></i>
                             این سفارش لغو شده و قابل پرداخت نیست.
@@ -294,7 +300,48 @@
                             </div>
                         {% endif %}
 
-                        <div class="wf-pay-grid" id="wfPayMethodGrid">
+                                                {# باکس کد معرف ۵ رقمی (+۱۰٪ توکن هدیه خریدار، بدون کد تخفیف) #}
+                        <div class="wf-aff-ref-checkout">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="fw-bold text-warning small">
+                                    <i class="bi bi-gift-fill ms-1"></i> کد معرف دارید؟ (+۱۰٪ توکن هدیه رایگان)
+                                </span>
+                                {% if potential_buyer_gift > 0 %}
+                                    <span class="badge bg-warning bg-opacity-25 text-warning">+{{ potential_buyer_gift|intcomma }} توکن هدیه</span>
+                                {% endif %}
+                            </div>
+                            {% if order.referral %}
+                                <div class="wf-aff-ref-applied">
+                                    <div class="small text-white">
+                                        <i class="bi bi-patch-check-fill text-success ms-1"></i>
+                                        کد معرف <strong class="font-monospace text-warning">{{ order.referral.code }}</strong> اعمال شد
+                                        <span class="text-success fw-bold">(+{{ active_buyer_gift|intcomma }} توکن هدیه پس از پرداخت)</span>
+                                    </div>
+                                    <form method="post" action="{% url 'forward_subscriptions:remove_referral' order.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">حذف</button>
+                                    </form>
+                                </div>
+                            {% else %}
+                                <form method="post" action="{% url 'forward_subscriptions:apply_referral' order.pk %}" class="d-flex gap-2">
+                                    {% csrf_token %}
+                                    <input type="text"
+                                           name="referral_code"
+                                           maxlength="5"
+                                           inputmode="numeric"
+                                           pattern="[0-9۰-۹٠-٩]{5}"
+                                           class="form-control form-control-sm wf-aff-input font-monospace text-center"
+                                           placeholder="کد ۵ رقمی (مثلاً 48291)"
+                                           dir="ltr"
+                                           required>
+                                    <button type="submit" class="btn btn-sm btn-warning fw-bold px-3 rounded-3 text-nowrap">
+                                        اعمال کد
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </div>
+
+<div class="wf-pay-grid" id="wfPayMethodGrid">
                             <div class="wf-pay-opt is-selected" data-method="gateway" role="button" tabindex="0">
                                 <i class="bi bi-credit-card-2-front-fill wf-pay-opt-ico"></i>
                                 <div class="wf-pay-opt-title">درگاه بانکی</div>

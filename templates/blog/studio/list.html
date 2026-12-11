@@ -1,0 +1,186 @@
+{% extends 'parent/base.html' %}
+{% load static jformat %}
+
+{% block title %}استودیوی انتشار بلاگ | وینجاب{% endblock %}
+
+{% block extra_style %}
+<link rel="stylesheet" href="{% static 'blog/css/blog.css' %}?v=20261212" />
+{% endblock %}
+
+{% block content %}
+<div class="wj-blog-page wj-studio-page">
+  <div class="container">
+    <header class="wj-studio-hero">
+      <div class="wj-studio-hero-main">
+        <span class="wj-studio-badge"><i class="bi bi-shield-lock-fill"></i> پنل اختصاصی سوپریوزر</span>
+        <div class="wj-studio-title-row">
+          <span class="wj-studio-title-icon"><i class="bi bi-grid-1x2-fill"></i></span>
+          <div>
+            <h1 class="wj-studio-title">استودیوی انتشار و مدیریت بلاگ</h1>
+            <p class="wj-studio-sub mb-0">انتشار مقالات، بررسی پیش‌نویس‌های هوش مصنوعی شبانه و مدیریت رسانه‌های اختصاصی هر پست</p>
+          </div>
+        </div>
+      </div>
+      <div class="wj-blog-hero-actions">
+        <a href="{% url 'blog:list' %}" class="wj-blog-btn wj-blog-btn-ghost">
+          <i class="bi bi-eye"></i>
+          <span>مشاهده بلاگ</span>
+        </a>
+        <a href="{% url 'blog:studio_create' %}" class="wj-blog-btn wj-blog-btn-primary">
+          <i class="bi bi-plus-lg"></i>
+          <span>انتشار مقاله جدید</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- KPI Cards -->
+    <div class="wj-studio-kpis">
+      <a href="{% url 'blog:studio_list' %}" class="wj-kpi-card {% if status_filter == 'all' %}is-active{% endif %}">
+        <div class="wj-kpi-top">
+          <span class="wj-kpi-icon"><i class="bi bi-journals"></i></span>
+          <span class="wj-kpi-label">کل مقالات</span>
+        </div>
+        <strong class="wj-kpi-val">{{ stats.total }}</strong>
+      </a>
+      <a href="{% url 'blog:studio_list' %}?status=1" class="wj-kpi-card is-emerald {% if status_filter == '1' %}is-active{% endif %}">
+        <div class="wj-kpi-top">
+          <span class="wj-kpi-icon"><i class="bi bi-check2-circle"></i></span>
+          <span class="wj-kpi-label">منتشرشده</span>
+        </div>
+        <strong class="wj-kpi-val">{{ stats.published }}</strong>
+      </a>
+      <a href="{% url 'blog:studio_list' %}?status=0" class="wj-kpi-card is-amber {% if status_filter == '0' %}is-active{% endif %}">
+        <div class="wj-kpi-top">
+          <span class="wj-kpi-icon"><i class="bi bi-stars"></i></span>
+          <span class="wj-kpi-label">پیش‌نویس‌ها (شامل AI شبانه)</span>
+        </div>
+        <strong class="wj-kpi-val">{{ stats.drafts }}</strong>
+      </a>
+      <a href="{% url 'blog:studio_list' %}?status=-1" class="wj-kpi-card is-muted {% if status_filter == '-1' %}is-active{% endif %}">
+        <div class="wj-kpi-top">
+          <span class="wj-kpi-icon"><i class="bi bi-archive"></i></span>
+          <span class="wj-kpi-label">بایگانی‌شده</span>
+        </div>
+        <strong class="wj-kpi-val">{{ stats.archived }}</strong>
+      </a>
+    </div>
+
+    <!-- Search Bar -->
+    <form method="get" class="wj-blog-toolbar mb-4">
+      {% if status_filter != 'all' %}
+        <input type="hidden" name="status" value="{{ status_filter }}" />
+      {% endif %}
+      <div class="wj-blog-search-wrap">
+        <i class="bi bi-search"></i>
+        <input type="search" name="q" value="{{ query }}" class="wj-blog-search-input" placeholder="جستجو در عنوان یا اسلاگ مقالات..." />
+      </div>
+      <button type="submit" class="wj-blog-btn wj-blog-btn-primary">جستجو</button>
+      {% if query %}
+        <a href="{% url 'blog:studio_list' %}" class="wj-blog-btn wj-blog-btn-ghost">پاک کردن</a>
+      {% endif %}
+    </form>
+
+    <!-- Posts Table -->
+    <div class="wj-studio-table-wrap">
+      {% if posts %}
+        <table class="wj-studio-table">
+          <thead>
+            <tr>
+              <th>مقاله</th>
+              <th>دسته‌بندی</th>
+              <th>وضعیت</th>
+              <th>آمار</th>
+              <th>تاریخ</th>
+              <th>عملیات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for post in posts %}
+              <tr>
+                <td>
+                  <div class="wj-studio-post-cell">
+                    {% if post.image %}
+                      <img src="{{ post.image.url }}" alt="{{ post.title }}" class="wj-studio-thumb" />
+                    {% else %}
+                      <span class="wj-studio-thumb is-empty"><i class="bi bi-image"></i></span>
+                    {% endif %}
+                    <div>
+                      <a href="{% url 'blog:studio_edit' post.id %}" class="wj-studio-post-title">
+                        {{ post.title }}
+                        {% if post.is_featured %}<span class="wj-mini-star" title="مقاله ویژه"><i class="bi bi-star-fill"></i></span>{% endif %}
+                      </a>
+                      <div class="wj-studio-slug" dir="ltr">blog/posts/{{ post.slug }}/</div>
+                    </div>
+                  </div>
+                </td>
+                <td>{{ post.category.name|default:"—" }}</td>
+                <td>
+                  {% if post.status == '1' %}
+                    <span class="wj-status-pill is-pub">منتشرشده</span>
+                  {% elif post.status == '0' %}
+                    <span class="wj-status-pill is-draft">پیش‌نویس</span>
+                  {% else %}
+                    <span class="wj-status-pill is-arch">بایگانی</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="wj-studio-metrics">
+                    <span title="زمان مطالعه"><i class="bi bi-clock"></i> {{ post.read_time }}د</span>
+                    <span title="بازدید"><i class="bi bi-eye"></i> {{ post.views_count }}</span>
+                    <span title="فایل‌های رسانه"><i class="bi bi-images"></i> {{ post.media_count }}</span>
+                  </div>
+                </td>
+                <td class="text-nowrap">{{ post.created_at|jformat:"%Y/%m/%d" }}</td>
+                <td>
+                  <div class="wj-studio-row-actions">
+                    <a href="{% url 'blog:studio_edit' post.id %}" class="wj-icon-btn" title="ویرایش">
+                      <i class="bi bi-pencil-fill"></i>
+                    </a>
+                    <a href="{{ post.get_absolute_url }}" target="_blank" class="wj-icon-btn" title="مشاهده / پیش‌نمایش">
+                      <i class="bi bi-box-arrow-up-left"></i>
+                    </a>
+                    <form method="post" action="{% url 'blog:studio_toggle_status' post.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+                      <button type="submit" class="wj-icon-btn {% if post.status == '1' %}is-amber{% else %}is-emerald{% endif %}"
+                              title="{% if post.status == '1' %}تبدیل به پیش‌نویس{% else %}انتشار فوری{% endif %}">
+                        <i class="bi {% if post.status == '1' %}bi-pause-circle-fill{% else %}bi-rocket-takeoff-fill{% endif %}"></i>
+                      </button>
+                    </form>
+                    <form method="post" action="{% url 'blog:studio_delete' post.id %}"
+                          onsubmit="return confirm('آیا از حذف کامل این مقاله مطمئن هستید؟');">
+                      {% csrf_token %}
+                      <button type="submit" class="wj-icon-btn is-danger" title="حذف مقاله">
+                        <i class="bi bi-trash3-fill"></i>
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="wj-blog-empty">
+          <i class="bi bi-journal-plus"></i>
+          <h3>هنوز مقاله‌ای در این بخش نیست</h3>
+          <p>اولین مقاله خود را از دکمه زیر منتشر کنید یا منتظر پیش‌نویس هوشمند ساعت ۱۲ شب بمانید.</p>
+          <a href="{% url 'blog:studio_create' %}" class="wj-blog-btn wj-blog-btn-primary">ساخت مقاله جدید</a>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+      <nav class="wj-blog-pagination">
+        {% if page_obj.has_previous %}
+          <a class="wj-page-btn" href="?page={{ page_obj.previous_page_number }}&status={{ status_filter }}{% if query %}&q={{ query|urlencode }}{% endif %}">قبلی</a>
+        {% endif %}
+        <span class="wj-page-btn is-current">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+          <a class="wj-page-btn" href="?page={{ page_obj.next_page_number }}&status={{ status_filter }}{% if query %}&q={{ query|urlencode }}{% endif %}">بعدی</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

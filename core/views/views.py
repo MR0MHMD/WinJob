@@ -241,7 +241,31 @@ def home(request):
 
 def windirect_landing(request):
     """صفحهٔ معرفی عمومی وین دایرکت را نمایش می‌دهد."""
-    return render(request, 'core/pages/windirect_landing.html')
+    from django.urls import reverse
+
+    meta_safety_post = None
+    try:
+        meta_safety_post = (
+            Post.published.filter(slug="instagram-auto-dm-meta-rules-2026")
+            .only("id", "slug", "title", "excerpt", "read_time", "image")
+            .first()
+        )
+    except Exception:
+        meta_safety_post = None
+
+    meta_safety_url = (
+        meta_safety_post.get_absolute_url()
+        if meta_safety_post
+        else reverse("blog:list")
+    )
+    return render(
+        request,
+        'core/pages/windirect_landing.html',
+        {
+            'meta_safety_post': meta_safety_post,
+            'meta_safety_url': meta_safety_url,
+        },
+    )
 
 
 def winforward_landing(request):

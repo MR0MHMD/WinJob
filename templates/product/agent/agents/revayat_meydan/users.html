@@ -1,0 +1,510 @@
+{% extends "product/agent/base.html" %}
+{% load static humanize %}
+
+{% block title %}{% if winners_only %}برندگان قرعه‌کشی{% else %}کاربران مشارکت‌کننده{% endif %} | {{ agent.title }}{% endblock %}
+
+{% block page_style %}
+<style>
+.rm-icon-btn {
+    background: transparent; border: none; color: rgba(255,255,255,0.55);
+    padding: 0 4px; cursor: pointer; vertical-align: middle;
+}
+.rm-icon-btn:hover { color: #22d3ee; }
+
+.rm-pagination-wrap {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; margin-top: 16px; padding: 12px 16px;
+    background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 16px;
+}
+.rm-page-info { font-size: 0.84rem; color: #94a3b8; }
+.rm-page-info strong { color: #f8fafc; }
+.rm-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rm-page-btn {
+    min-width: 36px; height: 36px; padding: 0 11px;
+    border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.2);
+    background: rgba(15, 23, 42, 0.72); color: #cbd5e1;
+    font-size: 0.85rem; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    transition: all 0.18s ease;
+}
+.rm-page-btn:hover:not(:disabled):not(.is-active) {
+    border-color: rgba(34, 211, 238, 0.55); color: #fff; background: rgba(6, 182, 212, 0.14);
+}
+.rm-page-btn.is-active {
+    background: linear-gradient(135deg, #06b6d4, #0d9488);
+    border-color: transparent; color: #fff;
+    box-shadow: 0 4px 14px rgba(6, 182, 212, 0.35);
+}
+.rm-page-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+.rm-page-dots { color: #64748b; padding: 0 4px; font-weight: 700; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="wa-page"
+     id="rmUsersRoot"
+     data-users-url="{{ users_url }}"
+     data-notify-url="{{ lottery_notify_url }}"
+     data-delete-winner-url="{{ lottery_delete_winner_url }}"
+     data-can-manage="{% if can_manage %}1{% else %}0{% endif %}"
+     data-csrf="{{ csrf_token }}"
+     data-winners-only="{% if winners_only %}1{% else %}0{% endif %}">
+    <div class="container">
+
+        {# ۱. هدر داینامیک (همه کاربران یا لیست برندگان قرعه‌کشی) #}
+        <section class="wa-hero wa-anim">
+            <div class="wa-hero-inner">
+                <div class="wa-hero-brand">
+                    <div class="wa-logo-box">
+                        <img src="{% static 'agent/img/revayat_meydan_logo.png' %}"
+                             alt="{{ agent.title }}"
+                             class="wa-logo-img"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';">
+                        <span class="wa-logo-fallback" style="display:none;"><i class="bi bi-moon-stars-fill"></i></span>
+                    </div>
+                    <div>
+                        <span class="wa-pill" id="rmUsersPill">
+                            {% if winners_only %}
+                                <i class="bi bi-trophy-fill text-warning"></i> فهرست برندگان قرعه‌کشی
+                            {% else %}
+                                <i class="bi bi-people-fill"></i> فهرست کاربران ربات
+                            {% endif %}
+                        </span>
+                        <h1 class="wa-title" id="rmUsersTitle">
+                            {% if winners_only %}
+                                لیست برندگان قرعه‌کشی — {{ agent.title }}
+                            {% else %}
+                                کاربران مشارکت‌کننده — {{ agent.title }}
+                            {% endif %}
+                        </h1>
+                        <p class="wa-sub" id="rmUsersSub">
+                            مجموع {{ total_users_count|intcomma }} کاربر ({{ completed_users_count|intcomma }} ثبت‌نام کامل • {{ incomplete_users_count|intcomma }} ثبت‌نام ناقص • {{ stats.winners_count|intcomma }} برنده)
+                        </p>
+                    </div>
+                </div>
+                <div class="wa-hero-actions">
+                    <a href="{% url 'agent:detail' slug=agent.slug %}" class="wa-btn">
+                        <i class="bi bi-arrow-right"></i> بازگشت به داشبورد
+                    </a>
+                    <button type="button" id="rmToggleWinnersBtn" class="wa-btn {% if winners_only %}is-primary{% endif %}">
+                        {% if winners_only %}
+                            <i class="bi bi-people-fill"></i> مشاهده همه کاربران
+                        {% else %}
+                            <i class="bi bi-trophy-fill text-warning"></i> لیست برندگان ({{ stats.winners_count }})
+                        {% endif %}
+                    </button>
+                    <a href="{{ export_excel_url }}" class="wa-btn is-excel">
+                        <i class="bi bi-file-earmark-excel-fill"></i> خروجی اکسل ۴ شیته
+                    </a>
+                    <a href="{% if winners_only %}?winners=1&refresh=1{% else %}?refresh=1{% endif %}" class="wa-btn is-primary">
+                        <i class="bi bi-arrow-clockwise"></i> بروزرسانی آنی
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        {% if error_message %}
+            <div class="wa-alert-error wa-anim"><i class="bi bi-exclamation-triangle-fill"></i> {{ error_message }}</div>
+        {% endif %}
+
+        {# ۲. نوار فیلتر و مرتب‌سازی زنده (AJAX) #}
+        <div class="wa-filter-bar wa-anim wa-anim-d1" id="rmUsersFilterBar">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-lg-4">
+                    <div class="wa-input-wrap">
+                        <i class="bi bi-search"></i>
+                        <input type="text" id="rmUserSearch" value="{{ filters.q }}" class="wa-input"
+                               placeholder="جستجوی زنده در نام، موبایل، استان یا کد روایت...">
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-lg-3">
+                    <select id="rmUserStatus" class="wa-select">
+                        <option value="all" {% if filters.status == 'all' %}selected{% endif %}>همه کاربران</option>
+                        <option value="completed" {% if filters.status == 'completed' %}selected{% endif %}>فقط ثبت‌نام‌های کامل</option>
+                        <option value="incomplete" {% if filters.status == 'incomplete' %}selected{% endif %}>فقط ثبت‌نام‌های ناقص</option>
+                        <option value="has_story" {% if filters.status == 'has_story' %}selected{% endif %}>دارای روایت (واجد شرایط)</option>
+                        <option value="no_story" {% if filters.status == 'no_story' %}selected{% endif %}>بدون روایت</option>
+                        <option value="winners" {% if filters.status == 'winners' %}selected{% endif %}>فقط برندگان قرعه‌کشی</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2">
+                    <select id="rmUserProvince" class="wa-select">
+                        <option value="all">همه استان‌ها</option>
+                        {% for p in provinces %}
+                            <option value="{{ p }}" {% if filters.province == p %}selected{% endif %}>{{ p }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-4 col-lg-3 d-flex gap-2">
+                    <select id="rmUserSort" class="wa-select">
+                        <option value="stories_desc" {% if filters.sort == 'stories_desc' %}selected{% endif %}>بیشترین روایت (شانس)</option>
+                        <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>جدیدترین ثبت‌نام</option>
+                        <option value="oldest" {% if filters.sort == 'oldest' %}selected{% endif %}>قدیمی‌ترین ثبت‌نام</option>
+                        <option value="score_desc" {% if filters.sort == 'score_desc' %}selected{% endif %}>بالاترین میانگین امتیاز AI</option>
+                        <option value="name_asc" {% if filters.sort == 'name_asc' %}selected{% endif %}>مرتب‌سازی الفبایی (نام)</option>
+                        <option value="winner_newest" {% if filters.sort == 'winner_newest' %}selected{% endif %}>جدیدترین برنده قرعه‌کشی</option>
+                    </select>
+                    <button type="button" id="rmResetUserFilters" class="wa-btn is-sm flex-shrink-0" title="پاک کردن فیلترها">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        {# ۳. هدر شمارنده زنده نتایج #}
+        <div class="wa-list-head d-flex flex-wrap align-items-center justify-content-between gap-2 wa-anim wa-anim-d1">
+            <div>
+                نمایش <strong id="rmUsersRange">{{ pagination.start_index }} تا {{ pagination.end_index }}</strong>
+                از <strong id="rmUsersCount">{{ pagination.total_items }}</strong>
+                <span id="rmUsersCountLabel">{% if winners_only %}برنده قرعه‌کشی{% else %}کاربر{% endif %}</span>
+            </div>
+            <div id="rmUsersLoading" class="text-info small" style="display:none;">
+                <i class="bi bi-arrow-repeat"></i> در حال بروزرسانی...
+            </div>
+        </div>
+
+        {# ۴. جدول کاربران / برندگان (۵۰ کاربر در هر صفحه) #}
+        <div class="wa-table-card wa-anim wa-anim-d2">
+            <div class="table-responsive">
+                <table class="wa-table" id="waUsersTable">
+                    <thead>
+                        <tr>
+                            <th>نام و نام خانوادگی</th>
+                            <th>شماره موبایل</th>
+                            <th>وضعیت ثبت‌نام</th>
+                            <th>استان</th>
+                            <th>تعداد روایت (شانس)</th>
+                            <th>میانگین امتیاز AI</th>
+                            <th>وضعیت قرعه‌کشی</th>
+                            <th>تاریخ ثبت</th>
+                            <th>عملیات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rmUsersTbody">
+                        {% for u in users %}
+                            <tr data-chat-id="{{ u.chat_id }}">
+                                <td>
+                                    <strong class="text-white">{{ u.full_name }}</strong>
+                                    {% if u.username %}
+                                        <div class="small text-white-50" dir="ltr">@{{ u.username }}</div>
+                                    {% endif %}
+                                </td>
+                                <td><span dir="ltr">{{ u.phone }}</span></td>
+                                <td>
+                                    <span class="wa-review-pill {{ u.step_badge }}">{{ u.step_label }}</span>
+                                </td>
+                                <td>{{ u.primary_province }}</td>
+                                <td><span class="wa-code">{{ u.stories_count }} روایت</span></td>
+                                <td>
+                                    {% if u.avg_score > 0 %}
+                                        <span class="wa-score {% if u.avg_score >= 8 %}is-high{% elif u.avg_score >= 5 %}is-mid{% else %}is-low{% endif %}">
+                                            <i class="bi bi-star-fill"></i> {{ u.avg_score }}/10
+                                        </span>
+                                    {% else %}
+                                        <span class="text-white-50 small">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if u.is_winner %}
+                                        <div class="d-flex flex-wrap align-items-center gap-1">
+                                            <span class="wa-review-pill is-approved"><i class="bi bi-trophy-fill"></i> برنده شده</span>
+                                            {% if u.winner_tracking_code %}
+                                                <a href="{{ u.winner_story_url }}" class="wa-code text-decoration-none">{{ u.winner_tracking_code }}</a>
+                                            {% endif %}
+                                        </div>
+                                    {% elif u.stories_count > 0 %}
+                                        <span class="wa-badge">واجد شرایط</span>
+                                    {% else %}
+                                        <span class="wa-review-pill is-new">بدون روایت</span>
+                                    {% endif %}
+                                </td>
+                                <td class="wa-date">
+                                    {% if winners_only and u.winner_drawn_at_jalali %}
+                                        {{ u.winner_drawn_at_jalali }}
+                                    {% else %}
+                                        {{ u.started_at_jalali }}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-wrap align-items-center gap-1">
+                                        {% if u.stories_count > 0 %}
+                                            <a href="{{ u.stories_url }}" class="wa-act-btn is-detail">
+                                                <i class="bi bi-journal-text"></i> روایت‌ها
+                                            </a>
+                                        {% else %}
+                                            <span class="text-white-50 small">بدون روایت</span>
+                                        {% endif %}
+                                        {% if u.is_winner and can_manage %}
+                                            {% if u.winner_notified %}
+                                                <span class="wa-review-pill is-approved"><i class="bi bi-check2-all"></i> تبریک ارسال شد</span>
+                                            {% elif u.winner_id %}
+                                                <button type="button" class="wa-act-btn is-detail"
+                                                        onclick="rmUserNotifyWinner('{{ u.winner_id }}', '{{ u.chat_id }}', '{{ u.full_name|escapejs }}', '{{ u.winner_tracking_code }}', this)">
+                                                    <i class="bi bi-send-fill"></i> ارسال تبریک
+                                                </button>
+                                            {% endif %}
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="9" class="text-center py-4 text-white-50">
+                                    {% if winners_only %}
+                                        هنوز هیچ برنده‌ای در تاریخچه قرعه‌کشی ثبت نشده است.
+                                    {% else %}
+                                        کاربری با این فیلتر پیدا نشد.
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="rmUsersPagination"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block footer_wrapper %}
+{{ block.super }}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const root = document.getElementById('rmUsersRoot');
+    if (!root) return;
+
+    const USERS_URL = root.dataset.usersUrl;
+    const NOTIFY_URL = root.dataset.notifyUrl;
+    const CAN_MANAGE = root.dataset.canManage === '1';
+    const CSRF = root.dataset.csrf;
+    const AGENT_TITLE = "{{ agent.title|escapejs }}";
+    const initialPagination = {{ pagination_json|safe }};
+
+    const searchInput = document.getElementById('rmUserSearch');
+    const statusSelect = document.getElementById('rmUserStatus');
+    const provinceSelect = document.getElementById('rmUserProvince');
+    const sortSelect = document.getElementById('rmUserSort');
+    const resetBtn = document.getElementById('rmResetUserFilters');
+    const toggleWinnersBtn = document.getElementById('rmToggleWinnersBtn');
+    const tbody = document.getElementById('rmUsersTbody');
+    const countEl = document.getElementById('rmUsersCount');
+    const rangeEl = document.getElementById('rmUsersRange');
+    const countLabelEl = document.getElementById('rmUsersCountLabel');
+    const loadingEl = document.getElementById('rmUsersLoading');
+    const pillEl = document.getElementById('rmUsersPill');
+    const titleEl = document.getElementById('rmUsersTitle');
+    const paginationWrap = document.getElementById('rmUsersPagination');
+
+    function esc(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function updateHeaderMode(isWinners, winnersCount) {
+        root.dataset.winnersOnly = isWinners ? '1' : '0';
+        if (isWinners) {
+            pillEl.innerHTML = '<i class="bi bi-trophy-fill text-warning"></i> فهرست برندگان قرعه‌کشی';
+            titleEl.textContent = `لیست برندگان قرعه‌کشی — ${AGENT_TITLE}`;
+            countLabelEl.textContent = 'برنده قرعه‌کشی';
+            toggleWinnersBtn.classList.add('is-primary');
+            toggleWinnersBtn.innerHTML = '<i class="bi bi-people-fill"></i> مشاهده همه کاربران';
+        } else {
+            pillEl.innerHTML = '<i class="bi bi-people-fill"></i> فهرست کاربران ربات';
+            titleEl.textContent = `کاربران مشارکت‌کننده — ${AGENT_TITLE}`;
+            countLabelEl.textContent = 'کاربر';
+            toggleWinnersBtn.classList.remove('is-primary');
+            toggleWinnersBtn.innerHTML = `<i class="bi bi-trophy-fill text-warning"></i> لیست برندگان (${winnersCount})`;
+        }
+    }
+
+    function renderUsersPagination(pg) {
+        if (!paginationWrap) return;
+        if (rangeEl) rangeEl.textContent = pg.total_items ? `${pg.start_index} تا ${pg.end_index}` : '۰';
+        if (!pg || pg.total_pages <= 1) {
+            paginationWrap.innerHTML = '';
+            return;
+        }
+        const unitLabel = root.dataset.winnersOnly === '1' ? 'برنده' : 'کاربر';
+        const btns = pg.page_numbers.map(p => {
+            if (p === '...') return '<span class="rm-page-dots">…</span>';
+            const active = p === pg.page ? 'is-active' : '';
+            return `<button type="button" class="rm-page-btn ${active}" onclick="rmFetchUsers(${p}, true)">${p}</button>`;
+        }).join('');
+
+        paginationWrap.innerHTML = `
+            <div class="rm-pagination-wrap">
+                <div class="rm-page-info">
+                    نمایش <strong>${pg.start_index} تا ${pg.end_index}</strong> از <strong>${pg.total_items}</strong> ${unitLabel}
+                    • صفحه <strong>${pg.page}</strong> از <strong>${pg.total_pages}</strong>
+                </div>
+                <div class="rm-pagination">
+                    <button type="button" class="rm-page-btn" ${pg.has_prev ? '' : 'disabled'} onclick="rmFetchUsers(${pg.prev_page}, true)">
+                        <i class="bi bi-chevron-right"></i> قبلی
+                    </button>
+                    ${btns}
+                    <button type="button" class="rm-page-btn" ${pg.has_next ? '' : 'disabled'} onclick="rmFetchUsers(${pg.next_page}, true)">
+                        بعدی <i class="bi bi-chevron-left"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+    renderUsersPagination(initialPagination);
+
+    function renderRows(users, isWinners) {
+        if (!users.length) {
+            tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-white-50">${
+                isWinners ? 'برنده‌ای با این فیلتر یافت نشد.' : 'کاربری با این فیلتر پیدا نشد.'
+            }</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = users.map(u => {
+            const scoreTier = u.avg_score >= 8 ? 'is-high' : (u.avg_score >= 5 ? 'is-mid' : 'is-low');
+            const scoreHtml = u.avg_score > 0
+                ? `<span class="wa-score ${scoreTier}"><i class="bi bi-star-fill"></i> ${u.avg_score}/10</span>`
+                : '<span class="text-white-50 small">—</span>';
+
+            let lotteryHtml = '<span class="wa-review-pill is-new">بدون روایت</span>';
+            if (u.is_winner) {
+                const codeLink = u.winner_tracking_code && u.winner_story_url
+                    ? `<a href="${esc(u.winner_story_url)}" class="wa-code text-decoration-none">${esc(u.winner_tracking_code)}</a>`
+                    : '';
+                lotteryHtml = `<div class="d-flex flex-wrap align-items-center gap-1"><span class="wa-review-pill is-approved"><i class="bi bi-trophy-fill"></i> برنده شده</span>${codeLink}</div>`;
+            } else if (u.stories_count > 0) {
+                lotteryHtml = '<span class="wa-badge">واجد شرایط</span>';
+            }
+
+            const dateStr = (isWinners && u.winner_drawn_at_jalali) ? u.winner_drawn_at_jalali : u.started_at_jalali;
+            const storiesBtn = u.stories_count > 0 && u.stories_url
+                ? `<a href="${esc(u.stories_url)}" class="wa-act-btn is-detail"><i class="bi bi-journal-text"></i> روایت‌ها</a>`
+                : '<span class="text-white-50 small">بدون روایت</span>';
+
+            let winnerActHtml = '';
+            if (u.is_winner && CAN_MANAGE) {
+                if (u.winner_notified) {
+                    winnerActHtml = '<span class="wa-review-pill is-approved"><i class="bi bi-check2-all"></i> تبریک ارسال شد</span>';
+                } else if (u.winner_id) {
+                    const safeName = esc(u.full_name).replace(/'/g, "\\'");
+                    winnerActHtml = `<button type="button" class="wa-act-btn is-detail" onclick="rmUserNotifyWinner('${esc(u.winner_id)}', '${esc(u.chat_id)}', '${safeName}', '${esc(u.winner_tracking_code)}', this)"><i class="bi bi-send-fill"></i> ارسال تبریک</button>`;
+                }
+            }
+
+            return `
+                <tr data-chat-id="${esc(u.chat_id)}">
+                    <td>
+                        <strong class="text-white">${esc(u.full_name)}</strong>
+                        ${u.username ? `<div class="small text-white-50" dir="ltr">@${esc(u.username)}</div>` : ''}
+                    </td>
+                    <td><span dir="ltr">${esc(u.phone)}</span></td>
+                    <td><span class="wa-review-pill ${esc(u.step_badge)}">${esc(u.step_label)}</span></td>
+                    <td>${esc(u.primary_province || '-')}</td>
+                    <td><span class="wa-code">${u.stories_count} روایت</span></td>
+                    <td>${scoreHtml}</td>
+                    <td>${lotteryHtml}</td>
+                    <td class="wa-date">${esc(dateStr)}</td>
+                    <td><div class="d-flex flex-wrap align-items-center gap-1">${storiesBtn}${winnerActHtml}</div></td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    window.rmFetchUsers = async function(page = 1, scrollToTop = false) {
+        const q = searchInput.value.trim();
+        const status = statusSelect.value;
+        const province = provinceSelect.value;
+        const sort = sortSelect.value;
+        const isWinners = status === 'winners';
+
+        const params = new URLSearchParams({ ajax: '1', q, status, province, sort, page: String(page) });
+        if (isWinners) params.set('winners', '1');
+
+        const browserParams = new URLSearchParams();
+        if (isWinners) browserParams.set('winners', '1');
+        if (q) browserParams.set('q', q);
+        if (status && status !== 'all' && status !== 'winners') browserParams.set('status', status);
+        if (province && province !== 'all') browserParams.set('province', province);
+        if (sort && sort !== 'stories_desc') browserParams.set('sort', sort);
+        if (page > 1) browserParams.set('page', String(page));
+        const newUrl = browserParams.toString() ? `${USERS_URL}?${browserParams.toString()}` : USERS_URL;
+        window.history.replaceState({}, '', newUrl);
+
+        loadingEl.style.display = 'inline-block';
+        tbody.style.opacity = '0.5';
+        try {
+            const resp = await fetch(`${USERS_URL}?${params.toString()}`);
+            const data = await resp.json();
+            if (!data.ok) throw new Error(data.error || 'خطا در دریافت لیست');
+            updateHeaderMode(data.winners_only, data.winners_count);
+            countEl.textContent = data.total;
+            renderRows(data.users, data.winners_only);
+            if (data.pagination) renderUsersPagination(data.pagination);
+            if (scrollToTop) {
+                const anchor = document.getElementById('rmUsersFilterBar');
+                if (anchor) anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            loadingEl.style.display = 'none';
+            tbody.style.opacity = '1';
+        }
+    };
+
+    let debounceTimer = null;
+    searchInput.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => rmFetchUsers(1), 260);
+    });
+    [statusSelect, provinceSelect, sortSelect].forEach(el => {
+        el.addEventListener('change', () => rmFetchUsers(1));
+    });
+
+    toggleWinnersBtn.addEventListener('click', () => {
+        const currentlyWinners = root.dataset.winnersOnly === '1';
+        if (currentlyWinners) {
+            statusSelect.value = 'all';
+            if (sortSelect.value === 'winner_newest') sortSelect.value = 'stories_desc';
+        } else {
+            statusSelect.value = 'winners';
+            sortSelect.value = 'winner_newest';
+        }
+        rmFetchUsers(1);
+    });
+
+    resetBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        statusSelect.value = 'all';
+        provinceSelect.value = 'all';
+        sortSelect.value = 'stories_desc';
+        rmFetchUsers(1);
+    });
+
+    window.rmUserNotifyWinner = async function(winnerId, chatId, fullName, trackingCode, btn) {
+        if (!confirm(`آیا پیام تبریک برنده شدن در قرعه‌کشی برای «${fullName}» در ربات بله ارسال شود؟`)) return;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="bi bi-hourglass-split"></i> ارسال...';
+        try {
+            const resp = await fetch(NOTIFY_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+                body: JSON.stringify({ winner_id: winnerId, chat_id: chatId, full_name: fullName, tracking_code: trackingCode })
+            });
+            const data = await resp.json();
+            if (!data.ok) throw new Error(data.error || 'خطا در ارسال پیام');
+            btn.outerHTML = '<span class="wa-review-pill is-approved"><i class="bi bi-check2-all"></i> تبریک ارسال شد</span>';
+        } catch (err) {
+            alert(err.message);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-send-fill"></i> ارسال تبریک';
+        }
+    };
+});
+</script>
+{% endblock %}

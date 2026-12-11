@@ -1,9 +1,13 @@
-"""پنل ادمین سیستم توکنی وین فوروارد — ویرایش مستقیم موجودی توکن هر کاربر + نرخ‌ها + تراکنش‌ها."""
+"""پنل ادمین سیستم توکنی، کدهای معرف ۵ رقمی و تسهیم درآمد وین فوروارد."""
 
 from django.contrib import admin
 from django.db import transaction
 
 from .models import (
+    ForwardAffiliateCommission,
+    ForwardCoupon,
+    ForwardReferralCode,
+    ForwardReferralRedemption,
     ForwardSubscriptionAccount,
     ForwardSubscriptionOrder,
     ForwardSubscriptionPlan,
@@ -23,13 +27,39 @@ class ForwardSubscriptionPlanAdmin(admin.ModelAdmin):
     ordering = ("position", "tokens_amount")
 
 
+@admin.register(ForwardReferralCode)
+class ForwardReferralCodeAdmin(admin.ModelAdmin):
+    """مدیریت کدهای معرف ۵ رقمی وین فوروارد (تولید خودکار؛ ویرایش کد فقط توسط سوپریوزر)."""
+
+    list_display = ("id", "code", "owner", "role", "parent_partner", "is_active", "created_at")
+    list_filter = ("role", "is_active")
+    search_fields = ("code", "owner__phone_number", "owner__nickname", "parent_partner__phone_number")
+    autocomplete_fields = ("owner", "parent_partner")
+    readonly_fields = ("created_at",)
+
+    def get_readonly_fields(self, request, obj=None):
+        ro = list(super().get_readonly_fields(request, obj))
+        if obj is not None and not request.user.is_superuser:
+            ro.append("code")
+        return tuple(ro)
+
+
 @admin.register(ForwardSubscriptionAccount)
 class ForwardSubscriptionAccountAdmin(admin.ModelAdmin):
     """مدیریت کیف توکن کاربران — امکان افزایش یا کاهش مستقیم توکن هر کاربر با ثبت خودکار سند."""
 
-    list_display = ("id", "user", "token_balance", "total_tokens_earned", "total_tokens_spent", "trial_used_at", "first_paid_at")
+    list_display = (
+        "id",
+        "user",
+        "token_balance",
+        "total_tokens_earned",
+        "total_tokens_spent",
+        "acquired_by_partner",
+        "acquired_by_marketer",
+        "first_paid_at",
+    )
     search_fields = ("user__phone_number", "user__nickname", "user__username")
-    autocomplete_fields = ("user",)
+    autocomplete_fields = ("user", "acquired_by_partner", "acquired_by_marketer", "acquired_via_referral")
     readonly_fields = ("created_at",)
     actions = ("action_add_500_tokens", "action_add_2000_tokens", "action_reset_balance")
 
@@ -108,7 +138,92 @@ class ForwardTokenTransactionAdmin(admin.ModelAdmin):
 class ForwardSubscriptionOrderAdmin(admin.ModelAdmin):
     """مدیریت سفارش‌های خرید بسته‌های توکن."""
 
-    list_display = ("id", "user", "plan", "tokens_amount", "total_amount", "status", "paid_at", "created_at")
+    list_display = (
+        "id",
+        "user",
+        "plan",
+        "tokens_amount",
+        "buyer_gift_tokens",
+        "referral",
+        "total_amount",
+        "status",
+        "paid_at",
+        "created_at",
+    )
     list_filter = ("status", "plan")
-    search_fields = ("user__phone_number", "user__nickname")
+    search_fields = ("user__phone_number", "user__nickname", "referral__code")
     readonly_fields = ("created_at", "paid_at")
+
+
+@admin.register(ForwardReferralRedemption)
+class ForwardReferralRedemptionAdmin(admin.ModelAdmin):
+    """دفتر استفاده‌های موفق از کد معرف وین فوروارد (فقط خواندنی)."""
+
+    list_display = ("id", "buyer", "referral", "order", "buyer_tokens", "owner_tokens", "created_at")
+    search_fields = ("buyer__phone_number", "referral__code", "referral__owner__phone_number")
+    readonly_fields = ("buyer", "referral", "order", "buyer_tokens", "owner_tokens", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ForwardAffiliateCommission)
+class ForwardAffiliateCommissionAdmin(admin.ModelAdmin):
+    """دفترکل تسهیم درآمد ۵ حالته وین فوروارد (فقط خواندنی برای شفافیت مالی)."""
+
+    list_display = (
+        "id",
+        "order",
+        "scenario",
+        "net_amount",
+        "server_maintenance",
+        "net_profit",
+        "ceo_amount",
+        "developer_amount",
+        "partner_user",
+        "partner_amount",
+        "marketer_user",
+        "marketer_amount",
+        "paid_out",
+        "created_at",
+    )
+    list_filter = ("scenario", "paid_out", "created_at")
+    search_fields = (
+        "order__user__phone_number",
+        "partner_user__phone_number",
+        "marketer_user__phone_number",
+    )
+    readonly_fields = (
+        "order",
+        "invoice_id",
+        "scenario",
+        "net_amount",
+        "server_maintenance",
+        "net_profit",
+        "ceo_amount",
+        "developer_amount",
+        "partner_user",
+        "partner_amount",
+        "marketer_user",
+        "marketer_amount",
+        "paid_out",
+        "created_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ForwardCoupon)
+class ForwardCouponAdmin(admin.ModelAdmin):
+    """زیرساخت کد تخفیف وین فوروارد (آماده برای فعال‌سازی آینده)."""
+
+    list_display = ("id", "code", "discount_type", "value", "used_count", "max_uses", "is_active", "expires_at")
+    list_filter = ("discount_type", "is_active")
+    search_fields = ("code",)

@@ -355,10 +355,13 @@ class ReportListView(PublishManagerRequiredMixin, RegionalFilterMixin, ListView)
 # ============================================================
 class UserListView(BaseSupportMixin, RegionalFilterMixin, ListView):
     """
-    لیست تمام کاربران
-
-    دسترسی: همه نقش‌ها
-    فیلتر Regional: کاربر استان خودش
+    لیست پویا و هوشمند کاربران وینجاب بر اساس نقش مدیر و لاین مبدا (?line=):
+    - وین ادز (?line=ads):
+        * مدیرعامل/توسعه‌دهنده: همه کاربران فعال وین ادز در هر ۶ پلتفرم با تفکیک تبلیغ‌دهنده، ناشر و هر دو
+        * مدیر انسان‌رسانه: فقط کاربران دارای کمپین یا پیج اینستاگرامی
+        * مدیر نشر: کاربران ۵ پیام‌رسان غیر اینستاگرام
+    - دفتر مرکزی (?line=hq): همه کاربران سایت با وضعیت فعال‌سازی وین دایرکت، وین فوروارد و وین ادز
+    - شرکای تجاری وین دایرکت / وین فوروارد: همه کاربران سایت با وضعیت فعال‌سازی سرویس مربوطه
     """
     model = User
     template_name = 'support/users/user_list.html'
@@ -367,37 +370,103 @@ class UserListView(BaseSupportMixin, RegionalFilterMixin, ListView):
 
     province_field_path = 'province'
 
+    def _resolve_line(self) -> str:
+        req_line = (self.request.GET.get('line') or '').strip()
+        if req_line in ('hq', 'windirect', 'forward', 'ads'):
+            return req_line
+        user = self.request.user
+        if not user.is_top_manager:
+            if user.is_windirect_partner and not user.is_winforward_partner:
+                return 'windirect'
+            if user.is_winforward_partner and not user.is_windirect_partner:
+                return 'forward'
+        return 'hq'
+
+    def _base_user_queryset(self):
+        user = self.request.user
+        active_line = self._resolve_line()
+        if active_line == 'ads':
+            if user.is_top_manager:
+                qs = User.objects.filter(
+                    Q(advertiser_profile__isnull=False) | Q(influencer_profile__isnull=False)
+                )
+            else:
+                qs = scope_support_queryset(user, User.objects.all())
+        elif user.is_top_manager or user.is_windirect_partner or user.is_winforward_partner or user.is_human_media_manager:
+            qs = User.objects.all()
+        else:
+            qs = scope_support_queryset(user, User.objects.all())
+
+        if user.is_regional_manager and user.province_id:
+            qs = qs.filter(province=user.province)
+        return qs
+
     def get_queryset(self):
-        queryset = scope_support_queryset(self.request.user, User.objects.all()).select_related('province', 'wallet').annotate(
-            advertiser_count=Count('advertiser_profile', distinct=True),
-            influencer_count=Count('influencer_profile', distinct=True),
-            team_member_count=Count('team_member', distinct=True),
-            ticket_count=Count('tickets', filter=Q(tickets__in=scope_support_queryset(self.request.user, Ticket.objects.all())), distinct=True),
-            campaign_count=Count('advertiser_profile__campaigns', filter=Q(advertiser_profile__campaigns__in=scope_support_queryset(self.request.user, Campaign.objects.all())), distinct=True),
+        from django.utils import timezone as _tz
+
+        now = _tz.now()
+        queryset = (
+            self._base_user_queryset()
+            .select_related('province', 'wallet', 'forward_subscription_account', 'advertiser_profile', 'influencer_profile')
+            .annotate(
+                wd_pages_count=Count(
+                    'windirect_connections',
+                    filter=Q(windirect_connections__status='connected'),
+                    distinct=True,
+                ),
+                wd_active_subs_count=Count(
+                    'windirect_subscription__periods',
+                    filter=Q(windirect_subscription__periods__ends_at__gte=now),
+                    distinct=True,
+                ),
+                wf_channels_count=Count(
+                    'broadcast_channels',
+                    filter=Q(broadcast_channels__is_active=True),
+                    distinct=True,
+                ),
+                wf_paid_orders_count=Count(
+                    'forward_subscription_orders',
+                    filter=Q(forward_subscription_orders__status='paid'),
+                    distinct=True,
+                ),
+                wa_campaigns_count=Count('advertiser_profile__campaigns', distinct=True),
+                wa_channels_count=Count('influencer_profile__channels', distinct=True),
+            )
         )
 
-        # ========== فیلتر Regional ==========
-        user = self.request.user
-        if user.is_regional_manager and user.province_id:
-            queryset = queryset.filter(province=user.province)
-
-        # ========== فیلتر نقش ==========
-        role = self.request.GET.get('role')
-        if role == 'advertiser':
-            queryset = queryset.filter(advertiser_profile__isnull=False)
-        elif role == 'influencer':
-            queryset = queryset.filter(influencer_profile__isnull=False)
-        elif role == 'team_member':
-            queryset = queryset.filter(team_member__isnull=False)
-        elif role == 'none':
+        # فیلتر سرویس پویا (وین دایرکت / وین فوروارد / وین ادز)
+        service_f = (self.request.GET.get('service') or '').strip()
+        if service_f == 'wd_active':
+            queryset = queryset.filter(Q(wd_pages_count__gt=0) | Q(wd_active_subs_count__gt=0))
+        elif service_f == 'wd_inactive':
+            queryset = queryset.filter(wd_pages_count=0, wd_active_subs_count=0)
+        elif service_f == 'wf_active':
             queryset = queryset.filter(
-                advertiser_profile__isnull=True,
-                influencer_profile__isnull=True,
-                team_member__isnull=True
+                Q(wf_channels_count__gt=0)
+                | Q(forward_subscription_account__token_balance__gt=0)
+                | Q(wf_paid_orders_count__gt=0)
             )
+        elif service_f == 'wf_inactive':
+            queryset = queryset.filter(
+                wf_channels_count=0,
+                wf_paid_orders_count=0,
+            ).filter(
+                Q(forward_subscription_account__isnull=True)
+                | Q(forward_subscription_account__token_balance=0)
+            )
+        elif service_f == 'wa_active':
+            queryset = queryset.filter(
+                Q(advertiser_profile__isnull=False) | Q(influencer_profile__isnull=False)
+            )
+        elif service_f == 'wa_advertiser':
+            queryset = queryset.filter(advertiser_profile__isnull=False, influencer_profile__isnull=True)
+        elif service_f == 'wa_influencer':
+            queryset = queryset.filter(influencer_profile__isnull=False, advertiser_profile__isnull=True)
+        elif service_f == 'wa_both':
+            queryset = queryset.filter(advertiser_profile__isnull=False, influencer_profile__isnull=False)
 
-        # ========== جستجو ==========
-        search = self.request.GET.get('q')
+        # جستجو
+        search = (self.request.GET.get('q') or '').strip()
         if search:
             queryset = queryset.filter(
                 Q(phone_number__icontains=search) |
@@ -409,26 +478,70 @@ class UserListView(BaseSupportMixin, RegionalFilterMixin, ListView):
         return queryset.order_by('-date_joined')
 
     def get_context_data(self, **kwargs):
+        from django.utils import timezone as _tz
+
         context = super().get_context_data(**kwargs)
-        user = self.request.user
-        is_regional = user.is_regional_manager and user.province_id
+        now = _tz.now()
+        active_line = self._resolve_line()
+        base_qs = self._base_user_queryset()
+        total_users = base_qs.count()
 
-        # آمار پایه
-        user_qs = scope_support_queryset(self.request.user, User.objects.all())
-        adv_qs = scope_support_queryset(self.request.user, AdvertiserProfile.objects.all())
-        inf_qs = scope_support_queryset(self.request.user, InfluencerProfile.objects.all())
+        wd_connected_users = base_qs.filter(windirect_connections__status='connected').distinct().count()
+        wd_active_sub_users = base_qs.filter(windirect_subscription__periods__ends_at__gte=now).distinct().count()
+        wd_active_total = base_qs.filter(
+            Q(windirect_connections__status='connected')
+            | Q(windirect_subscription__periods__ends_at__gte=now)
+        ).distinct().count()
 
-        if is_regional:
-            user_qs = user_qs.filter(province=user.province)
-            adv_qs = adv_qs.filter(user__province=user.province)
-            inf_qs = inf_qs.filter(user__province=user.province)
+        wf_channels_users = base_qs.filter(broadcast_channels__is_active=True).distinct().count()
+        wf_token_users = base_qs.filter(
+            Q(forward_subscription_account__token_balance__gt=0)
+            | Q(forward_subscription_orders__status='paid')
+        ).distinct().count()
+        wf_active_total = base_qs.filter(
+            Q(broadcast_channels__is_active=True)
+            | Q(forward_subscription_account__token_balance__gt=0)
+            | Q(forward_subscription_orders__status='paid')
+        ).distinct().count()
 
-        context['total_users'] = user_qs.count()
-        context['advertisers_count'] = adv_qs.count()
-        context['influencers_count'] = inf_qs.count()
-        context['team_members_count'] = scope_support_queryset(self.request.user, ContentTeamMember.objects.all()).count()
-        context['current_role'] = self.request.GET.get('role', '')
-        context['current_search'] = self.request.GET.get('q', '')
+        wa_adv_only_users = base_qs.filter(advertiser_profile__isnull=False, influencer_profile__isnull=True).count()
+        wa_inf_only_users = base_qs.filter(influencer_profile__isnull=False, advertiser_profile__isnull=True).count()
+        wa_both_users = base_qs.filter(advertiser_profile__isnull=False, influencer_profile__isnull=False).count()
+        wa_active_total = wa_adv_only_users + wa_inf_only_users + wa_both_users
+
+        back_url_map = {
+            'windirect': 'support:windirect_dashboard',
+            'forward': 'support:forward_dashboard',
+            'ads': 'support:ads_dashboard',
+            'hq': 'support:dashboard',
+        }
+        title_map = {
+            'windirect': 'مدیریت کاربران (نمای وین دایرکت)',
+            'forward': 'مدیریت کاربران (نمای وین فوروارد)',
+            'ads': 'کاربران اینستاگرامی وین ادز' if self.request.user.is_human_media_manager else 'کاربران فعال وین ادز (۶ پلتفرم)',
+            'hq': 'مدیریت کل کاربران وینجاب',
+        }
+
+        context.update({
+            'active_line': active_line,
+            'page_title': title_map.get(active_line, 'مدیریت کاربران'),
+            'back_url_name': back_url_map.get(active_line, 'support:dashboard'),
+            'total_users': total_users,
+            'wd_connected_users': wd_connected_users,
+            'wd_active_sub_users': wd_active_sub_users,
+            'wd_active_total': wd_active_total,
+            'wd_inactive_total': max(0, total_users - wd_active_total),
+            'wf_channels_users': wf_channels_users,
+            'wf_token_users': wf_token_users,
+            'wf_active_total': wf_active_total,
+            'wf_inactive_total': max(0, total_users - wf_active_total),
+            'wa_adv_only_users': wa_adv_only_users,
+            'wa_inf_only_users': wa_inf_only_users,
+            'wa_both_users': wa_both_users,
+            'wa_active_total': wa_active_total,
+            'current_service': (self.request.GET.get('service') or '').strip(),
+            'current_search': (self.request.GET.get('q') or '').strip(),
+        })
         return context
 
 

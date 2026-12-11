@@ -1,0 +1,60 @@
+{% comment %}
+سپر ایمنی متا وین دایرکت:
+۱) نمایش بنر هشدار فوری در صورت ثبت خطای جدی متا (Action Block / Spam / Token / Permission) برای هر پیج
+۲) کارت جمع‌وجور راهنمای ایمنی پیج و قوانین متا با لینک به مقاله بلاگ
+{% endcomment %}
+
+{% if page_meta_alerts %}
+<div class="wd-meta-alerts-stack mb-3 wd-reveal">
+    {% for alert in page_meta_alerts %}
+    <div class="wd-meta-alert-card {% if alert.severity == 'danger' %}is-danger{% else %}is-warning{% endif %}" role="alert">
+        <div class="wd-meta-alert-main">
+            <span class="wd-meta-alert-ico">
+                <i class="bi {% if alert.severity == 'danger' %}bi-shield-exclamation{% else %}bi-exclamation-triangle-fill{% endif %}"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <strong class="text-white">{{ alert.title }}</strong>
+                    <span class="wd-meta-alert-page" dir="ltr">@{{ alert.username }}</span>
+                    {% if alert.count > 1 %}
+                    <span class="wd-meta-alert-count">{{ alert.count }} بار ثبت شده</span>
+                    {% endif %}
+                </div>
+                <p class="small mb-2 text-light opacity-75">{{ alert.message }}</p>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a href="{{ safety_guide_url }}" target="_blank" rel="noopener" class="wd-btn wd-btn-glass btn-sm py-1 px-3">
+                        <i class="bi bi-journal-text text-warning"></i> راهنمای رفع مشکل و قوانین متا
+                    </a>
+                    <form method="post" action="{% url 'direct:dismiss_meta_alert' alert.connection_id %}" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="wd-btn wd-btn-ghost btn-sm py-1 px-2 small">
+                            <i class="bi bi-check2"></i> بررسی کردم، ببند
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if show_safety_strip %}
+<div class="wd-safety-strip mb-4 wd-reveal">
+    <div class="wd-safety-strip-main">
+        <span class="wd-safety-strip-ico"><i class="bi bi-shield-check"></i></span>
+        <div class="min-w-0">
+            <div class="fw-bold text-white small mb-1">سپر ایمنی پیج و قوانین رسمی متا در دایرکت هوشمند</div>
+            <div class="wd-safety-pills">
+                <span><i class="bi bi-globe2 text-info"></i> ورود با IP ثابت و VPN تمیز</span>
+                <span><i class="bi bi-key-fill text-warning"></i> روشن بودن ورود دو مرحله‌ای (2FA)</span>
+                <span><i class="bi bi-layers-half text-success"></i> عدم اتصال هم‌زمان دو ربات روی یک پیج</span>
+            </div>
+        </div>
+    </div>
+    <a href="{{ safety_guide_url }}" target="_blank" rel="noopener" class="wd-btn wd-btn-glass btn-sm flex-shrink-0">
+        <i class="bi bi-book-half text-warning"></i> مطالعه راهنمای جلوگیری از بن شدن پیج
+    </a>
+</div>
+{% endif %}

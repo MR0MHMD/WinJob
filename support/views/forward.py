@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.generic import TemplateView
 
+from accounts.models import CustomUser
 from core.models import Platform
 from payment.models import CommissionSplit, Invoice
 from product.forward.broadcast.models import (
@@ -25,6 +26,9 @@ from product.forward.broadcast.models import (
 )
 from product.forward.messengers.models import BotUser
 from product.forward.subscriptions.models import (
+    ForwardAffiliateCommission,
+    ForwardCoupon,
+    ForwardReferralCode,
     ForwardSubscriptionAccount,
     ForwardSubscriptionOrder,
     ForwardSubscriptionPlan,
@@ -332,7 +336,44 @@ class ForwardTokenLedgerView(ForwardMonitoringMixin, TemplateView):
 
 
 # ==============================================================================
-# 6. داشبورد جامع مالی وین فوروارد + جزئیات سفارش (فقط CEO/Developer!)
+# 6. شبکه بازاریابی و افیلیت وین فوروارد (/support/forward/affiliates/)
+#    - CEO/Dev: کل شبکه شرکا و بازاریابان
+#    - شریک تجاری (is_winforward_partner): اکیداً فقط خودش و بازاریابان زیرمجموعه خودش!
+# ==============================================================================
+class ForwardAffiliatesView(ForwardMonitoringMixin, TemplateView):
+    template_name = "support/forward/affiliates.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+        is_top = bool(user.is_top_manager)
+
+        codes_qs = ForwardReferralCode.objects.select_related("owner", "parent_partner").order_by("-pk")
+        comm_qs = ForwardAffiliateCommission.objects.select_related(
+            "order__user", "order__plan", "partner_user", "marketer_user"
+        ).order_by("-pk")
+
+        if not is_top:
+            codes_qs = codes_qs.filter(Q(owner=user) | Q(parent_partner=user))
+            comm_qs = comm_qs.filter(partner_user=user)
+
+        partner_sum = int(comm_qs.aggregate(s=Sum("partner_amount"))["s"] or 0)
+        marketer_sum = int(comm_qs.aggregate(s=Sum("marketer_amount"))["s"] or 0)
+
+        context.update({
+            "is_top_manager": is_top,
+            "referral_codes": list(codes_qs[:100]),
+            "commissions": list(comm_qs[:100]),
+            "codes_count": codes_qs.count(),
+            "commissions_count": comm_qs.count(),
+            "partner_sum": partner_sum,
+            "marketer_sum": marketer_sum,
+        })
+        return context
+
+
+# ==============================================================================
+# 7. داشبورد جامع مالی و تسهیم درآمد وین فوروارد (فقط CEO/Developer!)
 # ==============================================================================
 class ForwardFinanceDashboardView(LineFinanceMixin, TemplateView):
     template_name = "support/forward/finance.html"
@@ -344,7 +385,7 @@ class ForwardFinanceDashboardView(LineFinanceMixin, TemplateView):
         cur_ym = (j_today.year, j_today.month)
 
         paid_orders = list(
-            ForwardSubscriptionOrder.objects.select_related("user", "plan")
+            ForwardSubscriptionOrder.objects.select_related("user", "plan", "referral")
             .filter(status=ForwardSubscriptionOrder.Status.PAID)
             .order_by("created_at")
         )
@@ -359,6 +400,7 @@ class ForwardFinanceDashboardView(LineFinanceMixin, TemplateView):
         total_gross_all = 0
         total_gross_month = 0
         total_tokens_sold = 0
+        total_bonus_tokens = 0
         plan_breakdown = defaultdict(lambda: {"name": "", "count": 0, "total": 0})
 
         cutoff_24h = now_g - timedelta(hours=24)
@@ -370,13 +412,14 @@ class ForwardFinanceDashboardView(LineFinanceMixin, TemplateView):
             amt = int(o.total_amount or 0)
             total_gross_all += amt
             total_tokens_sold += int(o.tokens_amount or 0)
+            total_bonus_tokens += int(o.buyer_gift_tokens or 0) + int(o.referrer_gift_tokens or 0)
             pname = o.plan.name if o.plan_id else "سفارشی"
             plan_breakdown[pname]["name"] = pname
             plan_breakdown[pname]["count"] += 1
             plan_breakdown[pname]["total"] += amt
 
-            gdt = _to_gregorian_dt(o.created_at)
-            jdt = _to_jalali_dt(o.created_at)
+            gdt = _to_gregorian_dt(o.paid_at or o.created_at)
+            jdt = _to_jalali_dt(o.paid_at or o.created_at)
             if not gdt or not jdt:
                 continue
             if (jdt.year, jdt.month) == cur_ym:
@@ -405,23 +448,92 @@ class ForwardFinanceDashboardView(LineFinanceMixin, TemplateView):
             "all": _pack(buckets_all, lambda k: f"{JALALI_MONTHS[k[1]]} {k[0]}"),
         }
 
-        # تسهیم درآمد وین فوروارد از CommissionSplit روی فاکتورهای WINFORWARD
-        splits = list(
-            CommissionSplit.objects.select_related("invoice__user")
-            .filter(invoice__type=Invoice.Type.WINFORWARD)
-            .order_by("-created_at")
+        # تسهیم درآمد کامل از ForwardAffiliateCommission (۵ کارت + روند ۶ ماهه + درآمد فردبه‌فرد)
+        comms = list(
+            ForwardAffiliateCommission.objects.select_related(
+                "order__user", "order__plan", "partner_user", "marketer_user"
+            ).order_by("-pk")
         )
-        split_totals = {"ceo": 0, "dev": 0, "maint": 0, "other": 0}
-        for sp in splits:
-            split_totals["ceo"] += int(sp.ceo_amount or 0)
-            split_totals["dev"] += int(sp.developer_amount or 0)
-            split_totals["maint"] += int(sp.site_maintenance_amount or 0)
-            split_totals["other"] += int(
-                (sp.publish_manager_amount or 0)
-                + (sp.content_manager_amount or 0)
-                + (sp.regional_manager_amount or 0)
-            )
 
+        split_all = {"ceo": 0, "dev": 0, "partner": 0, "marketer": 0, "maint": 0, "net_profit": 0}
+        split_month = {"ceo": 0, "dev": 0, "partner": 0, "marketer": 0, "maint": 0}
+        split_monthly_trend = defaultdict(lambda: {"ceo": 0, "dev": 0, "partner": 0, "marketer": 0, "maint": 0})
+        person_ledger = {}
+
+        def _add_person(key, name, phone, role_label, amount, is_cur_month):
+            if amount <= 0:
+                return
+            if key not in person_ledger:
+                person_ledger[key] = {
+                    "name": name,
+                    "phone": phone,
+                    "role": role_label,
+                    "orders": 0,
+                    "month_amount": 0,
+                    "total_amount": 0,
+                }
+            person_ledger[key]["orders"] += 1
+            person_ledger[key]["total_amount"] += amount
+            if is_cur_month:
+                person_ledger[key]["month_amount"] += amount
+
+        ceo_user = CustomUser.objects.filter(role=CustomUser.Role.CEO).first()
+        dev_user = CustomUser.objects.filter(role=CustomUser.Role.DEVELOPER).first()
+        ceo_name = (ceo_user.nickname or ceo_user.phone_number) if ceo_user else "مدیرعامل وینجاب"
+        ceo_phone = ceo_user.phone_number if ceo_user else "—"
+        dev_name = (dev_user.nickname or dev_user.phone_number) if dev_user else "توسعه‌دهنده ارشد"
+        dev_phone = dev_user.phone_number if dev_user else "—"
+
+        for c in comms:
+            jdt = _to_jalali_dt(c.created_at)
+            is_mo = bool(jdt and (jdt.year, jdt.month) == cur_ym)
+
+            split_all["ceo"] += int(c.ceo_amount or 0)
+            split_all["dev"] += int(c.developer_amount or 0)
+            split_all["partner"] += int(c.partner_amount or 0)
+            split_all["marketer"] += int(c.marketer_amount or 0)
+            split_all["maint"] += int(c.server_maintenance or 0)
+            split_all["net_profit"] += int(c.net_profit or 0)
+
+            if is_mo:
+                split_month["ceo"] += int(c.ceo_amount or 0)
+                split_month["dev"] += int(c.developer_amount or 0)
+                split_month["partner"] += int(c.partner_amount or 0)
+                split_month["marketer"] += int(c.marketer_amount or 0)
+                split_month["maint"] += int(c.server_maintenance or 0)
+
+            if jdt:
+                ym = (jdt.year, jdt.month)
+                split_monthly_trend[ym]["ceo"] += int(c.ceo_amount or 0)
+                split_monthly_trend[ym]["dev"] += int(c.developer_amount or 0)
+                split_monthly_trend[ym]["partner"] += int(c.partner_amount or 0)
+                split_monthly_trend[ym]["marketer"] += int(c.marketer_amount or 0)
+                split_monthly_trend[ym]["maint"] += int(c.server_maintenance or 0)
+
+            _add_person("role_ceo", ceo_name, ceo_phone, "مدیرعامل", int(c.ceo_amount or 0), is_mo)
+            _add_person("role_dev", dev_name, dev_phone, "توسعه‌دهنده", int(c.developer_amount or 0), is_mo)
+
+            if c.partner_user_id and c.partner_amount:
+                pu = c.partner_user
+                _add_person(f"partner_{pu.pk}", pu.nickname or pu.phone_number, pu.phone_number, "شریک تجاری", int(c.partner_amount), is_mo)
+            if c.marketer_user_id and c.marketer_amount:
+                mu = c.marketer_user
+                _add_person(f"marketer_{mu.pk}", mu.nickname or mu.phone_number, mu.phone_number, "بازاریاب", int(c.marketer_amount), is_mo)
+
+        trend_keys = sorted(
+            k for k, v in split_monthly_trend.items()
+            if (v["ceo"] + v["dev"] + v["partner"] + v["marketer"] + v["maint"]) > 0
+        )[-6:]
+        split_trend_labels = [f"{JALALI_MONTHS[k[1]]} {str(k[0])[-2:]}" for k in trend_keys]
+        split_trend_datasets = [
+            {"label": "مدیرعامل", "data": [split_monthly_trend[k]["ceo"] for k in trend_keys], "backgroundColor": "#fd5631", "borderRadius": 5},
+            {"label": "توسعه‌دهنده", "data": [split_monthly_trend[k]["dev"] for k in trend_keys], "backgroundColor": "#7c5cff", "borderRadius": 5},
+            {"label": "شرکای تجاری", "data": [split_monthly_trend[k]["partner"] for k in trend_keys], "backgroundColor": "#38bdf8", "borderRadius": 5},
+            {"label": "بازاریابان", "data": [split_monthly_trend[k]["marketer"] for k in trend_keys], "backgroundColor": "#10d396", "borderRadius": 5},
+            {"label": "نگهداری سیستم (۱۰٪)", "data": [split_monthly_trend[k]["maint"] for k in trend_keys], "backgroundColor": "#fdbc31", "borderRadius": 5},
+        ]
+
+        person_earnings = sorted(person_ledger.values(), key=lambda x: x["total_amount"], reverse=True)
         orders_count = len(paid_orders)
         aov = int(total_gross_all / orders_count) if orders_count else 0
 
@@ -430,12 +542,18 @@ class ForwardFinanceDashboardView(LineFinanceMixin, TemplateView):
             "total_gross_all": total_gross_all,
             "total_gross_month": total_gross_month,
             "total_tokens_sold": total_tokens_sold,
+            "total_bonus_tokens": total_bonus_tokens,
             "orders_count": orders_count,
             "aov": aov,
             "plan_breakdown": sorted(plan_breakdown.values(), key=lambda x: x["total"], reverse=True),
-            "split_totals": split_totals,
+            "split_all": split_all,
+            "split_month": split_month,
+            "person_earnings": person_earnings,
+            "commissions_ledger": comms[:60],
             "paid_orders": list(reversed(paid_orders[-60:])),
             "sales_ranges_json": json.dumps(sales_ranges, ensure_ascii=False),
+            "split_trend_labels_json": json.dumps(split_trend_labels, ensure_ascii=False),
+            "split_trend_datasets_json": json.dumps(split_trend_datasets, ensure_ascii=False),
         })
         return context
 

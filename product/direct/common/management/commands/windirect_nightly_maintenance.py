@@ -47,12 +47,37 @@ class Command(BaseCommand):
             action="store_true",
             help="رد شدن از مرحله پاک‌سازی فایل‌های یتیم.",
         )
+        parser.add_argument(
+            "--quiet-if-empty",
+            action="store_true",
+            help="در حالت کرون دوره‌ای روزانه، اگر پیج منقضی‌شده‌ای نباشد هیچ لاگی چاپ نمی‌کند.",
+        )
 
     def handle(self, *args, **options):
         dry_run = options["dry_run"]
         minutes = options["minutes"]
         stamp = timezone.localtime(timezone.now()).strftime("%Y-%m-%d %H:%M:%S")
         mode_tag = " [DRY-RUN]" if dry_run else ""
+
+        quiet_reclaim_only = (
+            options.get("quiet_if_empty")
+            and not options["skip_expired_pages"]
+            and options["skip_page_limit"]
+            and options["skip_files"]
+        )
+
+        if quiet_reclaim_only:
+            exp_res = disconnect_expired_subscription_connections(dry_run=dry_run)
+            if not exp_res.get("expired_pages"):
+                return
+            self.stdout.write(
+                f"[WinDirect Reclaim{mode_tag} | {stamp}] "
+                f"منقضی‌شده: {exp_res['expired_pages']} | "
+                f"قطع‌شده: {exp_res['disconnected']} | "
+                f"خطای سرور ابری: {exp_res['failed_remote']} | "
+                f"پیج‌ها: {', '.join('@' + u for u in exp_res['usernames'])}"
+            )
+            return
 
         self.stdout.write(f"================ WinDirect Nightly Maintenance{mode_tag} | {stamp} ================")
 
@@ -92,6 +117,28 @@ class Command(BaseCommand):
                         f"سقف جدید: {limit_res['new_limit']} | "
                         f"صرفه‌جویی روزانه: {saved:,} تومان"
                     )
+                    # محافظت در برابر غیرفعال‌سازی خودکار پیج‌های فعال توسط BoxAPI هنگام کاهش سقف پیج
+                    if not dry_run and int(limit_res.get("decreased") or 0) > 0:
+                        from product.direct.connections.models import InstagramConnection
+
+                        active_conns = list(
+                            InstagramConnection.objects.filter(status=InstagramConnection.Status.CONNECTED)
+                            .exclude(instagram_user_id__isnull=True)
+                            .exclude(instagram_user_id="")
+                        )
+                        reactivated = 0
+                        reactivate_failed = 0
+                        for conn in active_conns:
+                            if conn.instagram_user_id.startswith("sim_"):
+                                continue
+                            if boxapi.set_account_active(conn.instagram_user_id, True):
+                                reactivated += 1
+                            else:
+                                reactivate_failed += 1
+                        self.stdout.write(
+                            f"     [تضمین فعال‌ماندن پیج‌ها] فعال‌سازی مجدد در BoxAPI: {reactivated} پیج"
+                            + (f" | ناموفق: {reactivate_failed}" if reactivate_failed else "")
+                        )
 
         # مرحله ۳: تبدیل فایل‌های در انتظار (>30 دقیقه) به یتیم و حذف از BoxAPI و دیتابیس
         if not options["skip_files"]:

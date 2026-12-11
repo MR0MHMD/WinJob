@@ -407,18 +407,27 @@ class UserDetailView(BaseSupportMixin, RegionalFilterMixin, DetailView):
     province_field_path = 'province'
 
     def get_queryset(self):
-        qs = super().get_queryset().select_related(
-            'province', 'wallet'
-        ).prefetch_related(
-            Prefetch('transactions', queryset=scope_support_queryset(self.request.user, Transaction.objects.all()).order_by('-created_at')),
-            Prefetch('tickets', queryset=scope_support_queryset(self.request.user, Ticket.objects.all()).order_by('-created_at')),
-        )
-
-        # ========== فیلتر Regional ==========
         user = self.request.user
+        active_line = (self.request.GET.get('line') or '').strip()
+        if user.is_top_manager or user.is_windirect_partner or user.is_winforward_partner:
+            base_qs = User.objects.all()
+            tx_qs = Transaction.objects.all().order_by('-created_at')
+            tk_qs = Ticket.objects.all().order_by('-created_at')
+        elif user.is_human_media_manager:
+            base_qs = scope_support_queryset(user, User.objects.all()) if active_line == 'ads' else User.objects.all()
+            tx_qs = Transaction.objects.all().order_by('-created_at')
+            tk_qs = Ticket.objects.all().order_by('-created_at')
+        else:
+            base_qs = scope_support_queryset(user, User.objects.all())
+            tx_qs = scope_support_queryset(user, Transaction.objects.all()).order_by('-created_at')
+            tk_qs = scope_support_queryset(user, Ticket.objects.all()).order_by('-created_at')
+
+        qs = base_qs.select_related('province', 'wallet').prefetch_related(
+            Prefetch('transactions', queryset=tx_qs),
+            Prefetch('tickets', queryset=tk_qs),
+        )
         if user.is_regional_manager and user.province_id:
             qs = qs.filter(province=user.province)
-
         return qs
 
     def get_context_data(self, **kwargs):
@@ -456,11 +465,24 @@ class UserDetailView(BaseSupportMixin, RegionalFilterMixin, DetailView):
             context["user_360_forward_tokens"] = 0
             context["user_360_market_orders"] = []
 
-        # کیف پول
-        context['wallet'] = None if self.request.user.has_platform_scope else getattr(user_obj, 'wallet', None)
+        # لاین بازگشت پویا
+        context['active_line'] = (self.request.GET.get('line') or '').strip()
+
+        # کیف پول و تراکنش‌ها (باز برای مدیران، شرکای تجاری و مدیر انسان‌رسانه)
+        req_u = self.request.user
+        unrestricted_fin = bool(
+            req_u.is_top_manager
+            or req_u.is_windirect_partner
+            or req_u.is_winforward_partner
+            or req_u.is_human_media_manager
+        )
+        context['wallet'] = getattr(user_obj, 'wallet', None) if (unrestricted_fin or not req_u.has_platform_scope) else None
 
         # تراکنش‌ها
-        all_transactions = scope_support_queryset(self.request.user, user_obj.transactions.all()).order_by('-created_at')
+        if unrestricted_fin:
+            all_transactions = user_obj.transactions.all().order_by('-created_at')
+        else:
+            all_transactions = scope_support_queryset(req_u, user_obj.transactions.all()).order_by('-created_at')
         context['transactions'] = all_transactions[:5]
         context['transactions_count'] = all_transactions.count()
 

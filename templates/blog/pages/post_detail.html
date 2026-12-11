@@ -1,355 +1,388 @@
 {% extends 'parent/base.html' %}
-{% load static jformat %}
-{% load blog_tags %}
-{% block title %}جزئیات {{ post.title }}{% endblock %}
+{% load static jformat blog_tags %}
+
+{% block title %}{{ post.title }}{% endblock %}
+{% block description %}{{ post.seo_description }}{% endblock %}
+{% block og_title %}{{ post.title }}{% endblock %}
+{% block og_description %}{{ post.seo_description }}{% endblock %}
+{% block og_image %}{% if absolute_image_url %}<meta property="og:image" content="{{ absolute_image_url }}" />{% endif %}{% endblock %}
+
+{% block extra_head %}
+<script type="application/ld+json">{{ schema_json|safe }}</script>
+{% endblock %}
+
 {% block extra_style %}
-    <link rel="stylesheet"
-          media="screen"
-          href="{% static 'finder/vendor/simplebar/dist/simplebar.min.css' %}"/>
-    <link rel="stylesheet"
-          media="screen"
-          href="{% static 'finder/vendor/tiny-slider/dist/tiny-slider.css' %}"/>
-    <link rel="stylesheet"
-          media="screen"
-          href="{% static 'finder/vendor/lightgallery.js/dist/css/lightgallery.min.css' %}"/>
-    <style>
-        .blog-card img {
-            width: 100px;
-            height: 65px;
-            object-fit: cover;
-        }
-        .blog-content { overflow-wrap: anywhere; }
-        .blog-content h1, .blog-content h2, .blog-content h3,
-        .blog-content h4, .blog-content h5, .blog-content h6 {
-            color: inherit; font-family: inherit; margin: 1.5rem 0 .75rem;
-        }
-        .blog-content img { max-width: 100%; height: auto; border-radius: .5rem; }
-        .blog-content pre { direction: ltr; text-align: left; overflow-x: auto; }
-        .blog-content table { display: block; max-width: 100%; overflow-x: auto; }
-        .blog-content th, .blog-content td { padding: .5rem; border: 1px solid #777; }
-        .blog-content blockquote { border-inline-start: 3px solid #888; padding-inline-start: 1rem; }
-    </style>
+<link rel="stylesheet" href="{% static 'blog/css/blog.css' %}?v=20261212" />
 {% endblock %}
+
 {% block content %}
-    <div class="container pt-5 pb-lg-4 my-5">
-        <!-- Breadcrumb-->
-        <nav class="mb-3 pb-md-1 pt-md-3" aria-label="Breadcrumb">
-            <ol class="breadcrumb breadcrumb-light m-0">
-                <li class="breadcrumb-item">
-                    <a href="{% url 'core:home' %}">خانه</a>
-                </li>
-                <li class="breadcrumb-item">
-                    <a href="#">{{ post.category }}</a>
-                </li>
-                <li class="breadcrumb-item active" aria-current="page">{{ post.title }}</li>
-            </ol>
-        </nav>
-        <!-- Page title-->
-        <h1 class="h4 font-vazir text-light pb-3">{{ post.title }}</h1>
-        {% if post.image %}
-            <img class="rounded-3" src="{{ post.image.url }}" alt="{{ post.title }}">
-        {% else %}
-            <img class="rounded-3"
-                 src="{% static 'finder/img/car-finder/blog/10.jpg' %}"
-                 alt="Image">
-        {% endif %}
-        <div class="row mt-4 pt-3">
-            <!-- Post content-->
-            <div class="col-lg-8">
-                <!-- Post meta-->
-                <div class="d-flex flex-wrap border-bottom border-light pb-3 mb-4">
-                    <a class="text-uppercase text-decoration-none border-end border-light pe-3 me-3 mb-2">{{ post.category }}</a>
-                    <div class="d-flex align-items-center text-light border-end border-light pe-3 me-3 mb-2">
-                        <i class="fi-calendar-alt opacity-70 me-2"></i><span>{{ post.created_at|jformat:"%Y/%m/%d | %H:%M" }}</span>
-                    </div>
-                    <div class="d-flex align-items-center text-light border-end border-light pe-3 me-3 mb-2">
-                        <i class="fi-clock opacity-70 me-2"></i><span>{{ post.read_time }} دقیقه زمان مطالعه</span>
-                    </div>
-                    <a class="d-flex align-items-center text-light text-decoration-none ms-3 mb-2"
-                       href="#comments"
-                       data-scroll><i
-                            class="fi-chat-circle opacity-70 me-2"></i><span>{{ post.comment_count }} نظر</span></a>
-                </div>
-                <div class="blog-content text-light line-h18" dir="rtl">{{ post.content|markdown }}</div>
-                <!-- Tags + Sharing-->
-                <div class="pt-4 pb-5 mb-md-3">
-                    <div class="d-md-flex align-items-center justify-content-between border-top border-light pt-4">
-                        <div class="d-flex align-items-center me-3 mb-3 mb-md-0">
-                            <div class="d-none d-sm-block text-light text-nowrap mb-2 me-2 pe-1">تگ ها:</div>
-                            <div class="d-flex flex-wrap">
-                                {% for tag in post.tags.all %}
-                                    <a class="btn btn-xs btn-translucent-light rounded-pill fs-sm fw-normal me-2 mb-2"
-                                       href="#">{{ tag.name }}</a>
-                                {% endfor %}
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center">
-                            <div class="text-light text-nowrap pe-1 mb-2">اشتراک گذاری:</div>
-                            <div class="d-flex">
-                                <a class="btn btn-icon btn-translucent-light btn-xs rounded-circle me-2"
-                                   href="#"
-                                   data-bs-toggle="tooltip"
-                                   title="Share with Facebook"><i class="fi-facebook"></i></a><a
-                                    class="btn btn-icon btn-translucent-light btn-xs rounded-circle me-2"
-                                    href="#"
-                                    data-bs-toggle="tooltip"
-                                    title="Share with Twitter"><i class="fi-twitter"></i></a><a
-                                    class="btn btn-icon btn-translucent-light btn-xs rounded-circle me-2"
-                                    href="#"
-                                    data-bs-toggle="tooltip"
-                                    title="Share with LinkedIn"><i class="fi-linkedin"></i></a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <!-- Comments-->
-                <div class="mb-4 mb-md-5" id="comments">
-                    <h3 class="text-light mb-4 pb-2 font-vazir h5">{{ post.comment_count }} نظر ثبت شده</h3>
-                    <!-- Comment-->
-                    {% if comments %}
-                        {% for comment in comments %}
-                            <div class="border-bottom border-light pb-4 mb-4">
-                                <p class="text-light opacity-70">{{ comment.content }}</p>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <div class="d-flex align-items-center pe-2">
-                                        <img class="rounded-circle me-1"
-                                             src="
-                                                     {% if comment.user.avatar %}{{ comment.user.avatar.url }}{% else %}{% static 'finder/img/avatars/05.jpg' %}{% endif %}"
-                                             width="48"
-                                             alt="Daniel Adams">
-                                        <div class="ps-2">
-                                            <h6 class="text-light fs-base mb-0 fw-500">
-                                                {{ comment.name }}
-                                                {% if not comment.user %}(کاربر مهمان){% endif %}
-                                            </h6>
-                                            <span class="text-light opacity-50 fs-sm">{{ comment.created_at|jformat:"%Y/%m/%d | %H:%M" }}</span>
-                                        </div>
-                                    </div>
-                                    <button class="btn btn-link btn-light btn-sm" type="button">
-                                        <i class="fi-reply fs-lg me-2"></i><span class="fw-normal">پاسخ</span>
-                                    </button>
-                                </div>
-                                <!-- Reply to comment-->
-                                {% if comment.replies %}
-                                    {% for reply in comment.replies.all %}
-                                        <div class="border-start border-4 border-light ps-4 ms-4 mt-4">
-                                            <div class="text-light opacity-70">{{ reply.content|markdown }}</div>
-                                            <div class="d-flex align-items-center pe-2">
-                                                <img class="rounded-circle me-1"
-                                                     src="
-                                                             {% if reply.user.avatar %}{{ reply.user.avatar.url }}{% else %}{% static 'finder/img/avatars/06.jpg' %}{% endif %}"
-                                                     width="48"
-                                                     alt="Kristin Watsons">
-                                                <div class="ps-2">
-                                                    <h6 class="text-light fs-base mb-0 fw-500">
-                                                        {{ reply.name }}
-                                                        {% if not comment.user %}( کاربر مهمان ){% endif %}
-                                                        {% if request.user == reply.user %}
-                                                            <span class="badge bg-info rounded-pill fs-xs ms-2">نویسنده</span>{% endif %}
-                                                    </h6>
-                                                    <span class="text-light opacity-50 fs-sm">{{ reply.created_at|jformat:"%Y/%m/%d | %H:%M" }}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    {% endfor %}
-                                {% endif %}
-                            </div>
-                        {% endfor %}
-                    {% endif %}
-                </div>
-                <!-- Comment form-->
-                <h3 class="text-light mb-4 pb-sm-2 h5 font-vazir">ثبت نظر</h3>
-                <form class="needs-validation row gy-md-4 gy-3 pb-sm-2"
-                      method="post"
-                      action="{% url 'blog:comment' post.id post.slug 0 %}">
-                    {% csrf_token %}
-                    {% if not request.user.is_authenticated %}
-                        <div class="col-sm-6">
-                            <label class="form-label text-light" for="comment-name">نام و نام خانوادگی</label>
-                            <input class="form-control form-control-light form-control-lg"
-                                   type="text"
-                                   id="comment-name"
-                                   name="name"
-                                   placeholder="نام و نام خانوادگی شما"
-                                   required>
-                            <div class="invalid-feedback">نام خود را وارد کنید</div>
-                        </div>
-                        <div class="col-sm-6">
-                            <label class="form-label text-light" for="comment-email">پست الکترونیکی</label>
-                            <input class="form-control form-control-light form-control-lg"
-                                   type="email"
-                                   id="comment-email"
-                                   name="email"
-                                   placeholder="ایمیل شما"
-                                   required>
-                            <div class="invalid-feedback">یک ایمیل معتبر وارد کنید</div>
-                        </div>
-                    {% endif %}
-                    <div class="col-12">
-                        <label class="form-label text-light" for="comment-text">نظرات</label>
-                        <textarea class="form-control form-control-light form-control-lg"
-                                  id="comment-text"
-                                  name="content"
-                                  rows="4"
-                                  placeholder="نظر شما"
-                                  required></textarea>
-                        <div class="invalid-feedback">لطفا نظر خود را بنویسید</div>
-                    </div>
-                    <div class="col-12 py-2">
-                        <button class="btn btn-lg btn-primary" type="submit">ثبت</button>
-                    </div>
-                </form>
-            </div>
-            <!-- Sidebar-->
-            <aside class="col-lg-4">
-                <div class="offcanvas-lg offcanvas-end bg-dark" id="blog-sidebar">
-                    <div class="offcanvas-body">
-                        <!-- Search-->
-                        <div class="position-relative mb-4">
-                            <input class="form-control form-control-light"
-                                   type="text"
-                                   placeholder="جستجو...">
-                            <i class="fi-search position-absolute top-50 end-0 translate-middle-y text-light opacity-70 me-3"></i>
-                        </div>
-                        <!-- Author widget-->
-                        <div class="card card-flush bg-transparent border-light mb-4">
-                            <div class="card-body">
-                                <div class="d-flex align-items-start pt-3 pt-lg-0">
-                                    <a href="{% url 'blog:person_posts' post.user_id %}">
-                                        <img class="rounded-circle"
-                                             src="
-                                                     {% if post.user.avatar %}{{ post.user.avatar.url }}{% else %}{% static 'finder/img/avatars/32.jpg' %}{% endif %}"
-                                             width="80"
-                                             alt="Kristin Watson">
-                                    </a>
-                                    <div class="ps-3">
-                                        <a class="text-decoration-none"
-                                           href="{% url 'blog:person_posts' post.user_id %}">
-                                            <h3 class="h6 fw-500 text-light mb-2">{{ post.user.nickname }}</h3>
-                                        </a>
-                                        <p class="fs-sm text-light opacity-70">{{ post.user.user_type }}</p>
-                                        <div class="d-flex">
-                                            <a class="btn btn-icon btn-translucent-light btn-xs rounded-circle me-2"
-                                               href="#"><i class="fi-facebook"></i></a><a
-                                                class="btn btn-icon btn-translucent-light btn-xs rounded-circle me-2"
-                                                href="#"><i class="fi-twitter"></i></a><a
-                                                class="btn btn-icon btn-translucent-light btn-xs rounded-circle me-2"
-                                                href="#"><i class="fi-linkedin"></i></a>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <!-- Recent posts widget-->
-                        <div class="card card-flush bg-transparent border-light mb-4">
-                            <div class="card-body blog-list">
-                                <h3 class="h5 text-light pt-3 pt-lg-0">آخرین اخبار</h3>
-                                {% for l_post in latest_post %}
-                                    <div class="d-flex align-items-start border-bottom border-light pb-3 mb-3">
-                                        <a class="blog-card flex-shrink-0" href="{{ l_post.get_absolute_url }}">
-                                            <img class="rounded-3"
-                                                 src="
-                                                         {% if l_post.image %}{{ l_post.image.url }}{% else %}{% static 'finder/img/car-finder/blog/th01.jpg' %}{% endif %}"
-                                                 width="80"
-                                                 alt="Image">
-                                        </a>
-                                        <div class="ps-3">
-                                            <a class="fs-sm text-uppercase text-primary text-decoration-none"
-                                               href="#">{{ l_post.category }}</a>
-                                            <h4 class="fs-base text-light pt-1 mb-2">
-                                                <a class="nav-link"
-                                                   href="{{ l_post.get_absolute_url }}">{{ l_post.title }}</a>
-                                            </h4>
-                                            <div class="d-flex fs-xs text-light opacity-70">
-                                                <span class="me-2 pe-1"><i
-                                                        class="fi-calendar-alt opacity-70 mt-n1 me-1 align-middle"></i>{{ l_post.created_at|jformat:"%Y/%m/%d | %H:%M" }}</span><span><i
-                                                    class="fi-chat-circle opacity-70 mt-n1 me-1 align-middle"></i>{{ l_post.comment_count }} نظر</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                {% endfor %}
-                            </div>
-                        </div>
-                    </div>
-                    <!-- Post carousel widget-->
-                    <div class="card card-flush bg-transparent border-light mb-4">
-                        <div class="card-body">
-                            <h3 class="h5 font-nonBold text-light pt-3 pt-lg-0">پربحث ترین ها</h3>
-                            <div class="tns-carousel-wrapper">
-                                <div class="tns-carousel-inner d-block"
-                                     data-carousel-options="{&quot;nav&quot;: false, &quot;gutter&quot;: 20, &quot;autoHeight&quot;: true, &quot;controlsContainer&quot;: &quot;#externalControls&quot;}">
-                                    {% for post in Controversial_post %}
-                                        <article><a class="d-block position-relative mb-3"
-                                                    href="{{ post.get_absolute_url }}">
-                                            <img class="d-block rounded-3"
-                                                 src="
-                                                         {% if post.image %}{{ post.image.url }}{% else %}{% static 'finder/img/car-finder/blog/04.jpg' %}{% endif %}"
-                                                 alt="Post image">
-                                        </a><a class="fs-sm text-uppercase text-decoration-none"
-                                               href="#">{{ post.category }}</a>
-                                            <h3 class="fs-base text-light pt-1">
-                                                <a class="nav-link"
-                                                   href="{{ post.get_absolute_url }}">{{ post.title }}</a>
-                                            </h3>
-                                            <a class="d-flex align-items-center text-decoration-none"
-                                               href="{{ post.get_absolute_url }}">
-                                                <img class="rounded-circle"
-                                                     src="
-                                                             {% if post.user.avatar %}{{ post.user.avatar.url }}{% else %}{% static 'finder/img/avatars/08.jpg' %}{% endif %}"
-                                                     width="44"
-                                                     alt="Darrell Steward">
-                                                <div class="ps-2">
-                                                    <h6 class="fs-sm text-light lh-base mb-1 fw-500">{{ post.user.nickname }}</h6>
-                                                    <div class="d-flex fs-xs text-light opacity-70">
-                                                        <span class="me-2 pe-1"><i
-                                                                class="fi-calendar-alt opacity-70 mt-n1 me-1 align-middle"></i>{{ post.created_at|jformat:"%Y/%m/%d | %H:%M" }}</span><span><i
-                                                            class="fi-chat-circle opacity-70 mt-n1 me-1 align-middle"></i>{{ post.comment_count }} نظر</span>
-                                                    </div>
-                                                </div>
-                                            </a>
-                                        </article>
-                                    {% endfor %}
-                                </div>
-                            </div>
-                            <div class="tns-carousel-controls tns-carousel-light pt-4 mt-lg-2"
-                                 id="externalControls">
-                                <button class="me-3" type="button">
-                                    <i class="fi-chevron-left fs-xs"></i>
-                                </button>
-                                <button type="button">
-                                    <i class="fi-chevron-right fs-xs"></i>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                    <!-- Subscription form-->
-                    <div class="card card-flush bg-transparent border-light mb-4">
-                        <div class="card-body">
-                            <h3 class="h6 font-nonBold text-light pt-3 pt-lg-0 pb-1 mb-2">عضویت در خبرنامه</h3>
-                            <p class="fs-sm text-light opacity-70">
-                                در خبرنامه ما مشترک شوید و اولین کسی باشید که جدیدترین پست ها و نکات را مشاهده می کنید.
-                            </p>
-                            <form class="form-group form-group-light w-100">
-                                <div class="input-group input-group-sm">
-                                    <span class="input-group-text"> <i class="fi-mail"></i></span>
-                                    <input class="form-control" type="text" placeholder="ایمیل شما...">
-                                </div>
-                                <button class="btn btn-primary btn-sm" type="button">عضویت</button>
-                            </form>
-                            <p class="fs-sm pt-3 mb-0">
-                                <span class="text-light opacity-70">* با ثبت نام در خبرنامه</span><a href="#">شرایط و
-                                قوانین</a> سایت را میپذیرم.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </aside>
+<!-- Reading Progress Bar -->
+<div class="wj-reading-progress" aria-hidden="true">
+  <div class="wj-reading-progress-fill" id="wjReadingProgress"></div>
+</div>
+
+<div class="wj-blog-page wj-blog-detail-page">
+  <div class="container">
+    {% if is_draft_preview %}
+      <div class="wj-draft-banner">
+        <div class="wj-draft-banner-text">
+          <i class="bi bi-eye-fill"></i>
+          <span>این مقاله در حالت <strong>پیش‌نویس</strong> است و فقط برای سوپریوزرها قابل مشاهده است.</span>
         </div>
+        <a href="{% url 'blog:studio_edit' post.id %}" class="wj-blog-btn wj-blog-btn-primary wj-btn-sm">
+          <i class="bi bi-pencil-square"></i>
+          ویرایش و انتشار در استودیو
+        </a>
+      </div>
+    {% endif %}
+
+    <!-- Standard WinJob Theme Breadcrumb -->
+    <nav class="mb-3 pb-md-1" aria-label="Breadcrumb">
+      <ol class="breadcrumb breadcrumb-light m-0">
+        <li class="breadcrumb-item">
+          <a href="{% url 'core:home' %}">خانه</a>
+        </li>
+        <li class="breadcrumb-item">
+          <a href="{% url 'blog:list' %}">بلاگ وینجاب</a>
+        </li>
+        {% if post.category %}
+          <li class="breadcrumb-item">
+            <a href="{% url 'blog:list' %}?category={{ post.category.slug }}">{{ post.category.name }}</a>
+          </li>
+        {% endif %}
+        <li class="breadcrumb-item active" aria-current="page">{{ post.title|truncatechars:60 }}</li>
+      </ol>
+    </nav>
+
+    <!-- Clean Article Header -->
+    <header class="wj-article-header-card">
+      <div class="wj-article-header-top">
+        <div class="wj-blog-card-top">
+          {% if post.category %}
+            <a href="{% url 'blog:list' %}?category={{ post.category.slug }}" class="wj-blog-cat-pill">
+              <i class="bi {{ post.category.icon|default:'bi-bookmark-fill' }}"></i>
+              {{ post.category.name }}
+            </a>
+          {% endif %}
+          <span class="wj-blog-brand-chip">
+            <i class="bi bi-patch-check-fill"></i>
+            انتشار رسمی وینجاب
+          </span>
+        </div>
+        {% if request.user.is_authenticated and request.user.is_superuser %}
+          <a href="{% url 'blog:studio_edit' post.id %}" class="wj-blog-btn wj-blog-btn-ghost wj-btn-sm">
+            <i class="bi bi-pencil-square"></i>
+            <span>ویرایش در استودیو</span>
+          </a>
+        {% endif %}
+      </div>
+
+      <h1 class="wj-article-title">{{ post.title }}</h1>
+
+      {% if post.excerpt %}
+        <p class="wj-article-lead">{{ post.excerpt }}</p>
+      {% endif %}
+
+      <div class="wj-article-meta">
+        <span class="wj-meta-pill"><i class="bi bi-calendar3"></i> {{ post.created_at|jformat:"%Y/%m/%d" }}</span>
+        <span class="wj-meta-pill is-emerald"><i class="bi bi-clock"></i> {{ post.read_time }} دقیقه مطالعه</span>
+        <span class="wj-meta-pill"><i class="bi bi-eye"></i> {{ post.views_count }} بازدید</span>
+        <a href="#comments" class="wj-meta-pill is-link">
+          <i class="bi bi-chat-dots"></i>
+          <span id="wjCommentCountTop">{{ comments_count }}</span> دیدگاه
+        </a>
+      </div>
+    </header>
+
+    <!-- Full-Width Cover Image -->
+    {% if post.image %}
+      <figure class="wj-article-cover">
+        <img src="{{ post.image.url }}" alt="{{ post.title }}" />
+      </figure>
+    {% endif %}
+
+    <!-- 2-Column Article + Dynamic Sticky Sidebar -->
+    <div class="wj-article-layout">
+      <!-- Main Content Column -->
+      <main class="wj-article-main">
+        <article class="wj-md-prose" id="wjArticleBody" dir="rtl">
+          {{ post.content|markdown }}
+        </article>
+
+        <!-- Tags & Share Footer -->
+        <div class="wj-article-footer">
+          {% if post.tags.all %}
+            <div class="wj-article-tags">
+              <span class="wj-article-footer-label"><i class="bi bi-tags-fill"></i> برچسب‌ها:</span>
+              <div class="wj-blog-tags-list">
+                {% for tag in post.tags.all %}
+                  <a href="{% url 'blog:list' %}?tag={{ tag.slug }}" class="wj-blog-tag-pill">#{{ tag.name }}</a>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+
+          <div class="wj-article-share">
+            <span class="wj-article-footer-label"><i class="bi bi-share-fill"></i> اشتراک‌گذاری:</span>
+            <div class="wj-share-buttons">
+              <a class="wj-share-btn"
+                 href="https://t.me/share/url?url={{ absolute_post_url|urlencode }}&text={{ post.title|urlencode }}"
+                 target="_blank" rel="noopener noreferrer" title="اشتراک در تلگرام">
+                <i class="bi bi-telegram"></i>
+              </a>
+              <a class="wj-share-btn"
+                 href="https://wa.me/?text={{ post.title|urlencode }}%20{{ absolute_post_url|urlencode }}"
+                 target="_blank" rel="noopener noreferrer" title="اشتراک در واتساپ">
+                <i class="bi bi-whatsapp"></i>
+              </a>
+              <a class="wj-share-btn"
+                 href="https://www.linkedin.com/sharing/share-offsite/?url={{ absolute_post_url|urlencode }}"
+                 target="_blank" rel="noopener noreferrer" title="اشتراک در لینکدین">
+                <i class="bi bi-linkedin"></i>
+              </a>
+              <button type="button" class="wj-share-btn" data-copy-link="{{ absolute_post_url }}" title="کپی لینک مقاله">
+                <i class="bi bi-link-45deg"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Comments Section -->
+        <section class="wj-comments-section" id="comments"
+                 data-comment-url-tpl="{% url 'blog:comment' post.id post.slug 0 %}">
+          <div class="wj-comments-head">
+            <h2>
+              <i class="bi bi-chat-square-text-fill"></i>
+              دیدگاه کاربران (<span id="wjCommentCountHead">{{ comments_count }}</span>)
+            </h2>
+          </div>
+
+          {% if request.user.is_authenticated %}
+            <form id="wjCommentForm" class="wj-comment-form" method="post" action="{% url 'blog:comment' post.id post.slug 0 %}">
+              {% csrf_token %}
+              <div class="wj-comment-form-user">
+                <i class="bi bi-person-check-fill"></i>
+                <span>ارسال دیدگاه با نام <strong>{{ request.user.nickname|default:'کاربر وینجاب' }}</strong> (انتشار فوری)</span>
+              </div>
+              <div id="wjReplyBanner" class="wj-reply-banner d-none">
+                <span>در حال پاسخ به <strong id="wjReplyTargetName"></strong></span>
+                <button type="button" id="wjCancelReplyBtn" class="wj-reply-cancel">
+                  <i class="bi bi-x-lg"></i> انصراف
+                </button>
+              </div>
+              {{ comment_form.content }}
+              <div class="wj-comment-form-actions">
+                <span class="wj-comment-status" id="wjCommentStatus" role="status"></span>
+                <button type="submit" class="wj-blog-btn wj-blog-btn-primary" id="wjCommentSubmitBtn">
+                  <i class="bi bi-send-fill"></i>
+                  <span>ثبت دیدگاه</span>
+                </button>
+              </div>
+            </form>
+          {% else %}
+            <div class="wj-comment-login-box">
+              <div class="wj-comment-login-info">
+                <i class="bi bi-lock-fill"></i>
+                <div>
+                  <h3>برای ثبت دیدگاه وارد حساب کاربری شوید</h3>
+                  <p>ثبت دیدگاه و پاسخ در بلاگ وینجاب فقط برای کاربران عضو سامانه امکان‌پذیر است.</p>
+                </div>
+              </div>
+              <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}#comments" class="wj-blog-btn wj-blog-btn-primary">
+                <i class="bi bi-box-arrow-in-left"></i>
+                <span>ورود / ثبت‌نام</span>
+              </a>
+            </div>
+          {% endif %}
+
+          <div class="wj-comments-list" id="wjCommentsList">
+            {% for comment in comments %}
+              <div class="wj-comment-item" data-comment-id="{{ comment.id }}">
+                <div class="wj-comment-header">
+                  <div class="wj-comment-author">
+                    <span class="wj-comment-avatar">
+                      {% if comment.user.avatar %}
+                        <img src="{{ comment.user.avatar.url }}" alt="{{ comment.display_name }}" />
+                      {% else %}
+                        <i class="bi bi-person-fill"></i>
+                      {% endif %}
+                    </span>
+                    <div>
+                      <strong>{{ comment.display_name }}</strong>
+                      <time>{{ comment.created_at|jformat:"%Y/%m/%d | %H:%M" }}</time>
+                    </div>
+                  </div>
+                  {% if request.user.is_authenticated %}
+                    <button type="button"
+                            class="wj-comment-reply-btn"
+                            data-reply-id="{{ comment.id }}"
+                            data-reply-name="{{ comment.display_name }}">
+                      <i class="bi bi-reply-fill"></i>
+                      پاسخ
+                    </button>
+                  {% endif %}
+                </div>
+                <p class="wj-comment-body">{{ comment.content|linebreaksbr }}</p>
+
+                <div class="wj-comment-replies" data-replies-for="{{ comment.id }}">
+                  {% for reply in comment.replies.all %}
+                    <div class="wj-reply-item">
+                      <div class="wj-comment-author">
+                        <span class="wj-comment-avatar is-sm">
+                          {% if reply.user.avatar %}
+                            <img src="{{ reply.user.avatar.url }}" alt="{{ reply.display_name }}" />
+                          {% else %}
+                            <i class="bi bi-person-fill"></i>
+                          {% endif %}
+                        </span>
+                        <div>
+                          <strong>{{ reply.display_name }}</strong>
+                          <time>{{ reply.created_at|jformat:"%Y/%m/%d | %H:%M" }}</time>
+                        </div>
+                      </div>
+                      <p class="wj-comment-body">{{ reply.content|linebreaksbr }}</p>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            {% empty %}
+              <div class="wj-comments-empty" id="wjCommentsEmpty">
+                <i class="bi bi-chat-dots"></i>
+                <p>هنوز دیدگاهی ثبت نشده است. اولین نفری باشید که نظر خود را می‌نویسد!</p>
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      </main>
+
+      <!-- Dynamic Sticky Sidebar (scrolls smoothly with the article) -->
+      <aside class="wj-article-sidebar">
+        <div class="wj-sidebar-sticky">
+          <!-- Live Reading Progress & Quick Nav -->
+          <div class="wj-side-progress-card">
+            <div class="wj-side-progress-head">
+              <span><i class="bi bi-book-half"></i> پیشرفت مطالعه</span>
+              <strong id="wjSideProgressPct">۰٪</strong>
+            </div>
+            <div class="wj-side-progress-track">
+              <div class="wj-side-progress-bar" id="wjSideProgressBar"></div>
+            </div>
+            <div class="wj-side-quick-actions">
+              <a href="#comments" class="wj-side-quick-btn">
+                <i class="bi bi-chat-dots"></i>
+                <span>دیدگاه‌ها (<span id="wjCommentCountSide">{{ comments_count }}</span>)</span>
+              </a>
+              <button type="button" class="wj-side-quick-btn" id="wjScrollTopBtn">
+                <i class="bi bi-arrow-up"></i>
+                <span>بالای صفحه</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dynamic Auto TOC -->
+          <div class="wj-toc-card d-none" id="wjTocCard">
+            <div class="wj-toc-title">
+              <i class="bi bi-list-nested"></i>
+              <span>فهرست مطالب مقاله</span>
+            </div>
+            <nav class="wj-toc-list" id="wjTocList" aria-label="فهرست مطالب"></nav>
+          </div>
+
+          <!-- Quick Share & WinJob Card -->
+          <div class="wj-side-info-card">
+            <div class="wj-side-brand">
+              <span class="wj-side-brand-icon"><i class="bi bi-stars"></i></span>
+              <div>
+                <strong>مجله رسمی وینجاب</strong>
+                <span>اکوسیستم ۳۶۰ درجه رشد کسب‌وکارها</span>
+              </div>
+            </div>
+            <p class="wj-side-desc">تمام مقالات وینجاب بر پایه تجربه واقعی اجرای کمپین‌ها، دایرکت هوشمند و قوانین به‌روز پلتفرم‌ها تدوین می‌شوند.</p>
+            <div class="wj-side-share-row">
+              <a class="wj-share-btn"
+                 href="https://t.me/share/url?url={{ absolute_post_url|urlencode }}&text={{ post.title|urlencode }}"
+                 target="_blank" rel="noopener noreferrer" title="اشتراک در تلگرام">
+                <i class="bi bi-telegram"></i>
+              </a>
+              <a class="wj-share-btn"
+                 href="https://wa.me/?text={{ post.title|urlencode }}%20{{ absolute_post_url|urlencode }}"
+                 target="_blank" rel="noopener noreferrer" title="اشتراک در واتساپ">
+                <i class="bi bi-whatsapp"></i>
+              </a>
+              <a class="wj-share-btn"
+                 href="https://www.linkedin.com/sharing/share-offsite/?url={{ absolute_post_url|urlencode }}"
+                 target="_blank" rel="noopener noreferrer" title="اشتراک در لینکدین">
+                <i class="bi bi-linkedin"></i>
+              </a>
+              <button type="button" class="wj-share-btn" data-copy-link="{{ absolute_post_url }}" title="کپی لینک مقاله">
+                <i class="bi bi-link-45deg"></i>
+              </button>
+            </div>
+            <a href="{% url 'blog:list' %}" class="wj-blog-btn wj-blog-btn-ghost w-100 justify-content-center mt-3">
+              <i class="bi bi-grid-fill"></i>
+              <span>مشاهده همه مقالات</span>
+            </a>
+          </div>
+        </div>
+      </aside>
     </div>
+
+    <!-- Related Articles -->
+    {% if related_posts %}
+      <section class="wj-related-section">
+        <div class="wj-related-head">
+          <h2><i class="bi bi-journals"></i> مقالات مرتبط</h2>
+          <a href="{% url 'blog:list' %}" class="wj-blog-card-link">
+            <span>همه مقالات</span>
+            <i class="bi bi-arrow-left"></i>
+          </a>
+        </div>
+        <div class="wj-blog-grid">
+          {% for rpost in related_posts %}
+            <article class="wj-blog-card">
+              <a href="{{ rpost.get_absolute_url }}" class="wj-blog-card-media">
+                {% if rpost.image %}
+                  <img src="{{ rpost.image.url }}" alt="{{ rpost.title }}" loading="lazy" />
+                {% else %}
+                  <div class="wj-blog-cover-fallback"><i class="bi bi-journal-text"></i></div>
+                {% endif %}
+                {% if rpost.category %}
+                  <span class="wj-card-cat-overlay">{{ rpost.category.name }}</span>
+                {% endif %}
+              </a>
+              <div class="wj-blog-card-body">
+                <h3 class="wj-blog-card-title">
+                  <a href="{{ rpost.get_absolute_url }}">{{ rpost.title }}</a>
+                </h3>
+                <div class="wj-blog-card-footer">
+                  <div class="wj-blog-meta-row">
+                    <span><i class="bi bi-clock"></i> {{ rpost.read_time }} دقیقه</span>
+                    <span><i class="bi bi-eye"></i> {{ rpost.views_count }}</span>
+                  </div>
+                  <a href="{{ rpost.get_absolute_url }}" class="wj-blog-card-link">
+                    <span>مطالعه</span>
+                    <i class="bi bi-arrow-left"></i>
+                  </a>
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Lightbox Modal for Infographics & Images -->
+<div class="wj-lightbox" id="wjLightbox" aria-hidden="true">
+  <button type="button" class="wj-lightbox-close" id="wjLightboxClose" aria-label="بستن">
+    <i class="bi bi-x-lg"></i>
+  </button>
+  <img src="" alt="" id="wjLightboxImg" />
+  <div class="wj-lightbox-caption" id="wjLightboxCaption"></div>
+</div>
 {% endblock %}
+
 {% block script %}
-    <script src="{% static 'finder/vendor/simplebar/dist/simplebar.min.js' %}"></script>
-    <script src="{% static 'finder/vendor/tiny-slider/dist/min/tiny-slider.js' %}"></script>
-    <script src="{% static 'finder/vendor/lightgallery.js/dist/js/lightgallery.min.js' %}"></script>
-    <script src="{% static 'finder/vendor/lg-video.js/dist/lg-video.min.js' %}"></script>
+<script src="{% static 'blog/js/blog.js' %}?v=20261212"></script>
 {% endblock %}

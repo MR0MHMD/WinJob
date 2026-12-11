@@ -400,16 +400,23 @@ def _process_target(target: BroadcastTarget, message, context=None, tracker=None
             if "ai_watermark_result" not in context:
                 context["ai_watermark_result"] = analyze_text_watermark(message.text or "")
             ai_res = context["ai_watermark_result"]
-            if ai_res.get("ok"):
-                max_len = (
-                    4096
-                    if (message.content_type == BroadcastMessage.ContentType.TEXT or platform_slug == "soroush")
-                    else 1024
-                )
-                effective_text = apply_channel_watermark(
-                    message.text or "", target.channel, ai_res, max_length=max_len
-                )
-                ai_applied = True
+            if not ai_res.get("ok"):
+                err_detail = (ai_res.get("error") or "").strip()
+                fail_reason = "ارسال متوقف شد: پردازش امضای هوشمند با هوش مصنوعی ناموفق بود؛ برای جلوگیری از انتشار متن خام، پیام به این کانال ارسال نشد."
+                if err_detail:
+                    fail_reason = f"{fail_reason} ({err_detail[:120]})"
+                target.mark_failed(fail_reason)
+                return
+
+            max_len = (
+                4096
+                if (message.content_type == BroadcastMessage.ContentType.TEXT or platform_slug == "soroush")
+                else 1024
+            )
+            effective_text = apply_channel_watermark(
+                message.text or "", target.channel, ai_res, max_length=max_len
+            )
+            ai_applied = True
 
         use_ai_wm = ai_applied
 

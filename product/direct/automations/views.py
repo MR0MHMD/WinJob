@@ -37,12 +37,16 @@ from product.direct.common.boxapi import delete_file, upload_file
 from product.direct.connections.models import InstagramConnection
 from product.direct.tools.models import ConversationForm
 from product.direct.tools.models import Showcase
+from product.direct.common.safety import contains_url, utf8_byte_length
 from product.direct.constants import (
+    AUTO_MESSAGE_DISCLOSURE_LABEL,
     BOXAPI_MAX_IMAGE_MB,
     BOXAPI_MAX_MEDIA_MB,
+    DEFAULT_FOLLOW_INVITE_TEXT,
     DEFAULT_OPENING_BUTTON_TEXT,
     DEFAULT_OPENING_PROMPT_TEXT,
     MAX_BUTTONS_PER_MESSAGE,
+    META_DM_MAX_UTF8_BYTES,
     MIN_COMMENT_REPLIES,
     MAX_COMMENT_REPLIES,
     MAX_KEYWORDS,
@@ -154,8 +158,11 @@ def _parse_response_items(request) -> list[dict]:
             text_val = str(raw_item.get("text") or "").strip()
             if not text_val:
                 raise ValidationError(f"متن پیام شماره {idx} نمی‌تواند خالی باشد.")
-            if len(text_val) > 2000:
-                raise ValidationError(f"طول متن پیام شماره {idx} بیشتر از ۲۰۰۰ کاراکتر است.")
+            byte_len = utf8_byte_length(text_val)
+            if byte_len > META_DM_MAX_UTF8_BYTES:
+                raise ValidationError(
+                    f"حجم متن پیام شماره {idx} ({byte_len} بایت) از سقف رسمی متا ({META_DM_MAX_UTF8_BYTES} بایت ≈ ۴۵۰ حرف فارسی) بیشتر است؛ لطفاً متن را کوتاه‌تر کنید."
+                )
 
             raw_buttons = raw_item.get("buttons") or []
             if not isinstance(raw_buttons, list):
@@ -388,6 +395,9 @@ def _rule_form(request, *, instance=None):
             "direct_message_kind": Automation.DirectKind.TEXT,
             "opening_prompt_text": DEFAULT_OPENING_PROMPT_TEXT,
             "opening_prompt_button": DEFAULT_OPENING_BUTTON_TEXT,
+            "follow_mode": Automation.FollowMode.NONE,
+            "follow_invite_text": DEFAULT_FOLLOW_INVITE_TEXT,
+            "append_auto_label": True,
         }
         if single_connection is not None:
             initial_data["connection"] = single_connection.pk
@@ -439,12 +449,28 @@ def _rule_form(request, *, instance=None):
                         raise ValidationError(
                             "متن‌های پاسخ کامنت نباید تکراری باشند؛ برای جلوگیری از اسپم، همه متن‌ها باید با یکدیگر متفاوت باشند."
                         )
+                    for r_idx, r_text in enumerate(replies, start=1):
+                        if contains_url(r_text):
+                            raise ValidationError(
+                                f"در پاسخ عمومی کامنت شماره {r_idx} لینک تشخیص داده شد. طبق قوانین ضداسپم متا، گذاشتن لینک در پاسخ عمومی زیر کامنت مجاز نیست و لینک‌ها را فقط در پیام دایرکت قرار دهید."
+                            )
 
                 cleaned_items = []
                 if reply_channel in (Automation.ReplyChannel.DIRECT, Automation.ReplyChannel.BOTH):
                     cleaned_items = _parse_response_items(request)
                     if not cleaned_items:
                         raise ValidationError("حداقل یک پیام برای ارسال در دایرکت اضافه کنید.")
+
+                opening_txt = (form.cleaned_data.get("opening_prompt_text") or "").strip()
+                if opening_txt and utf8_byte_length(opening_txt) > META_DM_MAX_UTF8_BYTES:
+                    raise ValidationError(
+                        f"متن پیام آغازگر ({utf8_byte_length(opening_txt)} بایت) از سقف رسمی متا ({META_DM_MAX_UTF8_BYTES} بایت) بیشتر است."
+                    )
+                follow_txt = (form.cleaned_data.get("follow_prompt_text") or "").strip()
+                if follow_txt and utf8_byte_length(follow_txt) > META_DM_MAX_UTF8_BYTES:
+                    raise ValidationError(
+                        f"متن پیام فالو ({utf8_byte_length(follow_txt)} بایت) از سقف رسمی متا ({META_DM_MAX_UTF8_BYTES} بایت) بیشتر است."
+                    )
 
                 require_connection(form.cleaned_data["connection"], "smart_reply")
             except ValidationError as error:
@@ -453,13 +479,23 @@ def _rule_form(request, *, instance=None):
                 with transaction.atomic():
                     automation = form.save(commit=False)
                     automation.post_is_simulated = False
+                    if automation.follow_mode == Automation.FollowMode.REQUIRED:
+                        automation.require_follow = True
+                    else:
+                        automation.require_follow = False
+
                     if target_type in (Automation.TargetType.DIRECT, Automation.TargetType.STORY):
                         automation.reply_channel = Automation.ReplyChannel.DIRECT
                         automation.require_follow = False
+                        if automation.follow_mode == Automation.FollowMode.REQUIRED:
+                            automation.follow_mode = Automation.FollowMode.NONE
                         automation.opening_prompt_text = ""
                         automation.opening_prompt_button = ""
                         if target_type == Automation.TargetType.DIRECT:
                             automation.post_media_id = ""
+                    if automation.reply_channel == Automation.ReplyChannel.COMMENT:
+                        automation.require_follow = False
+                        automation.follow_mode = Automation.FollowMode.NONE
 
                     if not automation.pk:
                         automation.is_active = True
@@ -550,6 +586,23 @@ def _rule_form(request, *, instance=None):
             "max_replies": MAX_COMMENT_REPLIES,
             "max_response_items": MAX_RESPONSE_ITEMS,
             "max_buttons": MAX_BUTTONS_PER_MESSAGE,
+            "meta_max_bytes": META_DM_MAX_UTF8_BYTES,
+            "default_follow_invite_text": DEFAULT_FOLLOW_INVITE_TEXT,
+            "auto_disclosure_label": AUTO_MESSAGE_DISCLOSURE_LABEL,
+            "existing_active_keywords_json": json.dumps(
+                {
+                    str(conn.pk): list(
+                        AutomationKeyword.objects.filter(
+                            automation__connection=conn,
+                            automation__is_active=True,
+                        )
+                        .exclude(automation_id=instance.pk if instance else None)
+                        .values_list("value", flat=True)
+                    )
+                    for conn in owner_connections
+                },
+                ensure_ascii=False,
+            ),
             "connected_pages": owner_connections,
             "single_connection": single_connection,
             "selected_connection_id": (

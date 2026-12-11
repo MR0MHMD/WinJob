@@ -1,0 +1,978 @@
+{% extends "product/agent/base.html" %}
+{% load static humanize %}
+
+{% block title %}{{ agent.title }} | وین ایجنت{% endblock %}
+
+{% block page_style %}
+<style>
+/* استایل اختصاصی دکمه، مودال قرعه‌کشی و صفحه‌بندی روایت میدان */
+.rm-pill-night {
+    color: #fde68a !important;
+    background: rgba(251, 191, 36, 0.14) !important;
+    border-color: rgba(251, 191, 36, 0.35) !important;
+}
+.rm-btn-lottery {
+    background: linear-gradient(135deg, #06b6d4 0%, #0d9488 55%, #f59e0b 100%) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+    box-shadow: 0 8px 22px rgba(6, 182, 212, 0.32);
+}
+.rm-btn-lottery:hover { filter: brightness(1.08); color: #fff !important; }
+.rm-icon-btn {
+    background: transparent; border: none; color: rgba(255,255,255,0.55);
+    padding: 0 4px; cursor: pointer; vertical-align: middle;
+}
+.rm-icon-btn:hover { color: #22d3ee; }
+
+.rm-pagination-wrap {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; margin-top: 18px; padding: 12px 16px;
+    background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 16px;
+}
+.rm-page-info { font-size: 0.84rem; color: #94a3b8; }
+.rm-page-info strong { color: #f8fafc; }
+.rm-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rm-page-btn {
+    min-width: 36px; height: 36px; padding: 0 11px;
+    border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.2);
+    background: rgba(15, 23, 42, 0.72); color: #cbd5e1;
+    font-size: 0.85rem; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    transition: all 0.18s ease;
+}
+.rm-page-btn:hover:not(:disabled):not(.is-active) {
+    border-color: rgba(34, 211, 238, 0.55); color: #fff; background: rgba(6, 182, 212, 0.14);
+}
+.rm-page-btn.is-active {
+    background: linear-gradient(135deg, #06b6d4, #0d9488);
+    border-color: transparent; color: #fff;
+    box-shadow: 0 4px 14px rgba(6, 182, 212, 0.35);
+}
+.rm-page-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+.rm-page-dots { color: #64748b; padding: 0 4px; font-weight: 700; }
+
+.rm-lottery-overlay {
+    position: fixed; inset: 0; z-index: 9999;
+    background: rgba(6, 10, 22, 0.86);
+    backdrop-filter: blur(12px);
+    display: none; align-items: center; justify-content: center;
+    padding: 20px; overflow-y: auto;
+}
+.rm-lottery-overlay.is-open { display: flex; }
+.rm-lottery-dialog {
+    position: relative; width: 100%; max-width: 780px;
+    max-height: 92vh; overflow-y: auto;
+    background: linear-gradient(160deg, #0f172a 0%, #111827 60%, #082f49 100%);
+    border: 1px solid rgba(34, 211, 238, 0.35);
+    border-radius: 24px; padding: 28px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65); color: #f8fafc;
+}
+.rm-lottery-close {
+    position: absolute; top: 18px; left: 18px;
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(15, 23, 42, 0.8); color: #cbd5e1; cursor: pointer;
+}
+.rm-lottery-close:hover { color: #fff; border-color: #22d3ee; }
+.rm-lottery-header { text-align: center; margin-bottom: 18px; }
+.rm-lottery-crown {
+    width: 58px; height: 58px; margin: 0 auto 10px; border-radius: 16px;
+    background: linear-gradient(135deg, rgba(6,182,212,.2), rgba(245,158,11,.25));
+    border: 1px solid rgba(251,191,36,.45);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.6rem; color: #fbbf24;
+}
+.rm-lottery-header h2 { font-size: 1.35rem; font-weight: 800; color: #fff; margin-bottom: 6px; }
+.rm-lottery-header p { font-size: 0.86rem; color: #94a3b8; margin: 0; }
+.rm-range-picker {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+    margin-bottom: 14px;
+}
+.rm-range-pill {
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.72);
+    color: #cbd5e1; border-radius: 12px;
+    padding: 7px 14px; font-size: 0.84rem; font-weight: 700;
+    cursor: pointer; transition: all 0.2s ease;
+}
+.rm-range-pill:hover { border-color: rgba(34, 211, 238, 0.6); color: #fff; }
+.rm-range-pill.is-active {
+    background: linear-gradient(135deg, rgba(6,182,212,0.28), rgba(13,148,136,0.34));
+    border-color: #22d3ee; color: #fff;
+    box-shadow: 0 0 16px rgba(34, 211, 238, 0.22);
+}
+.rm-lottery-pool-bar {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 16px;
+    background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 14px; padding: 11px 16px; margin-bottom: 18px; font-size: 0.86rem;
+}
+.rm-lottery-pool-bar strong { color: #22d3ee; margin-right: 4px; }
+.rm-lottery-controls {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-bottom: 18px;
+}
+.rm-count-input {
+    width: 82px; text-align: center; font-weight: 700; font-size: 1rem;
+    background: #020617; color: #fff;
+    border: 1px solid rgba(34, 211, 238, 0.4); border-radius: 12px; padding: 7px 10px;
+}
+.rm-slot-stage {
+    text-align: center; padding: 26px 16px;
+    background: rgba(6, 182, 212, 0.08); border: 1px dashed rgba(34, 211, 238, 0.4);
+    border-radius: 18px; margin-bottom: 16px;
+}
+.rm-slot-label { font-size: 0.86rem; color: #94a3b8; margin-bottom: 10px; }
+.rm-slot-window {
+    font-size: 1.75rem; font-weight: 900; color: #fde68a;
+    text-shadow: 0 0 24px rgba(251, 191, 36, 0.45); min-height: 50px;
+}
+.rm-confetti-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.rm-test-banner {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4);
+    color: #fde68a; padding: 12px 16px; border-radius: 12px; font-size: 0.86rem; margin-bottom: 16px;
+}
+.rm-test-banner.is-saved {
+    background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.45); color: #a7f3d0;
+}
+.rm-winners-grid { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+.rm-winner-card {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(34, 211, 238, 0.25);
+    border-radius: 16px; padding: 14px 16px;
+}
+.rm-winner-rank {
+    width: 42px; height: 42px; border-radius: 12px;
+    background: linear-gradient(135deg, #06b6d4, #0d9488);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; color: #fff; font-size: 1rem;
+}
+.rm-winner-info { flex: 1; min-width: 220px; }
+.rm-winner-info h4 { margin: 0 0 6px; font-size: 1.02rem; font-weight: 800; color: #fff; }
+.rm-winner-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.82rem; color: #cbd5e1; }
+.rm-lottery-footer-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.rm-btn-save {
+    background: linear-gradient(135deg, #10b981, #059669) !important;
+    border-color: transparent !important; color: #fff !important;
+}
+.rm-btn-save:hover { filter: brightness(1.08); color: #fff !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="wa-page"
+     data-rm-root="1"
+     data-api-url="{{ memories_api_url }}"
+     data-detail-base-url="{% url 'agent:detail' slug=agent.slug %}"
+     data-chat-id="{{ filters.chat_id }}"
+     data-delete-url="{{ delete_url }}"
+     data-lottery-draw-url="{{ lottery_draw_url }}"
+     data-lottery-save-url="{{ lottery_save_url }}"
+     data-lottery-notify-url="{{ lottery_notify_url }}"
+     data-lottery-delete-url="{{ lottery_delete_winner_url }}"
+     data-csrf="{{ csrf_token }}">
+    <div class="container">
+
+        {# ۱. هدر فرماندهی همراه با لوگوی اختصاصی «روایت میدان» #}
+        <section class="wa-hero wa-anim">
+            <div class="wa-hero-inner">
+                <div class="wa-hero-brand">
+                    <div class="wa-logo-box">
+                        <img src="{% static 'agent/img/revayat_meydan_logo.png' %}"
+                             alt="{{ agent.title }}"
+                             class="wa-logo-img"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';">
+                        <span class="wa-logo-fallback" style="display:none;"><i class="bi bi-moon-stars-fill"></i></span>
+                    </div>
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <span class="wa-pill"><i class="bi bi-cpu-fill"></i> {{ agent.get_platform_display }} • متصل به سرور</span>
+                            <span class="wa-status-badge is-{{ agent.status }}">
+                                <span class="wa-dot"></span> {{ agent.get_status_display }}
+                            </span>
+                            <span class="wa-pill rm-pill-night"><i class="bi bi-moon-stars-fill"></i> شب {{ stats.night_number }}ام میدان</span>
+                            {% if not can_manage %}
+                                <span class="wa-pill is-muted"><i class="bi bi-eye"></i> حالت مشاهده‌گر</span>
+                            {% endif %}
+                        </div>
+                        <h1 class="wa-title">{{ agent.title }}</h1>
+                        <p class="wa-sub">
+                            {{ agent.subtitle|default:"سامانه هوشمند جمع‌آوری، تحلیل چندوجهی و قرعه‌کشی روایت‌های میادین شبانه" }}
+                            {% if generated_at %}
+                                <span class="wa-sync-time">• آخرین همگام‌سازی: {{ generated_at }}</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+                <div class="wa-hero-actions">
+                    <a href="{% url 'agent:users' slug=agent.slug %}" class="wa-btn">
+                        <i class="bi bi-people-fill"></i> لیست کاربران ({{ stats.total_users }})
+                    </a>
+                    <a href="?refresh=1" class="wa-btn is-primary">
+                        <i class="bi bi-arrow-clockwise"></i> بروزرسانی آنی
+                    </a>
+                    {% if agent.bot_link %}
+                        <a href="{{ agent.bot_link }}" target="_blank" rel="noopener" class="wa-btn">
+                            <i class="bi bi-box-arrow-up-left"></i> ربات در بله
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+
+        {% if error_message %}
+            <div class="wa-alert-error wa-anim">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                <div><strong>خطا در ارتباط با سرور:</strong> <span>{{ error_message }}</span></div>
+            </div>
+        {% endif %}
+
+        {# ۲. کارت‌های KPI استاندارد وین ایجنت #}
+        <div class="row g-3 mb-3 wa-anim wa-anim-d1">
+            <div class="col-6 col-lg-3">
+                <div class="wa-kpi is-cyan">
+                    <span class="wa-kpi-ico"><i class="bi bi-chat-square-quote-fill"></i></span>
+                    <div>
+                        <div class="wa-kpi-lbl">کل روایت‌های ثبت‌شده</div>
+                        <div class="wa-kpi-val" id="kpiTotalStories">{{ stats.total_stories|intcomma }}</div>
+                        <div class="wa-kpi-hint">میانگین امتیاز AI: {{ stats.avg_score }}/۱۰</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <a href="{% url 'agent:users' slug=agent.slug %}" class="wa-kpi is-violet text-decoration-none">
+                    <span class="wa-kpi-ico"><i class="bi bi-people-fill"></i></span>
+                    <div>
+                        <div class="wa-kpi-lbl">کاربران مشارکت‌کننده</div>
+                        <div class="wa-kpi-val">{{ stats.total_users|intcomma }}</div>
+                        <div class="wa-kpi-hint">{{ stats.completed_users }} کامل • {{ stats.incomplete_users }} ناقص</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="wa-kpi is-amber">
+                    <span class="wa-kpi-ico"><i class="bi bi-ticket-perforated-fill"></i></span>
+                    <div>
+                        <div class="wa-kpi-lbl">شانس واجد شرایط قرعه‌کشی</div>
+                        <div class="wa-kpi-val" id="kpiEligibleStories">{{ stats.eligible_stories_count|intcomma }}</div>
+                        <div class="wa-kpi-hint">{{ stats.eligible_users_count }} نفر واجد شرایط</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <a href="{% url 'agent:users' slug=agent.slug %}?winners=1" class="wa-kpi is-emerald text-decoration-none">
+                    <span class="wa-kpi-ico"><i class="bi bi-trophy-fill"></i></span>
+                    <div>
+                        <div class="wa-kpi-lbl">برندگان ثبت‌شده</div>
+                        <div class="wa-kpi-val" id="kpiWinnersCount">{{ stats.winners_count|intcomma }}</div>
+                        <div class="wa-kpi-hint">{{ stats.high_score_count }} روایت ممتاز (۸+)</div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        {# ۳. بخش نمودارها (همراه با بازه ۲۴ ساعت گذشته) #}
+        <div class="row g-3 mb-3 wa-anim wa-anim-d1">
+            <div class="col-lg-8">
+                <div class="wa-chart-panel">
+                    <div class="wa-chart-head">
+                        <div>
+                            <h5 class="wa-chart-title"><i class="bi bi-activity text-info"></i> روند دریافت روایت‌ها (زمان تهران)</h5>
+                            <small class="text-white-50">مقایسه کل روایت‌های ثبت‌شده با روایت‌های ممتاز (امتیاز ۸+)</small>
+                        </div>
+                        <div class="wa-range-tabs" id="rmRangeTabs">
+                            <button type="button" class="wa-range-btn" data-range="24h">۲۴ ساعت گذشته</button>
+                            <button type="button" class="wa-range-btn is-active" data-range="7d">۷ روز</button>
+                            <button type="button" class="wa-range-btn" data-range="14d">۱۴ روز</button>
+                            <button type="button" class="wa-range-btn" data-range="30d">۳۰ روز</button>
+                        </div>
+                    </div>
+                    <div class="wa-chart-wrap">
+                        <canvas id="rmTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="wa-chart-panel">
+                    <div class="wa-chart-head">
+                        <div>
+                            <h5 class="wa-chart-title"><i class="bi bi-pie-chart-fill text-warning"></i> توزیع قالب‌های ارسالی</h5>
+                            <small class="text-white-50">متن، صوت/ویس، تصویر و ویدیو</small>
+                        </div>
+                    </div>
+                    <div class="wa-donut-wrap">
+                        <canvas id="rmMediaChart"></canvas>
+                    </div>
+                    <div class="wa-donut-legend">
+                        <span><i class="bi bi-circle-fill" style="color:#22d3ee"></i> متن ({{ stats.media.text }})</span>
+                        <span><i class="bi bi-circle-fill" style="color:#fbbf24"></i> صوت ({{ stats.media.voice }})</span>
+                        <span><i class="bi bi-circle-fill" style="color:#34d399"></i> تصویر ({{ stats.media.photo }})</span>
+                        <span><i class="bi bi-circle-fill" style="color:#f43f5e"></i> ویدیو ({{ stats.media.video }})</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {# ۴. جدول تاریخچه برندگان قرعه‌کشی (فقط ۵ نفر آخر + دکمه مشاهده همه برندگان) #}
+        <div class="wa-table-card mb-3 wa-anim wa-anim-d2" id="lotterySection">
+            <div class="p-3 pb-2 d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom border-white border-opacity-10">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h5 class="wa-chart-title mb-0">
+                        <i class="bi bi-trophy-fill text-warning"></i>
+                        تاریخچه برندگان قرعه‌کشی
+                        {% if stats.winners_count > 5 %}
+                            <small class="text-white-50 fw-normal fs-6">(۵ نفر آخر از {{ stats.winners_count }})</small>
+                        {% else %}
+                            ({{ stats.winners_count }})
+                        {% endif %}
+                    </h5>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a href="{% url 'agent:users' slug=agent.slug %}?winners=1" class="wa-btn is-sm">
+                        <i class="bi bi-list-ul"></i> مشاهده همه برندگان
+                    </a>
+                    {% if can_manage %}
+                        <button type="button" class="wa-btn is-sm rm-btn-lottery" onclick="openRmLotteryModal()">
+                            <i class="bi bi-dice-5-fill"></i> اجرای قرعه‌کشی جدید
+                        </button>
+                    {% endif %}
+                </div>
+            </div>
+            {% if recent_winners %}
+                <div class="table-responsive">
+                    <table class="wa-table" id="rmWinnersTable">
+                        <thead>
+                            <tr>
+                                <th>نام برنده</th>
+                                <th>شماره موبایل</th>
+                                <th>استان / شهر</th>
+                                <th>کد روایت برنده</th>
+                                <th>زمان ثبت</th>
+                                <th>پیام تبریک در ربات</th>
+                                {% if can_manage %}<th>عملیات</th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for w in recent_winners %}
+                            <tr data-winner-id="{{ w.winner_id }}">
+                                <td><strong class="text-white">{{ w.full_name }}</strong></td>
+                                <td>
+                                    <span dir="ltr" data-masked="{{ w.masked_phone }}" data-full="{{ w.phone }}">{{ w.masked_phone }}</span>
+                                    <button type="button" class="rm-icon-btn" onclick="togglePhoneMask(this)" title="نمایش/مخفی شماره">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </td>
+                                <td>{{ w.province }}{% if w.city and w.city != w.province %}، {{ w.city }}{% endif %}</td>
+                                <td>
+                                    {% if w.tracking_code %}
+                                        <a href="{% url 'agent:memory_detail' slug=agent.slug tracking_code=w.tracking_code %}" class="wa-code text-decoration-none">{{ w.tracking_code }}</a>
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td class="wa-date">{{ w.drawn_at_jalali }}</td>
+                                <td>
+                                    {% if w.notified %}
+                                        <span class="wa-review-pill is-approved"><i class="bi bi-check2-all"></i> ارسال شده</span>
+                                    {% elif can_manage %}
+                                        <button type="button" class="wa-act-btn is-detail"
+                                                onclick="rmNotifyWinner('{{ w.winner_id }}', '{{ w.chat_id }}', '{{ w.full_name|escapejs }}', '{{ w.tracking_code }}', this)">
+                                            <i class="bi bi-send-fill"></i> ارسال پیام تبریک
+                                        </button>
+                                    {% else %}
+                                        <span class="wa-review-pill is-new">ارسال نشده</span>
+                                    {% endif %}
+                                </td>
+                                {% if can_manage %}
+                                <td>
+                                    <button type="button" class="wa-act-btn is-delete" onclick="rmDeleteWinner('{{ w.winner_id }}', this)" title="حذف از تاریخچه">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="p-4 text-center text-white-50 small">
+                    <i class="bi bi-trophy text-warning fs-4 d-block mb-2"></i>
+                    هنوز هیچ برنده‌ای به‌صورت رسمی در تاریخچه ثبت نشده است. با دکمه «اجرای قرعه‌کشی جدید» می‌توانید بازه زمانی دلخواه را انتخاب کرده و ابتدا آزمایشی تست کنید.
+                </div>
+            {% endif %}
+        </div>
+
+        {# ۵. نوار جستجو و فیلتر استاندارد وین ایجنت #}
+        <div class="wa-filter-bar wa-anim wa-anim-d2" id="rmStoriesFilterBar">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-lg-4">
+                    <div class="wa-input-wrap">
+                        <i class="bi bi-search"></i>
+                        <input type="text" id="rmSearchInput" value="{{ filters.q }}" class="wa-input"
+                               placeholder="جستجو در نام، موبایل، کد پیگیری، متن یا ویس...">
+                    </div>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <select id="rmFilterMedia" class="wa-select">
+                        <option value="all">همه قالب‌ها</option>
+                        <option value="text" {% if filters.media_type == 'text' %}selected{% endif %}>متن</option>
+                        <option value="voice" {% if filters.media_type == 'voice' %}selected{% endif %}>ویس / صوت</option>
+                        <option value="photo" {% if filters.media_type == 'photo' %}selected{% endif %}>تصویر</option>
+                        <option value="video" {% if filters.media_type == 'video' %}selected{% endif %}>ویدیو</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <select id="rmFilterCategory" class="wa-select">
+                        <option value="all">همه دسته‌بندی‌ها</option>
+                        {% for c in categories %}
+                            <option value="{{ c }}" {% if filters.category == c %}selected{% endif %}>{{ c }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2">
+                    <select id="rmFilterProvince" class="wa-select">
+                        <option value="all">همه استان‌ها</option>
+                        {% for p in provinces %}
+                            <option value="{{ p }}" {% if filters.province == p %}selected{% endif %}>{{ p }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-lg-2 d-flex gap-2">
+                    <select id="rmFilterSort" class="wa-select">
+                        <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>جدیدترین</option>
+                        <option value="score_desc" {% if filters.sort == 'score_desc' %}selected{% endif %}>بیشترین امتیاز AI</option>
+                    </select>
+                    <button type="button" class="wa-btn is-primary is-sm flex-shrink-0" onclick="rmApplyFilters(1)">
+                        <i class="bi bi-funnel-fill"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        {# ۶. هدر لیست، کارت‌های روایت و صفحه‌بندی زنده AJAX (۲۵ روایت در هر صفحه) #}
+        <div class="wa-list-head d-flex flex-wrap align-items-center justify-content-between gap-2 wa-anim wa-anim-d2">
+            <div>
+                نمایش <strong id="rmFilteredRange">{{ pagination.start_index }} تا {{ pagination.end_index }}</strong>
+                از <strong id="rmFilteredCount">{{ total_filtered }}</strong> روایت
+                {% if filters.chat_id %}
+                    <span class="wa-pill ms-2">فیلتر روی یک کاربر خاص</span>
+                    <a href="{% url 'agent:detail' slug=agent.slug %}" class="wa-btn is-sm ms-2">نمایش همه روایت‌ها</a>
+                {% endif %}
+            </div>
+            <div id="rmStoriesLoading" class="text-info small" style="display:none;">
+                <i class="bi bi-arrow-repeat"></i> در حال بارگذاری...
+            </div>
+        </div>
+
+        <div id="rmStoriesContainer" class="wa-anim wa-anim-d3">
+            {% include "product/agent/agents/revayat_meydan/_initial_stories.html" %}
+        </div>
+
+        <div id="rmStoriesPagination"></div>
+
+    </div>
+</div>
+
+{# مودال تمام‌صفحه قرعه‌کشی هوشمند (با انتخاب بازه زمانی) #}
+<div class="rm-lottery-overlay" id="rmLotteryModal" aria-hidden="true" dir="rtl">
+    <div class="rm-lottery-dialog">
+        <button type="button" class="rm-lottery-close" onclick="closeRmLotteryModal()" aria-label="بستن">
+            <i class="bi bi-x-lg"></i>
+        </button>
+
+        <div class="rm-lottery-header">
+            <div class="rm-lottery-crown"><i class="bi bi-trophy-fill"></i></div>
+            <h2>اجرای قرعه‌کشی «روایت میدان»</h2>
+            <p>بازه زمانی دلخواه را انتخاب کنید؛ قرعه‌کشی روی روایت‌های همان بازه انجام می‌شود (هر روایت بیشتر = شانس بیشتر) و برندگان قبلی خودکار حذف می‌شوند.</p>
+        </div>
+
+        <div class="rm-range-picker" id="rmLotteryRangePicker" role="group" aria-label="انتخاب بازه زمانی قرعه‌کشی">
+            <button type="button" class="rm-range-pill" data-lottery-range="today"><i class="bi bi-sun-fill"></i> امروز</button>
+            <button type="button" class="rm-range-pill" data-lottery-range="3d"><i class="bi bi-calendar3"></i> ۳ روز گذشته</button>
+            <button type="button" class="rm-range-pill" data-lottery-range="7d"><i class="bi bi-calendar-week"></i> ۷ روز گذشته</button>
+            <button type="button" class="rm-range-pill" data-lottery-range="30d"><i class="bi bi-calendar-month"></i> ماه گذشته</button>
+            <button type="button" class="rm-range-pill is-active" data-lottery-range="all"><i class="bi bi-infinity"></i> کل بازه</button>
+        </div>
+
+        <div class="rm-lottery-pool-bar">
+            <div><span>بازه فعال:</span> <strong id="rmPoolRangeLabel">کل بازه (همه روایت‌ها)</strong></div>
+            <div><span>روایت‌های واجد شرایط:</span> <strong id="rmPoolStories">{{ stats.eligible_stories_count }}</strong></div>
+            <div><span>افراد واجد شرایط:</span> <strong id="rmPoolUsers">{{ stats.eligible_users_count }}</strong></div>
+            <div><span>برندگان قبلی (حذف‌شده):</span> <strong id="rmPoolExcluded">{{ stats.winners_count }}</strong></div>
+        </div>
+
+        <div class="rm-lottery-controls">
+            <label for="rmWinnerCount">تعداد برنده در این نوبت:</label>
+            <input type="number" id="rmWinnerCount" value="1" min="1" max="50" class="rm-count-input">
+            <button type="button" id="rmDrawBtn" class="wa-btn rm-btn-lottery" onclick="rmRunLotteryDraw()">
+                <i class="bi bi-dice-5-fill"></i> شروع قرعه‌کشی
+            </button>
+        </div>
+
+        <div class="rm-slot-stage" id="rmSlotStage" style="display:none;">
+            <div class="rm-slot-label">در حال انتخاب تصادفی از میان روایت‌های بازه انتخاب‌شده...</div>
+            <div class="rm-slot-window"><div id="rmSlotName">🌙 روایت میدان</div></div>
+        </div>
+
+        <canvas id="rmConfettiCanvas" class="rm-confetti-canvas"></canvas>
+
+        <div id="rmLotteryResultsWrap" style="display:none;">
+            <div class="rm-test-banner" id="rmTestBanner">
+                <i class="bi bi-shield-check"></i>
+                <span><strong>حالت آزمایشی (امن):</strong> این نتیجه هنوز در تاریخچه برندگان ذخیره نشده و هیچ پیامی برای کسی ارسال نشده است.</span>
+            </div>
+
+            <div class="rm-winners-grid" id="rmDrawnWinnersList"></div>
+
+            <div class="rm-lottery-footer-actions">
+                <button type="button" id="rmSaveWinnersBtn" class="wa-btn rm-btn-save" onclick="rmSaveDrawnWinners()">
+                    <i class="bi bi-check-circle-fill"></i> تایید و ثبت نهایی در تاریخچه برندگان
+                </button>
+                <button type="button" class="wa-btn" onclick="rmRunLotteryDraw()">
+                    <i class="bi bi-arrow-repeat"></i> قرعه‌کشی مجدد (تست)
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block footer_wrapper %}
+{{ block.super }}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const root = document.querySelector('[data-rm-root="1"]');
+    if (!root) return;
+
+    const CSRF = root.dataset.csrf;
+    const API_URL = root.dataset.apiUrl;
+    const DETAIL_BASE_URL = root.dataset.detailBaseUrl;
+    const CHAT_ID = root.dataset.chatId || '';
+    const DELETE_URL = root.dataset.deleteUrl;
+    const DRAW_URL = root.dataset.lotteryDrawUrl;
+    const SAVE_URL = root.dataset.lotterySaveUrl;
+    const NOTIFY_URL = root.dataset.lotteryNotifyUrl;
+    const DELETE_WIN_URL = root.dataset.lotteryDeleteUrl;
+
+    const chartSeries = {{ chart_series_json|safe }};
+    const statsData = {{ stats_json|safe }};
+    const lotteryPools = {{ lottery_pools_json|safe }};
+    const initialPagination = {{ pagination_json|safe }};
+
+    // ---------- Charts ----------
+    let trendChart = null;
+    function renderTrend(rangeKey) {
+        const ctx = document.getElementById('rmTrendChart');
+        if (!ctx || !window.Chart) return;
+        const ds = chartSeries[rangeKey] || chartSeries['7d'];
+        if (trendChart) trendChart.destroy();
+        trendChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ds.labels,
+                datasets: [
+                    { label: 'کل روایت‌ها', data: ds.total, borderColor: '#22d3ee', backgroundColor: 'rgba(6,182,212,0.18)', fill: true, tension: 0.35 },
+                    { label: 'امتیاز ۸+', data: ds.high, borderColor: '#fbbf24', backgroundColor: 'rgba(251,191,36,0.10)', fill: true, tension: 0.35 }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#cbd5e1' } } },
+                scales: {
+                    x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                    y: { beginAtZero: true, ticks: { color: '#94a3b8', precision: 0 }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                }
+            }
+        });
+    }
+    renderTrend('7d');
+
+    document.querySelectorAll('#rmRangeTabs button').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#rmRangeTabs button').forEach(b => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            renderTrend(btn.dataset.range);
+        });
+    });
+
+    if (window.Chart && document.getElementById('rmMediaChart')) {
+        new Chart(document.getElementById('rmMediaChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['متن', 'صوت/ویس', 'تصویر', 'ویدیو'],
+                datasets: [{
+                    data: [statsData.media.text, statsData.media.voice, statsData.media.photo, statsData.media.video],
+                    backgroundColor: ['#22d3ee', '#fbbf24', '#34d399', '#f43f5e'],
+                    borderWidth: 0
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { display: false } } }
+        });
+    }
+
+    // ---------- AJAX Pagination Renderer ----------
+    function renderStoriesPagination(pg) {
+        const wrap = document.getElementById('rmStoriesPagination');
+        if (!wrap) return;
+        const rangeEl = document.getElementById('rmFilteredRange');
+        if (rangeEl) rangeEl.textContent = pg.total_items ? `${pg.start_index} تا ${pg.end_index}` : '۰';
+        if (!pg || pg.total_pages <= 1) {
+            wrap.innerHTML = '';
+            return;
+        }
+        const btns = pg.page_numbers.map(p => {
+            if (p === '...') return '<span class="rm-page-dots">…</span>';
+            const active = p === pg.page ? 'is-active' : '';
+            return `<button type="button" class="rm-page-btn ${active}" onclick="rmApplyFilters(${p}, true)">${p}</button>`;
+        }).join('');
+
+        wrap.innerHTML = `
+            <div class="rm-pagination-wrap">
+                <div class="rm-page-info">
+                    نمایش <strong>${pg.start_index} تا ${pg.end_index}</strong> از <strong>${pg.total_items}</strong> روایت
+                    • صفحه <strong>${pg.page}</strong> از <strong>${pg.total_pages}</strong>
+                </div>
+                <div class="rm-pagination">
+                    <button type="button" class="rm-page-btn" ${pg.has_prev ? '' : 'disabled'} onclick="rmApplyFilters(${pg.prev_page}, true)">
+                        <i class="bi bi-chevron-right"></i> قبلی
+                    </button>
+                    ${btns}
+                    <button type="button" class="rm-page-btn" ${pg.has_next ? '' : 'disabled'} onclick="rmApplyFilters(${pg.next_page}, true)">
+                        بعدی <i class="bi bi-chevron-left"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+    renderStoriesPagination(initialPagination);
+
+    // ---------- AJAX Filters & Page Switch (25 stories per page) ----------
+    window.rmApplyFilters = async function(page = 1, scrollToTop = false) {
+        const q = document.getElementById('rmSearchInput').value.trim();
+        const media_type = document.getElementById('rmFilterMedia').value;
+        const category = document.getElementById('rmFilterCategory').value;
+        const province = document.getElementById('rmFilterProvince').value;
+        const sort = document.getElementById('rmFilterSort').value;
+
+        const params = new URLSearchParams({ q, media_type, category, province, sort, page: String(page) });
+        if (CHAT_ID) params.set('chat_id', CHAT_ID);
+
+        const urlParams = new URLSearchParams();
+        if (q) urlParams.set('q', q);
+        if (media_type !== 'all') urlParams.set('media_type', media_type);
+        if (category !== 'all') urlParams.set('category', category);
+        if (province !== 'all') urlParams.set('province', province);
+        if (sort !== 'newest') urlParams.set('sort', sort);
+        if (CHAT_ID) urlParams.set('chat_id', CHAT_ID);
+        if (page > 1) urlParams.set('page', String(page));
+        const nextUrl = urlParams.toString() ? `${DETAIL_BASE_URL}?${urlParams.toString()}` : DETAIL_BASE_URL;
+        window.history.replaceState({}, '', nextUrl);
+
+        const container = document.getElementById('rmStoriesContainer');
+        const loadingEl = document.getElementById('rmStoriesLoading');
+        container.style.opacity = '0.5';
+        if (loadingEl) loadingEl.style.display = 'inline-block';
+
+        try {
+            const resp = await fetch(`${API_URL}?${params.toString()}`);
+            const data = await resp.json();
+            if (!data.ok) throw new Error(data.error || 'خطا در دریافت داده‌ها');
+            document.getElementById('rmFilteredCount').textContent = data.total_filtered;
+            if (!data.stories.length) {
+                container.innerHTML = '<div class="wa-empty"><i class="bi bi-inbox"></i><h4>روایتی با این فیلتر پیدا نشد</h4><p>فیلترها را تغییر دهید.</p></div>';
+            } else {
+                container.innerHTML = '<div class="row g-3">' + data.stories.map(m => `
+                    <div class="col-12 col-xl-6 wa-memory-col" data-tracking="${m.tracking_code}">
+                        <article class="wa-memory-card is-status-approved">
+                            <div class="wa-mem-top">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <a href="${m.detail_url}" class="wa-code text-decoration-none">${m.tracking_code}</a>
+                                    <span class="wa-badge ${m.media_badge}"><i class="bi ${m.media_icon}"></i> ${m.media_label}</span>
+                                    ${m.ai_score ? `<span class="wa-score ${m.score_tier}"><i class="bi bi-star-fill"></i> ${m.ai_score}/10</span>` : ''}
+                                    ${m.ai_category ? `<span class="wa-cat">${m.ai_category}</span>` : ''}
+                                </div>
+                                ${m.event_date ? `<span class="wa-review-pill is-new"><i class="bi bi-calendar-event"></i> ${m.event_date}</span>` : ''}
+                            </div>
+                            <div class="wa-sender-row">
+                                <span><i class="bi bi-person-fill"></i> <strong>${m.full_name}</strong></span>
+                                <span dir="ltr"><i class="bi bi-telephone-fill"></i> ${m.masked_phone}</span>
+                                ${m.province ? `<span class="text-info"><i class="bi bi-geo-alt-fill"></i> ${m.province}${m.city && m.city !== m.province ? '، ' + m.city : ''}</span>` : ''}
+                                <span class="wa-date"><i class="bi bi-clock"></i> ${m.created_at_jalali}</span>
+                            </div>
+                            ${m.ai_summary ? `<div class="wa-ai-summary"><i class="bi bi-stars text-info"></i><span><strong>خلاصه AI:</strong> ${m.ai_summary}</span></div>` : ''}
+                            ${m.transcript ? `<div class="wa-mem-text"><small class="d-block text-info fw-bold mb-1"><i class="bi bi-mic-fill"></i> پیاده‌سازی ویس:</small>${m.transcript.slice(0,240)}</div>` : (m.text_or_caption ? `<div class="wa-mem-text">${m.text_or_caption.slice(0,240)}</div>` : '')}
+                            <div class="wa-mem-actions">
+                                <a href="${m.detail_url}" class="wa-act-btn is-detail"><i class="bi bi-eye-fill"></i> جزئیات کامل</a>
+                                {% if can_manage %}<button type="button" class="wa-act-btn is-delete ms-auto" onclick="rmDeleteStory('${m.tracking_code}', this)"><i class="bi bi-trash3"></i> حذف</button>{% endif %}
+                            </div>
+                        </article>
+                    </div>
+                `).join('') + '</div>';
+            }
+            if (data.pagination) renderStoriesPagination(data.pagination);
+            if (scrollToTop) {
+                const anchor = document.getElementById('rmStoriesFilterBar');
+                if (anchor) anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            container.style.opacity = '1';
+            if (loadingEl) loadingEl.style.display = 'none';
+        }
+    };
+
+    let searchTimer = null;
+    document.getElementById('rmSearchInput').addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => rmApplyFilters(1), 300);
+    });
+    document.getElementById('rmSearchInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') rmApplyFilters(1);
+    });
+    ['rmFilterMedia', 'rmFilterCategory', 'rmFilterProvince', 'rmFilterSort'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', () => rmApplyFilters(1));
+    });
+
+    // ---------- Delete Story ----------
+    window.rmDeleteStory = async function(code, btn) {
+        if (!confirm(`آیا از حذف کامل روایت ${code} مطمئن هستید؟`)) return;
+        btn.disabled = true;
+        try {
+            const resp = await fetch(DELETE_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+                body: JSON.stringify({ tracking_code: code })
+            });
+            const data = await resp.json();
+            if (!data.ok) throw new Error(data.error || 'خطا در حذف');
+            const col = btn.closest('.wa-memory-col');
+            if (col) col.remove();
+        } catch (err) {
+            alert(err.message);
+            btn.disabled = false;
+        }
+    };
+
+    // ---------- Phone Mask Toggle ----------
+    window.togglePhoneMask = function(btn) {
+        const span = btn.previousElementSibling;
+        if (!span) return;
+        const showingFull = span.dataset.showing === '1';
+        span.textContent = showingFull ? span.dataset.masked : span.dataset.full;
+        span.dataset.showing = showingFull ? '0' : '1';
+        btn.innerHTML = showingFull ? '<i class="bi bi-eye"></i>' : '<i class="bi bi-eye-slash"></i>';
+    };
+
+    // ---------- Lottery Modal ----------
+    let lastDrawPayload = null;
+    let isSaved = false;
+    let selectedLotteryRange = 'all';
+
+    function updateLotteryPoolPreview(rangeKey) {
+        selectedLotteryRange = rangeKey || 'all';
+        const info = lotteryPools[selectedLotteryRange] || lotteryPools['all'] || { label: 'کل بازه', stories_count: 0, users_count: 0 };
+        document.getElementById('rmPoolRangeLabel').textContent = info.label;
+        document.getElementById('rmPoolStories').textContent = info.stories_count;
+        document.getElementById('rmPoolUsers').textContent = info.users_count;
+    }
+
+    document.querySelectorAll('#rmLotteryRangePicker button').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#rmLotteryRangePicker button').forEach(b => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            updateLotteryPoolPreview(btn.dataset.lotteryRange);
+        });
+    });
+
+    window.openRmLotteryModal = function() {
+        updateLotteryPoolPreview(selectedLotteryRange);
+        const m = document.getElementById('rmLotteryModal');
+        m.classList.add('is-open');
+        m.setAttribute('aria-hidden', 'false');
+    };
+    window.closeRmLotteryModal = function() {
+        const m = document.getElementById('rmLotteryModal');
+        m.classList.remove('is-open');
+        m.setAttribute('aria-hidden', 'true');
+    };
+
+    function fireConfetti() {
+        const canvas = document.getElementById('rmConfettiCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        const colors = ['#22d3ee', '#fbbf24', '#34d399', '#f472b6', '#ffffff'];
+        const pieces = Array.from({ length: 90 }, () => ({
+            x: Math.random() * canvas.width, y: -20 - Math.random() * 120,
+            r: 4 + Math.random() * 5, c: colors[Math.floor(Math.random() * colors.length)],
+            vy: 2.5 + Math.random() * 3.5, vx: (Math.random() - 0.5) * 3, rot: Math.random() * 360
+        }));
+        let frame = 0;
+        function tick() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            pieces.forEach(p => {
+                p.x += p.vx; p.y += p.vy; p.rot += 6;
+                ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot * Math.PI / 180);
+                ctx.fillStyle = p.c; ctx.fillRect(-p.r/2, -p.r/2, p.r, p.r * 1.6); ctx.restore();
+            });
+            frame++;
+            if (frame < 130) requestAnimationFrame(tick);
+            else ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        tick();
+    }
+
+    window.rmRunLotteryDraw = async function() {
+        const count = Math.max(1, parseInt(document.getElementById('rmWinnerCount').value || '1', 10));
+        const drawBtn = document.getElementById('rmDrawBtn');
+        const slotStage = document.getElementById('rmSlotStage');
+        const slotName = document.getElementById('rmSlotName');
+        const resWrap = document.getElementById('rmLotteryResultsWrap');
+        const saveBtn = document.getElementById('rmSaveWinnersBtn');
+        const testBanner = document.getElementById('rmTestBanner');
+
+        drawBtn.disabled = true;
+        resWrap.style.display = 'none';
+        slotStage.style.display = 'block';
+        isSaved = false;
+        lastDrawPayload = null;
+
+        try {
+            const resp = await fetch(DRAW_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+                body: JSON.stringify({ count, date_range: selectedLotteryRange })
+            });
+            const data = await resp.json();
+            if (!data.ok) throw new Error(data.error || 'خطا در اجرای قرعه‌کشی');
+
+            document.getElementById('rmPoolRangeLabel').textContent = data.date_range_label || '';
+            document.getElementById('rmPoolStories').textContent = data.pool_stories_count;
+            document.getElementById('rmPoolUsers').textContent = data.pool_users_count;
+            document.getElementById('rmPoolExcluded').textContent = data.excluded_winners_count;
+
+            const names = (data.reel_names && data.reel_names.length) ? data.reel_names : data.winners.map(w => w.full_name);
+            let ticks = 0;
+            await new Promise(resolve => {
+                const iv = setInterval(() => {
+                    slotName.textContent = names[ticks % names.length];
+                    ticks++;
+                    if (ticks >= 26) {
+                        clearInterval(iv);
+                        slotName.textContent = data.winners[0].full_name;
+                        resolve();
+                    }
+                }, 75);
+            });
+
+            slotStage.style.display = 'none';
+            lastDrawPayload = data;
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i class="bi bi-check-circle-fill"></i> تایید و ثبت نهایی در تاریخچه برندگان';
+            testBanner.className = 'rm-test-banner';
+            testBanner.innerHTML = `<i class="bi bi-shield-check"></i><span><strong>حالت آزمایشی (امن) • بازه «${data.date_range_label}»:</strong> این نتیجه هنوز در تاریخچه برندگان ذخیره نشده و هیچ پیامی برای کسی ارسال نشده است.</span>`;
+
+            document.getElementById('rmDrawnWinnersList').innerHTML = data.winners.map(w => `
+                <div class="rm-winner-card" data-wid="${w.winner_id}">
+                    <div class="rm-winner-rank">#${w.rank}</div>
+                    <div class="rm-winner-info">
+                        <h4>${w.full_name}</h4>
+                        <div class="rm-winner-meta">
+                            <span><i class="bi bi-phone"></i>
+                                <span dir="ltr" data-masked="${w.masked_phone}" data-full="${w.phone}">${w.masked_phone}</span>
+                                <button type="button" class="rm-icon-btn" onclick="togglePhoneMask(this)" title="نمایش شماره کامل"><i class="bi bi-eye"></i></button>
+                            </span>
+                            <span><i class="bi bi-geo-alt"></i> ${w.province}${w.city && w.city !== w.province ? '، ' + w.city : ''}</span>
+                            <span><i class="bi bi-ticket-perforated"></i> ${w.user_stories_count} روایت در این بازه</span>
+                            <span><i class="bi bi-hash"></i> <span class="wa-code">${w.tracking_code}</span></span>
+                        </div>
+                    </div>
+                    <div>
+                        <button type="button" class="wa-act-btn is-detail rm-notify-btn" disabled
+                                onclick="rmNotifyWinner('${w.winner_id}', '${w.chat_id}', '${w.full_name.replace(/'/g, "\\'")}', '${w.tracking_code}', this)"
+                                title="ابتدا برندگان را ثبت نهایی کنید">
+                            <i class="bi bi-send-fill"></i> ارسال تبریک
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            resWrap.style.display = 'block';
+            fireConfetti();
+        } catch (err) {
+            slotStage.style.display = 'none';
+            alert(err.message);
+        } finally {
+            drawBtn.disabled = false;
+        }
+    };
+
+    window.rmSaveDrawnWinners = async function() {
+        if (!lastDrawPayload || isSaved) return;
+        const btn = document.getElementById('rmSaveWinnersBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="bi bi-hourglass-split"></i> در حال ثبت نهایی...';
+        try {
+            const resp = await fetch(SAVE_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+                body: JSON.stringify({ round_id: lastDrawPayload.round_id, winners: lastDrawPayload.winners })
+            });
+            const data = await resp.json();
+            if (!data.ok) throw new Error(data.error || 'خطا در ثبت نهایی');
+            isSaved = true;
+            btn.innerHTML = '<i class="bi bi-check2-all"></i> با موفقیت در تاریخچه ثبت شد';
+            const tb = document.getElementById('rmTestBanner');
+            tb.className = 'rm-test-banner is-saved';
+            tb.innerHTML = '<i class="bi bi-check-circle-fill"></i><span><strong>ثبت نهایی انجام شد!</strong> حالا می‌توانید برای هر برنده با دکمه «ارسال تبریک» پیام رسمی در ربات بله بفرستید.</span>';
+            document.querySelectorAll('.rm-notify-btn').forEach(b => { b.disabled = false; b.title = 'ارسال پیام تبریک در ربات بله'; });
+        } catch (err) {
+            alert(err.message);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check-circle-fill"></i> تایید و ثبت نهایی در تاریخچه برندگان';
+        }
+    };
+
+    window.rmNotifyWinner = async function(winnerId, chatId, fullName, trackingCode, btn) {
+        if (!confirm(`آیا پیام تبریک برنده شدن در قرعه‌کشی برای «${fullName}» در ربات بله ارسال شود؟`)) return;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="bi bi-hourglass-split"></i> ارسال...';
+        try {
+            const resp = await fetch(NOTIFY_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+                body: JSON.stringify({ winner_id: winnerId, chat_id: chatId, full_name: fullName, tracking_code: trackingCode })
+            });
+            const data = await resp.json();
+            if (!data.ok) throw new Error(data.error || 'خطا در ارسال پیام');
+            btn.outerHTML = '<span class="wa-review-pill is-approved"><i class="bi bi-check2-all"></i> ارسال شد</span>';
+        } catch (err) {
+            alert(err.message);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-send-fill"></i> ارسال تبریک';
+        }
+    };
+
+    window.rmDeleteWinner = async function(winnerId, btn) {
+        if (!confirm('آیا این برنده از تاریخچه قرعه‌کشی حذف شود؟')) return;
+        btn.disabled = true;
+        try {
+            const resp = await fetch(DELETE_WIN_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+                body: JSON.stringify({ winner_id: winnerId })
+            });
+            const data = await resp.json();
+            if (!data.ok) throw new Error(data.error || 'خطا در حذف برنده');
+            const tr = btn.closest('tr');
+            if (tr) tr.remove();
+        } catch (err) {
+            alert(err.message);
+            btn.disabled = false;
+        }
+    };
+});
+</script>
+{% endblock %}

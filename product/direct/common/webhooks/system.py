@@ -11,9 +11,11 @@ from payment.constants import WINDIRECT_FOLLOWER_PRO_THRESHOLD, WINDIRECT_MISMAT
 from product.direct.common import boxapi
 from product.direct.common.cache_store import (
     clear_boxapi_accounts_cache,
+    set_page_meta_alert,
     set_posts_cache,
     set_stories_cache,
 )
+from product.direct.common.safety import analyze_meta_error
 from product.direct.connections.models import InstagramConnection
 from product.direct.connections.services import download_and_save_profile_picture
 from product.direct.subscriptions.services import (
@@ -227,23 +229,41 @@ def handle_list_stories(payload: dict[str, Any]) -> bool:
 
 
 def handle_action_callback(payload: dict[str, Any], action: str) -> bool:
-    """تأییدیهٔ اجرای اکشن‌های خروجی BoxAPI را ثبت می‌کند و پیام بعدی صف دایرکت را ارسال می‌نماید."""
+    """تأییدیهٔ اجرای اکشن‌های خروجی BoxAPI را ثبت می‌کند، خطاهای جدی متا را هشدار می‌دهد و صف دایرکت را پیش می‌برد."""
     data = payload.get("data") or {}
+    req_obj = data.get("request") if isinstance(data.get("request"), dict) else {}
+    res_obj = data.get("result") if isinstance(data.get("result"), dict) else {}
+    account_id = str(
+        payload.get("account_id")
+        or data.get("account_id")
+        or req_obj.get("account_id")
+        or ""
+    ).strip()
+
     success = data.get("success")
     if success is False:
+        err_obj = data.get("error") or res_obj.get("error")
         logger.warning(
-            "BoxAPI action callback failed | action=%s | event_id=%s | error=%s",
+            "BoxAPI action callback failed | action=%s | account_id=%s | event_id=%s | error=%s",
             action,
+            account_id,
             payload.get("event_id"),
-            data.get("error"),
+            err_obj,
         )
+        meta_alert = analyze_meta_error(err_obj)
+        if meta_alert and account_id:
+            set_page_meta_alert(
+                account_id,
+                {
+                    **meta_alert,
+                    "action": action,
+                    "detected_at": timezone.now().isoformat(),
+                },
+            )
     else:
         logger.debug("BoxAPI action callback ok | action=%s | event_id=%s", action, payload.get("event_id"))
 
     if action in ("send_message", "send_generic_template", "send_media"):
-        req_obj = data.get("request") if isinstance(data.get("request"), dict) else {}
-        res_obj = data.get("result") if isinstance(data.get("result"), dict) else {}
-        account_id = str(payload.get("account_id") or data.get("account_id") or req_obj.get("account_id") or "").strip()
         recipient_id = str(
             req_obj.get("recipient_id")
             or res_obj.get("recipient_id")

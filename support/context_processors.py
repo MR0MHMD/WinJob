@@ -1,4 +1,4 @@
-"""Context processor for WinJob Support v2 (Per-line sidebar + line switcher + backwards compatibility)."""
+"""Context processor for WinJob Support v2 (Per-line sidebar + line switcher + multi-role support)."""
 from support.navigation import (
     LINES_META,
     build_sidebar_groups,
@@ -13,9 +13,12 @@ def support_menu(request):
     if not user or not user.is_authenticated or not getattr(user, "has_support_access", False):
         return {}
 
+    accessible_lines = get_accessible_lines(user)
+    accessible_keys = [ln["key"] for ln in accessible_lines]
+
     active_line_key = detect_active_line(request)
-    if user.is_windirect_partner and not user.is_top_manager:
-        active_line_key = "windirect"
+    if active_line_key not in accessible_keys and accessible_keys:
+        active_line_key = accessible_keys[0]
 
     sidebar_groups = build_sidebar_groups(user, active_line_key)
     role_label = get_role_label(user)
@@ -38,7 +41,7 @@ def support_menu(request):
 
     return {
         "support_active_line": LINES_META.get(active_line_key, LINES_META["hq"]),
-        "support_line_switcher": get_accessible_lines(user),
+        "support_line_switcher": accessible_lines,
         "support_sidebar_groups": sidebar_groups,
         "support_user_role_label": role_label,
         "support_menu_grouped": legacy_grouped,

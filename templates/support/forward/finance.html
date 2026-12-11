@@ -1,25 +1,26 @@
 {% extends 'support/base.html' %}
 {% load static humanize jformat %}
 
-{% block title %}مدیریت مالی وین فوروارد{% endblock %}
+{% block title %}مدیریت مالی و تسهیم درآمد وین فوروارد{% endblock %}
 
 {% block content %}
 <div class="sp-sec-head">
     <div>
-        <h1 class="sp-sec-title fs-4"><i class="bi bi-cash-stack"></i> داشبورد جامع مالی وین فوروارد</h1>
-        <p class="text-white-50 small mb-0 mt-1">گزارش فروش بسته‌های توکن، نمودار ۵ بازه‌ای زنده و تسهیم درآمد (محرمانه: مدیرعامل و توسعه‌دهنده)</p>
+        <h1 class="sp-sec-title fs-4"><i class="bi bi-cash-stack"></i> داشبورد جامع مالی و تسهیم درآمد وین فوروارد</h1>
+        <p class="text-white-50 small mb-0 mt-1">گزارش فروش بسته‌های توکن، نمودار ۵ بازه‌ای زنده، ۵ کارت تسهیم (۱۰٪ نگهداری + ۹۰٪ سود خالص) و درآمد فردبه‌فرد (محرمانه: مدیرعامل و توسعه‌دهنده)</p>
     </div>
     <a href="{% url 'support:forward_dashboard' %}" class="sp-btn"><i class="bi bi-arrow-right"></i> بازگشت به مانیتورینگ</a>
 </div>
 
+{# ۱. KPIهای کلان فروش وین فوروارد #}
 <div class="row g-3 mb-4">
     <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-emerald"><i class="bi bi-cash-coin"></i></span><div><div class="sp-kpi-lbl">فروش کل وین فوروارد</div><div class="sp-kpi-val">{{ total_gross_all|intcomma }} تومان</div><div class="sp-kpi-sub">{{ orders_count|intcomma }} سفارش موفق</div></div></div></div></div>
-    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-sky"><i class="bi bi-calendar-event"></i></span><div><div class="sp-kpi-lbl">فروش ماه جاری ({{ current_month_label }})</div><div class="sp-kpi-val">{{ total_gross_month|intcomma }} تومان</div><div class="sp-kpi-sub">میانگین سفارش (AOV): {{ aov|intcomma }}</div></div></div></div></div>
-    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-gold"><i class="bi bi-coin"></i></span><div><div class="sp-kpi-lbl">کل توکن فروخته‌شده</div><div class="sp-kpi-val">{{ total_tokens_sold|intcomma }}</div></div></div></div></div>
-    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-orange"><i class="bi bi-pie-chart-fill"></i></span><div><div class="sp-kpi-lbl">سهم مدیرعامل / توسعه‌دهنده</div><div class="sp-kpi-val">{{ split_totals.ceo|intcomma }} / {{ split_totals.dev|intcomma }}</div><div class="sp-kpi-sub">نگهداری سیستم: {{ split_totals.maint|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-orange"><i class="bi bi-calendar-event"></i></span><div><div class="sp-kpi-lbl">فروش ماه جاری ({{ current_month_label }})</div><div class="sp-kpi-val">{{ total_gross_month|intcomma }} تومان</div><div class="sp-kpi-sub">میانگین سفارش (AOV): {{ aov|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-gold"><i class="bi bi-coin"></i></span><div><div class="sp-kpi-lbl">کل توکن فروخته‌شده</div><div class="sp-kpi-val">{{ total_tokens_sold|intcomma }}</div><div class="sp-kpi-sub">توکن هدیه کد معرف: {{ total_bonus_tokens|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-sky"><i class="bi bi-pie-chart-fill"></i></span><div><div class="sp-kpi-lbl">سود خالص تسهیم‌شده (۹۰٪)</div><div class="sp-kpi-val">{{ split_all.net_profit|intcomma }} تومان</div><div class="sp-kpi-sub">نگهداری سیستم ۱۰٪: {{ split_all.maint|intcomma }}</div></div></div></div></div>
 </div>
 
-{# نمودار خطی فروش ۵ بازه‌ای زنده (فقط بازه‌های دارای فروش) #}
+{# ۲. نمودار خطی فروش ۵ بازه‌ای زنده #}
 <div class="sp-card mb-4">
     <div class="sp-sec-head">
         <div>
@@ -40,7 +41,97 @@
     </div>
 </div>
 
-{# تفکیک پلن‌ها + سفارش‌های پرداخت‌شده #}
+{# ۳. ۵ کارت تسهیم درآمد از مدل ForwardAffiliateCommission #}
+<div class="sp-sec-head">
+    <h2 class="sp-sec-title"><i class="bi bi-pie-chart-fill"></i> تسهیم دقیق درآمد وین فوروارد (۵ سرفصل رسمی)</h2>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-4 col-xl">
+        <div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-orange"><i class="bi bi-person-badge-fill"></i></span><div><div class="sp-kpi-lbl">سهم مدیرعامل</div><div class="sp-kpi-val">{{ split_all.ceo|intcomma }}</div><div class="sp-kpi-sub">ماه جاری: {{ split_month.ceo|intcomma }}</div></div></div></div>
+    </div>
+    <div class="col-6 col-lg-4 col-xl">
+        <div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-purple"><i class="bi bi-code-slash"></i></span><div><div class="sp-kpi-lbl">سهم توسعه‌دهنده</div><div class="sp-kpi-val">{{ split_all.dev|intcomma }}</div><div class="sp-kpi-sub">ماه جاری: {{ split_month.dev|intcomma }}</div></div></div></div>
+    </div>
+    <div class="col-6 col-lg-4 col-xl">
+        <div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-sky"><i class="bi bi-briefcase-fill"></i></span><div><div class="sp-kpi-lbl">سهم شرکای تجاری</div><div class="sp-kpi-val">{{ split_all.partner|intcomma }}</div><div class="sp-kpi-sub">ماه جاری: {{ split_month.partner|intcomma }}</div></div></div></div>
+    </div>
+    <div class="col-6 col-lg-6 col-xl">
+        <div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-emerald"><i class="bi bi-megaphone-fill"></i></span><div><div class="sp-kpi-lbl">سهم بازاریابان</div><div class="sp-kpi-val">{{ split_all.marketer|intcomma }}</div><div class="sp-kpi-sub">ماه جاری: {{ split_month.marketer|intcomma }}</div></div></div></div>
+    </div>
+    <div class="col-12 col-lg-6 col-xl">
+        <div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-gold"><i class="bi bi-hdd-rack-fill"></i></span><div><div class="sp-kpi-lbl">نگهداری سیستم (۱۰٪)</div><div class="sp-kpi-val">{{ split_all.maint|intcomma }}</div><div class="sp-kpi-sub">ماه جاری: {{ split_month.maint|intcomma }} تومان</div></div></div></div>
+    </div>
+</div>
+
+{# ۴. درآمد تفکیکی هر شخص (فردبه‌فرد) + نمودار روند تسهیم ۶ ماهه #}
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-person-lines-fill"></i> درآمد تفکیکی هر شخص (تومان)</h2></div>
+            <div class="sp-table-scroll">
+                <table class="sp-table">
+                    <thead><tr><th>نام و شماره</th><th>نقش</th><th>تعداد</th><th>ماه جاری</th><th>کل دریافتی</th></tr></thead>
+                    <tbody>
+                        {% for p in person_earnings %}
+                            <tr>
+                                <td><div class="fw-bold text-white">{{ p.name }}</div><div class="small text-white-50 font-monospace">{{ p.phone }}</div></td>
+                                <td><span class="badge bg-light bg-opacity-10 text-white">{{ p.role }}</span></td>
+                                <td>{{ p.orders|intcomma }}</td>
+                                <td class="text-warning">{{ p.month_amount|intcomma }}</td>
+                                <td class="fw-bold text-success">{{ p.total_amount|intcomma }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5" class="text-center text-white-50 py-4">هنوز رکورد تسهیم درآمدی ثبت نشده است.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="sp-card">
+            <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-bar-chart-fill"></i> روند ماهانه تسهیم درآمد</h2></div>
+            <div class="sp-chart-box">
+                <canvas id="wdSplitTrendChart"
+                        data-labels='{{ split_trend_labels_json|safe }}'
+                        data-datasets='{{ split_trend_datasets_json|safe }}'></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ۵. دفترکل حسابرسی تسهیم (Audit Ledger) #}
+<div class="sp-card mb-4">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-shield-check"></i> دفترکل حسابرسی تسهیم سفارش‌ها (۶۰ رکورد اخیر)</h2></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead>
+                <tr><th>سفارش</th><th>خریدار</th><th>سناریو</th><th>خالص</th><th>مدیرعامل</th><th>توسعه‌دهنده</th><th>شریک</th><th>بازاریاب</th><th>نگهداری ۱۰٪</th><th>تاریخ</th></tr>
+            </thead>
+            <tbody>
+                {% for c in commissions_ledger %}
+                    <tr>
+                        <td><a href="{% url 'support:forward_order_detail' c.order_id %}" class="text-warning text-decoration-none fw-bold">#{{ c.order_id }}</a></td>
+                        <td class="text-white">{{ c.order.user.nickname|default:c.order.user.phone_number }}</td>
+                        <td><span class="badge bg-light bg-opacity-10 text-white">{{ c.get_scenario_display }}</span></td>
+                        <td class="fw-bold">{{ c.net_amount|intcomma }}</td>
+                        <td>{{ c.ceo_amount|intcomma }}</td>
+                        <td>{{ c.developer_amount|intcomma }}</td>
+                        <td class="text-info">{{ c.partner_amount|intcomma }}</td>
+                        <td class="text-success">{{ c.marketer_amount|intcomma }}</td>
+                        <td class="text-warning">{{ c.server_maintenance|intcomma }}</td>
+                        <td class="text-white-50">{{ c.created_at|jformat:"%Y/%m/%d" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="10" class="text-center text-white-50 py-4">رکورد تسهیمی ثبت نشده است.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{# ۶. تفکیک پلن‌ها + سفارش‌های پرداخت‌شده #}
 <div class="row g-3">
     <div class="col-lg-4">
         <div class="sp-card">

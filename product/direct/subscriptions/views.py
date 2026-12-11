@@ -691,41 +691,25 @@ def affiliate_chart_api(request):
 @login_required(login_url="accounts:login")
 @require_POST
 def affiliate_set_code(request):
-    """ویرایش کد معرف اختصاصی توسط شریک تجاری (یا بازاریاب)."""
-    ref = _get_affiliate_code(request.user)
-    if ref is None:
-        messages.error(request, "دسترسی غیرمجاز.")
-        return redirect("direct:dashboard")
-
-    new_code = (request.POST.get("code") or "").strip().upper()
-    if not _CODE_RE.match(new_code):
-        messages.error(request, "کد معرف باید بین ۳ تا ۴۰ کاراکتر و شامل حروف انگلیسی بزرگ، عدد، خط تیره یا زیرخط باشد.")
-        return redirect("direct:affiliate_dashboard")
-
-    if ReferralCode.objects.filter(code=new_code).exclude(pk=ref.pk).exists():
-        messages.error(request, "این کد معرف قبلاً توسط کاربر دیگری ثبت شده است.")
-        return redirect("direct:affiliate_dashboard")
-
-    ref.code = new_code
-    ref.save(update_fields=["code"])
-    messages.success(request, f"کد معرف اختصاصی شما به «{new_code}» تغییر یافت.")
+    """تغییر کد معرف توسط کاربران مسدود است (فقط سوپریوزر در پنل ادمین جنگو مجاز است)."""
+    messages.error(request, "تغییر کد معرف توسط کاربر مجاز نیست؛ کد معرف ۵ رقمی به‌صورت خودکار توسط سیستم صادر می‌شود.")
     return redirect("direct:affiliate_dashboard")
 
 
 @login_required(login_url="accounts:login")
 @require_POST
 def affiliate_add_marketer(request):
-    """اتصال یک کاربر وینجاب به‌عنوان بازاریاب زیرمجموعه توسط شریک تجاری."""
+    """اتصال یک کاربر وینجاب به‌عنوان بازاریاب زیرمجموعه با تولید خودکار کد معرف ۵ رقمی یکتا."""
     ref = _get_affiliate_code(request.user)
     if ref is None or ref.role != ReferralCode.Role.PARTNER:
         messages.error(request, "فقط شریک تجاری می‌تواند بازاریاب زیرمجموعه اضافه کند.")
         return redirect("direct:affiliate_dashboard")
 
-    phone = (request.POST.get("phone_number") or "").strip()
-    code = (request.POST.get("code") or "").strip().upper()
-
-    if not phone or not _CODE_RE.match(code):
-        messages.error(request, "شماره موبایل معتبر و کد معرف (۳ تا ۴۰ کاراکتر انگلیسی/عدد) الزامی است.")
+    phone = (request.POST.get("phone_number") or "").strip().translate(
+        str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    )
+    if not phone:
+        messages.error(request, "وارد کردن شماره موبایل معتبر بازاریاب الزامی است.")
         return redirect("direct:affiliate_dashboard")
 
     User = get_user_model()
@@ -746,26 +730,24 @@ def affiliate_add_marketer(request):
         messages.error(request, "این کاربر قبلاً به شریک تجاری دیگری متصل است.")
         return redirect("direct:affiliate_dashboard")
 
-    if ReferralCode.objects.filter(code=code).exclude(owner=target_user).exists():
-        messages.error(request, "این کد معرف قبلاً استفاده شده است؛ کد دیگری انتخاب کنید.")
-        return redirect("direct:affiliate_dashboard")
-
     if existing:
-        existing.code = code
+        # کد فعلی کاربر تغییر نمی‌کند (غیرقابل تغییر توسط کاربر)
         existing.role = ReferralCode.Role.MARKETER
         existing.parent_partner = request.user
         existing.is_active = True
-        existing.save(update_fields=["code", "role", "parent_partner", "is_active"])
+        existing.save(update_fields=["role", "parent_partner", "is_active"])
+        assigned_code = existing.code
     else:
-        ReferralCode.objects.create(
+        created = ReferralCode.objects.create(
             owner=target_user,
-            code=code,
+            code=ReferralCode.generate_unique_code(),
             role=ReferralCode.Role.MARKETER,
             parent_partner=request.user,
             is_active=True,
         )
+        assigned_code = created.code
 
-    messages.success(request, f"بازاریاب {phone} با کد معرف «{code}» به تیم شما متصل شد.")
+    messages.success(request, f"بازاریاب {phone} با کد معرف ۵ رقمی «{assigned_code}» به تیم شما متصل شد.")
     return redirect("direct:affiliate_dashboard")
 
 

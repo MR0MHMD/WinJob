@@ -7,21 +7,73 @@
 <div class="sp-sec-head">
     <div>
         <h1 class="sp-sec-title fs-4"><i class="bi bi-megaphone-fill"></i> مرکز فرماندهی لاین وین ادز</h1>
-        <p class="text-white-50 small mb-0 mt-1">مدیریت کمپین‌های تبلیغاتی، تایید ناشران و بررسی گزارش‌های عملکرد</p>
+        <p class="text-white-50 small mb-0 mt-1">مدیریت ۶ پلتفرم تبلیغاتی، تایید ناشران، کمپین‌ها و بررسی گزارش‌های عملکرد</p>
     </div>
-    {% if is_top_manager %}
-        <a href="{% url 'support:ads_finance' %}" class="sp-btn is-primary"><i class="bi bi-cash-stack"></i> داشبورد مالی وین ادز</a>
-    {% endif %}
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'support:user_list' %}?line=ads" class="sp-btn"><i class="bi bi-people-fill"></i> کاربران وین ادز ({{ wa_total_users|intcomma }})</a>
+        {% if is_top_manager %}
+            <a href="{% url 'support:ads_finance' %}" class="sp-btn is-primary"><i class="bi bi-cash-stack"></i> داشبورد مالی وین ادز</a>
+        {% endif %}
+    </div>
 </div>
 
+{# ۱. KPIهای کلان عملیاتی وین ادز #}
 <div class="row g-3 mb-4">
     <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-gold"><i class="bi bi-megaphone"></i></span><div><div class="sp-kpi-lbl">کمپین در انتظار / کل</div><div class="sp-kpi-val">{{ pending_campaigns }} / {{ total_campaigns|intcomma }}</div></div></div></div></div>
-    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-emerald"><i class="bi bi-broadcast"></i></span><div><div class="sp-kpi-lbl">کانال‌های تاییدشده</div><div class="sp-kpi-val">{{ active_channels|intcomma }}</div></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-emerald"><i class="bi bi-broadcast"></i></span><div><div class="sp-kpi-lbl">کانال‌های تاییدشده</div><div class="sp-kpi-val">{{ active_channels|intcomma }}</div><div class="sp-kpi-sub">{{ open_bookings|intcomma }} رزرو در انتظار</div></div></div></div></div>
     <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-orange"><i class="bi bi-hourglass-split"></i></span><div><div class="sp-kpi-lbl">کانال منتظر تایید</div><div class="sp-kpi-val">{{ pending_channels|intcomma }}</div></div></div></div></div>
     <div class="col-6 col-xl-3"><div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-sky"><i class="bi bi-file-earmark-bar-graph"></i></span><div><div class="sp-kpi-lbl">گزارش منتظر تایید</div><div class="sp-kpi-val">{{ pending_reports|intcomma }}</div></div></div></div></div>
 </div>
 
-<div class="row g-3">
+{# ۲. نوار تفکیک کاربران فعال وین ادز (تبلیغ‌دهنده، ناشر، هر دو) #}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4">
+        <a href="{% url 'support:user_list' %}?line=ads&service=wa_advertiser" class="text-decoration-none">
+            <div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-sky"><i class="bi bi-building"></i></span><div><div class="sp-kpi-lbl">فقط تبلیغ‌دهنده</div><div class="sp-kpi-val text-info">{{ wa_adv_only|intcomma }} کاربر</div></div></div></div>
+        </a>
+    </div>
+    <div class="col-6 col-md-4">
+        <a href="{% url 'support:user_list' %}?line=ads&service=wa_influencer" class="text-decoration-none">
+            <div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-gold"><i class="bi bi-star-fill"></i></span><div><div class="sp-kpi-lbl">فقط ناشر</div><div class="sp-kpi-val text-warning">{{ wa_inf_only|intcomma }} کاربر</div></div></div></div>
+        </a>
+    </div>
+    <div class="col-12 col-md-4">
+        <a href="{% url 'support:user_list' %}?line=ads&service=wa_both" class="text-decoration-none">
+            <div class="sp-card sp-card-stretch"><div class="sp-kpi"><span class="sp-kpi-ico is-emerald"><i class="bi bi-intersect"></i></span><div><div class="sp-kpi-lbl">هر دو (تبلیغ‌دهنده + ناشر)</div><div class="sp-kpi-val text-success">{{ wa_both|intcomma }} کاربر</div></div></div></div>
+        </a>
+    </div>
+</div>
+
+{# ۳. کارت وضعیت ۶ پلتفرم وین ادز #}
+<div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-grid-3x3-gap-fill"></i> وضعیت پلتفرم‌های وین ادز ({{ platform_cards|length }} پلتفرم)</h2></div>
+<div class="row g-3 mb-4">
+    {% for pc in platform_cards %}
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="sp-card sp-card-stretch">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <strong class="text-white small">{{ pc.platform.name }}</strong>
+                    {% if pc.pending_channels > 0 or pc.pending_campaigns > 0 or pc.pending_reports > 0 %}
+                        <span class="sp-badge is-warning">نیاز بررسی</span>
+                    {% else %}
+                        <span class="sp-badge is-success">پایدار</span>
+                    {% endif %}
+                </div>
+                <div class="small text-white-50 d-flex justify-content-between mb-1">
+                    <span>کانال فعال:</span><strong class="text-white">{{ pc.approved_channels|intcomma }}</strong>
+                </div>
+                <div class="small text-white-50 d-flex justify-content-between mb-1">
+                    <span>کمپین:</span><strong class="text-info">{{ pc.total_campaigns|intcomma }}</strong>
+                </div>
+                <div class="small text-white-50 d-flex justify-content-between">
+                    <span>در انتظار:</span><strong class="text-warning">{{ pc.pending_channels|add:pc.pending_campaigns|add:pc.pending_reports|intcomma }}</strong>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+</div>
+
+{# ۴. صف‌های عملیاتی: کمپین‌ها، کانال‌های منتظر تایید و گزارش‌های منتظر بررسی #}
+<div class="row g-3 mb-4">
     <div class="col-lg-7">
         <div class="sp-card">
             <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-megaphone"></i> آخرین کمپین‌ها</h2><a href="{% url 'support:campaign_list' %}" class="text-warning small text-decoration-none">همه کمپین‌ها</a></div>
@@ -65,6 +117,28 @@
                 </table>
             </div>
         </div>
+    </div>
+</div>
+
+<div class="sp-card">
+    <div class="sp-sec-head"><h2 class="sp-sec-title"><i class="bi bi-file-earmark-bar-graph"></i> گزارش‌های اجرای منتظر تایید</h2><a href="{% url 'support:report_list' %}" class="text-warning small text-decoration-none">همه گزارش‌ها</a></div>
+    <div class="sp-table-scroll">
+        <table class="sp-table">
+            <thead><tr><th>کمپین</th><th>کانال ناشر</th><th>پلتفرم</th><th>تاریخ ارسال</th><th>بررسی</th></tr></thead>
+            <tbody>
+                {% for r in recent_reports %}
+                    <tr>
+                        <td class="fw-bold text-white">{{ r.campaign_influencer.campaign.name|truncatechars:28 }}</td>
+                        <td class="text-white-50">{{ r.campaign_influencer.channel.channel_name|truncatechars:24 }}</td>
+                        <td><span class="sp-badge is-info">{{ r.campaign_influencer.campaign.platform.name }}</span></td>
+                        <td class="small text-white-50">{{ r.created_at|jformat:"%Y/%m/%d" }}</td>
+                        <td><a href="{% url 'support:report_detail' r.pk %}" class="sp-btn is-primary"><i class="bi bi-eye"></i> بررسی</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center text-white-50 py-4">گزارش منتظر تاییدی وجود ندارد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
 {% endblock %}
